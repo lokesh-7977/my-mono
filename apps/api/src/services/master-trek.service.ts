@@ -19,6 +19,7 @@ import {
   getMasterTrekByIdVendor,
   getAllMasterTreksUser,
   getMasterTrekByIdUser,
+  getMasterTrekBySlugUser,
 } from "../repositories/master-trek.repository.js";
 
 import type { CreateMasterTrekRequest, GetAllMasterTreksResponse, GetAllMasterTreksUserResponse, GetAllMasterTreksVendorResponse, MasterTrekByIdResponse, MasterTrekUserListItemResponse, MasterTrekUserResponse, MasterTrekVendorResponse, UpdateMasterTrekRequest } from "../types/index.js";
@@ -686,17 +687,28 @@ export const getAllMasterTreksUserService = async (
 
     for (const pkg of trek.packages) {
       for (const schedule of pkg.schedules) {
-        if (startingPrice === null || schedule.price < startingPrice) {
-          startingPrice = schedule.price;
-          currency = schedule.currency;
+        const displayPrice =
+          schedule.price !== null
+            ? schedule.price
+            : schedule.adultPrice !== null &&
+                schedule.childPrice !== null
+              ? Math.min(
+                  schedule.adultPrice,
+                  schedule.childPrice,
+                )
+              : null;
+
+        if (displayPrice !== null) {
+          if (startingPrice === null || displayPrice < startingPrice) {
+            startingPrice = displayPrice;
+            currency = schedule.currency;
+          }
         }
       }
     }
 
-    const { packages, ...rest } = trek;
-
     return {
-      ...rest,
+      ...trek,
       startingPrice,
       currency,
     };
@@ -709,6 +721,50 @@ export const getAllMasterTreksUserService = async (
   };
 };
 
+
+export const getMasterTrekBySlugUserService = async (
+  slug: string,
+): Promise<MasterTrekUserResponse> => {
+  const trek = await getMasterTrekBySlugUser(slug);
+
+  if (!trek || trek.status !== "ACTIVE") {
+    throw new CustomError(
+      "Trek not found",
+      404,
+    );
+  }
+
+  let startingPrice: number | null = null;
+  let currency: string | null = null;
+
+  for (const pkg of trek.packages) {
+    for (const schedule of pkg.schedules) {
+      const displayPrice =
+        schedule.price !== null
+          ? schedule.price
+          : schedule.adultPrice !== null &&
+              schedule.childPrice !== null
+            ? Math.min(
+                schedule.adultPrice,
+                schedule.childPrice,
+              )
+            : null;
+
+      if (displayPrice !== null) {
+        if (startingPrice === null || displayPrice < startingPrice) {
+          startingPrice = displayPrice;
+          currency = schedule.currency;
+        }
+      }
+    }
+  }
+
+  return {
+    ...trek,
+    startingPrice,
+    currency,
+  };
+};
 
 export const getMasterTrekByIdUserService = async (
   trekId: string,
@@ -727,17 +783,28 @@ export const getMasterTrekByIdUserService = async (
 
   for (const pkg of trek.packages) {
     for (const schedule of pkg.schedules) {
-      if (startingPrice === null || schedule.price < startingPrice) {
-        startingPrice = schedule.price;
-        currency = schedule.currency;
+      const displayPrice =
+        schedule.price !== null
+          ? schedule.price
+          : schedule.adultPrice !== null &&
+              schedule.childPrice !== null
+            ? Math.min(
+                schedule.adultPrice,
+                schedule.childPrice,
+              )
+            : null;
+
+      if (displayPrice !== null) {
+        if (startingPrice === null || displayPrice < startingPrice) {
+          startingPrice = displayPrice;
+          currency = schedule.currency;
+        }
       }
     }
   }
 
-  const { packages, ...rest } = trek;
-
   return {
-    ...rest,
+    ...trek,
     startingPrice,
     currency,
   };

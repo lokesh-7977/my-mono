@@ -1,0 +1,5 @@
+@import "@repo/tailwind-config/shared-styles.css";
+
+:root {
+  --primary-900: #00393C;
+}

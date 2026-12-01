@@ -137,24 +137,6 @@ enum TeamInvitationStatus {
   EXPIRED
 }
 
-enum MediaPurpose {
-  AVATAR
-  REVIEW_IMAGE
-  TREK_COVER
-  TREK_GALLERY
-  TREK_VIDEO
-  PACKAGE_GALLERY
-  ITINERARY_IMAGE
-  CERTIFICATE
-  EXPERIENCE_PROOF
-  ICON
-}
-
-enum MediaStatus {
-  PENDING
-  UPLOADED
-}
-
 model User {
   id        String  @id @map("_id")
   googleId  String  @unique
@@ -191,7 +173,6 @@ model User {
 teamMemberships     TeamMember[]
 teamInvitations     TeamInvitation[] @relation("TeamInvitedUser")
 sentTeamInvitations TeamInvitation[] @relation("TeamInviter")
-  media               Media[]
   reviews             Review[]
 }
 
