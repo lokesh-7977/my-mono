@@ -691,3 +691,45 @@ export const CompletePackageScheduleParamsSchema = z.object({
   }),
 });
 
+
+
+// --- Packages for one trek (trek-packages-listing-checklist.md) ------------
+
+export const TrekPackagesParamSchema = z.object({
+  masterTrekId: z
+    .string()
+    .min(1, "Master trek ID is required")
+    .openapi({
+      param: { name: "masterTrekId", in: "path" },
+      example: "01a0f0c5-c374-76be-9292-0f60c310a7e7",
+    }),
+});
+
+export const TrekPackagesQuerySchema = z.object({
+  difficulty: z.nativeEnum(Difficulty).optional(),
+  startDate: z.coerce.date().optional().openapi({
+    description: "Only packages with a departure on or after this date.",
+    example: "2026-12-01",
+  }),
+  endDate: z.coerce.date().optional().openapi({
+    description: "Only packages with a departure on or before this date.",
+    example: "2026-12-31",
+  }),
+  minPrice: z.coerce.number().min(0).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
+  minDuration: z.coerce.number().int().min(1).optional(),
+  maxDuration: z.coerce.number().int().min(1).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+  minRating: z.coerce.number().min(1).max(5).optional().openapi({
+    description: "Minimum average review rating (1-5). Packages without reviews are excluded when set.",
+    example: 4,
+  }),
+  sort: z
+    .enum(["bookings_desc", "price_asc", "price_desc", "rating_desc", "newest"])
+    .default("bookings_desc")
+    .openapi({
+      description: "Default bookings_desc (most booked in the last 90 days). Missing prices/ratings sort last.",
+      example: "bookings_desc",
+    }),
+});

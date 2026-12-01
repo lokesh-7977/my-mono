@@ -14,7 +14,7 @@ import { getBookingCounts, POPULAR_MIN_BOOKINGS } from "./booking-stats.service.
 
 const FEET_PER_METRE = 3.28084;
 
-const scheduleDisplayPrice = (schedule: {
+export const scheduleDisplayPrice = (schedule: {
   price: number | null;
   adultPrice: number | null;
   childPrice: number | null;

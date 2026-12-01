@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 94 Active Endpoints 
+Complete Technical Reference • 95 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -3047,6 +3047,46 @@ Query Parameters: None
 401 403 500 
 
 **Error Message / Condition** Unauthorized Forbidden: User is not a VENDOR Internal server error 
+
+### **95. Get Packages for a Trek** 
+
+**Method: GET** 
+
+**Endpoint: /api/package/master-trek/{masterTrekId}** 
+
+**Purpose:** Published public packages of one active trek, for the trek page's package carousel and "all packages" list (same endpoint, use `limit` for the carousel). **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None 
+
+**Path Parameters:** masterTrekId (string, required) 
+
+#### **Query Parameters** 
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|difficulty|enum|No|EASY, MODERATE, DIFFICULT, PRO|Package difficulty|
+|startDate|string|No|ISO date|Only packages with a departure on or after this date|
+|endDate|string|No|ISO date|Only packages with a departure on or before this date|
+|minPrice|number|No|≥ 0|Starting price at least this (packages without a price are excluded when set)|
+|maxPrice|number|No|≥ 0|Starting price at most this|
+|minDuration|integer|No|≥ 1|Days|
+|maxDuration|integer|No|≥ 1|Days|
+|minRating|number|No|1–5|Average rating at least this (packages without reviews are excluded when set)|
+|sort|enum|No|bookings_desc (default), price_asc, price_desc, rating_desc, newest|Missing values sort last; ties go to the newest package|
+|page|integer|No|≥ 1, default 1|Page number|
+|limit|integer|No|1–50, default 12|Items per page|
+
+**Success Response (Status Code 200)** 
+
+{ "statusCode": 200, "success": true, "message": "Trek packages fetched successfully", "data": { "packages": [ { "id": "01a0f163-73b4-7490-b67f-5482c74b94f3", "title": "Hampta Pass with Chandratal", "image": "https://images.scoutripper.com/packages/hampta-chandratal.jpg", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitudeFt": 14009, "startingPrice": 9500, "currency": "INR", "rating": 4.6, "reviewCount": 18, "bookingCount": 22, "nextDepartureDate": "2027-01-10T00:00:00.000Z", "guide": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Asha Rao", "avatarUrl": "https://example.com/profile.jpg" } } ], "total": 4, "page": 1, "limit": 12, "hasNextPage": false } } 
+
+**Field notes:** `startingPrice` is the lowest price across open upcoming schedules; `rating` is the package's average review rating (one decimal, null without reviews); `bookingCount` is CONFIRMED + COMPLETED bookings in the last 90 days; `image` falls back to the trek cover. 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid filters (e.g. unknown sort, minRating outside 1–5)|Zod Validator|
+|404|Trek not found (missing or not ACTIVE)|package.service|
+|500|Failed to fetch trek packages|package.controller.ts|
 
 ## **Section 8: Booking APIs (/api/booking)** 
 
