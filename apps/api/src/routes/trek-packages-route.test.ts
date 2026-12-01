@@ -17,6 +17,7 @@ vi.mock("../services/trek-package.service.js", () => ({
   listTrekPackagesService: vi.fn(async () => ({ packages: [], total: 0, page: 1, limit: 12, hasNextPage: false })),
 }));
 vi.mock("../repositories/package.repository.js");
+vi.mock("../services/package-enquiry.service.js", () => ({ createPackageEnquiryService: vi.fn() }));
 
 const Service = await import("../services/trek-package.service.js");
 const { PackageRoutes } = await import("./package.route.js");
