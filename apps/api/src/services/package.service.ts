@@ -1661,6 +1661,7 @@ export const getUpcomingDeparturesService = async (
     scheduleId: schedule.id,
 
     packageId: schedule.package.id,
+      packageTitle: schedule.package.title,
 
     masterTrekId:
       schedule.package.masterTrek.id,
