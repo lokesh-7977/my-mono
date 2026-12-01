@@ -4,6 +4,7 @@ import * as LocationService from "../services/location.service.js";
 import ApiResponse from "../utils/api-response.js";
 import { CustomError } from "../utils/custom-error.js";
 import { logger } from "../utils/logger.js";
+import type { UpdateLocationContentInput } from "../types/location.js";
 
 
 export const searchLocations = async (
@@ -154,5 +155,64 @@ export const getLocationChildren = async (
       "Failed to fetch location children",
       500,
     ).send(c);
+  }
+};
+
+// --- Location pages (apps/docs/checklists/location) -------------------------
+
+export const getLocationPage = async (
+  c: Context,
+): Promise<Response> => {
+  const slug = c.req.param("slug") ?? "";
+
+  try {
+    const result = await LocationService.getLocationPageService(slug);
+
+    return ApiResponse.success(
+      "Location page fetched successfully",
+      result,
+    ).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error, slug }, "Location page fetch failed");
+
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error, slug }, "Location page fetch failed");
+
+    return ApiResponse.error("Failed to fetch location page", 500).send(c);
+  }
+};
+
+export const updateLocationContent = async (
+  c: Context,
+): Promise<Response> => {
+  const locationId = c.req.param("id") ?? "";
+
+  try {
+    const body = c.req.valid("json" as never) as UpdateLocationContentInput;
+
+    const result = await LocationService.updateLocationContentService(
+      locationId,
+      body,
+    );
+
+    logger.info({ locationId, userId: c.get("userId") }, "Location content updated");
+
+    return ApiResponse.success(
+      "Location content updated successfully",
+      result,
+    ).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error, locationId }, "Location content update failed");
+
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error, locationId }, "Location content update failed");
+
+    return ApiResponse.error("Failed to update location content", 500).send(c);
   }
 };

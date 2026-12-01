@@ -396,6 +396,17 @@ model UserBadge {
   @@unique([userId, badgeId])
 }
 
+type LocationHighlight {
+  title       String
+  description String
+}
+
+type LocationGeneralInfo {
+  label       String
+  title       String
+  description String
+}
+
 model Location {
   id   String       @id @map("_id")
   name String
@@ -405,6 +416,19 @@ model Location {
   localBodyType String?
 
   parentId String?
+
+  // Page content (see apps/docs/checklists/location). All optional: most rows are
+  // only hierarchy nodes and never get a written page.
+  slug          String?               @unique
+  tagline       String?
+  heroImageUrl  String?
+  overview      String?
+  backdropTitle String?
+  backdrop      String?
+  highlights    LocationHighlight[]
+  generalInfo   LocationGeneralInfo[]
+  latitude      Float?
+  longitude     Float?
 
   parent Location? @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 

@@ -1,3 +1,4 @@
+import { getLocationContextService } from "./location.service.js";
 import type { Difficulty } from "@mono/database";
 import {
   addPackageItineraryDay,
@@ -1396,6 +1397,10 @@ export const getPublicPackageDetailService = async (
     throw new CustomError("Package not found", 404);
   }
 
+  const locationContext = await getLocationContextService(
+    pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
+  );
+
 
    const getScheduleDisplayPrice = (schedule: {
   price: number | null;
@@ -1526,6 +1531,8 @@ export const getPublicPackageDetailService = async (
     },
 
     nearbyPlaces,
+
+    ...locationContext,
 
     startingPrice,
     currency: firstSchedule?.currency ?? null,

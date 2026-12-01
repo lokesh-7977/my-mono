@@ -5,7 +5,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "backfill:location-slugs": "tsx src/scripts/backfill-location-slugs.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

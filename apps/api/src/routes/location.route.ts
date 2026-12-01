@@ -4,8 +4,9 @@ import {
   z,
 } from "@hono/zod-openapi";
 
-import { getLocationById, getLocationChildren, searchLocations } from "../controllers/location.controller.js";
-import { LocationIdParamSchema, SearchLocationQuerySchema } from "../validators/location.validator.js";
+import { getLocationById, getLocationChildren, getLocationPage, searchLocations, updateLocationContent } from "../controllers/location.controller.js";
+import { authMiddleware, requireRole } from "../middlewares/auth.middleware.js";
+import { LocationIdParamSchema, LocationSlugParamSchema, SearchLocationQuerySchema, UpdateLocationContentSchema } from "../validators/location.validator.js";
 
 export const LocationRoutes =
   new OpenAPIHono();
@@ -185,4 +186,88 @@ LocationRoutes.openapi(
   }),
 
   getLocationChildren as any,
+);
+
+// --- Location pages (apps/docs/checklists/location) -------------------------
+
+LocationRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/slug/{slug}",
+    tags: ["Location"],
+    summary: "Get location page by slug",
+    description:
+      "Everything the /location/{slug} page needs: content (null when not written yet, see isCurated), ancestors from the top level down, nearby locations, and popular treks for this location, its children and its nearby locations.",
+    request: {
+      params: LocationSlugParamSchema,
+    },
+    responses: {
+      200: {
+        content: { "application/json": { schema: SuccessSchema } },
+        description: "Location page fetched successfully",
+      },
+      404: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Location not found",
+      },
+      500: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Failed to fetch location page",
+      },
+    },
+  }),
+
+  getLocationPage as any,
+);
+
+LocationRoutes.openapi(
+  createRoute({
+    method: "patch",
+    path: "/{id}",
+    tags: ["Location"],
+    summary: "Update location page content (admin)",
+    description:
+      "Sets the slug and page content of a location. All fields optional; send null to clear a text field. Slug must be unique.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: LocationIdParamSchema,
+      body: {
+        required: true,
+        content: { "application/json": { schema: UpdateLocationContentSchema } },
+      },
+    },
+    responses: {
+      200: {
+        content: { "application/json": { schema: SuccessSchema } },
+        description: "Location content updated successfully",
+      },
+      400: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Invalid content (e.g. bad slug format or image URL)",
+      },
+      401: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Unauthorized",
+      },
+      403: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Forbidden - admin only",
+      },
+      404: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Location not found",
+      },
+      409: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Slug is already used by another location",
+      },
+      500: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Failed to update location content",
+      },
+    },
+    middleware: [authMiddleware, requireRole("ADMIN")],
+  }),
+
+  updateLocationContent as any,
 );

@@ -552,6 +552,12 @@ export type PublicPackageDetail = {
 
   nearbyPlaces: PublicPackageNearbyPlace[];
 
+  /** Location chain from the top level down (location-ancestor-chain-checklist.md). */
+  locationAncestors: import("./location.js").LocationAncestor[];
+
+  /** Other logged locations near this package's location. */
+  nearbyLocations: import("./location.js").NearbyLocation[];
+
   startingPrice: number | null;
   currency: string | null;
 

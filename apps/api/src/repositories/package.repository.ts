@@ -1251,6 +1251,7 @@ export const findPublicPackageDetail = async (
       masterTrek: {
         select: {
           name: true,
+          locationId: true,
 
           overview: true,
           howToReach: true,
