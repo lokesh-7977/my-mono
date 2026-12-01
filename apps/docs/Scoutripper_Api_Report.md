@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 83 Active Endpoints 
+Complete Technical Reference • 90 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -37,6 +37,8 @@ The document contains the supplied Scoutripper backend API reference in a consis
 - Section 11: Vendor APIs (/api/vendor) 
 
 - Section 12: Root System API (/) 
+
+- Section 13: Upload APIs (/api/upload) 
 
 ## **Section 1: Auth APIs** 
 
@@ -212,6 +214,46 @@ Status Code: 401
 Mutates Session.refreshTokenHash and Session.expiresAt in PostgreSQL. 
 
 Rotates client-side refreshToken cookie. 
+
+### **84. Check Session**
+
+**Method: GET**
+
+**Endpoint: /api/auth/session**
+
+**Purpose:** Checks whether the browser has a valid session using the `refreshToken` cookie, without rotating tokens. Used by the web app on load. **Authentication:** Not Required (reads refreshToken cookie) **Authorization / Role:** Public / Session Holder **Middleware:** None
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Session verified", "data": { "...": "session and user summary" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|401|No active session (refreshToken cookie missing)|auth.controller.ts|
+|401|Session revoked, expired or not owned by the token user|auth.service.ts|
+|401|Unable to verify session|auth.controller.ts|
+
+### **85. Get Current User**
+
+**Method: GET**
+
+**Endpoint: /api/auth/me**
+
+**Purpose:** Returns the profile of the logged-in user. **Authentication:** Required (authMiddleware) **Authorization / Role:** Any Authenticated Role (USER, VENDOR, ADMIN) **Middleware:** authMiddleware
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Current user fetched successfully", "data": { "...": "current user" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|401|Unauthorized|auth.middleware.ts / auth.controller.ts|
+|404|User not found|auth.service.ts|
+|500|An error occurred while fetching current user|auth.controller.ts|
 
 ## **Section 2: Location APIs** 
 
@@ -947,6 +989,28 @@ Status Code: 404
 #### **Verified Side Effects:** 
 
 Read-only database query. 
+
+### **86. Get Public Master Trek by Slug**
+
+**Method: GET**
+
+**Endpoint: /api/master-trek/public/slug/{slug}**
+
+**Purpose:** Same as Get Public Master Trek by ID (#14) but looked up by URL slug; used by the web trek pages. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None
+
+**Path Parameters:** slug (string, required), e.g. `kedarkantha-trek`
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Master trek fetched successfully for user", "data": { "...": "same shape as #14" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|
+|---|---|
+|400|Trek slug is required|
+|404|Trek not found|
+|500|Internal server error|
 
 ### **15. Get Master Trek by ID for Admin** 
 
@@ -2245,15 +2309,13 @@ Part 2: Complete Backend API Specification & Verification
 
 
 
-### **43. POST /api/package/{id}/itinerary/{routeId}** 
+### **43. GET /api/package/{id}/itinerary/{routeId}**
 
-**Purpose:** Bulk replaces or sets all day-by-day itinerary entries for a specific package route. **Authentication:** Required (authMiddleware). **Authorization:** VENDOR role (package owner). 
+**Purpose:** Returns the day-by-day itinerary of the selected master-trek route so the package itinerary form can be prefilled. Read-only; nothing is written. **Authentication:** Required (authMiddleware). **Authorization:** VENDOR role (package owner).
 
-**Path Parameters:** id (UUID, required), routeId (UUID, required). 
+**Path Parameters:** id (UUID, required) — package ID; routeId (UUID, required) — master-trek route ID.
 
-#### **Request Body Schema (bulkItineraryValidator)** 
-
-{ "days": [ { "dayNumber": 1, "title": "Drive from Manali to Jobra, trek to Chika", "description": "Scenic 2-hour drive followed by a gentle 2-hour ascent through pine forests.", "meals": ["LUNCH", "DINNER"], "accommodation": "Dome Tents at Chika campsite", "distanceKm": 4.0, "startAltitude": 2050, "endAltitude": 3100, "maxAltitude": 3100, "highlights": ["Rani Nallah river crossing", "Pine and birch forests"] }, { "dayNumber": 2, "title": "Chika to Balu Ka Ghera", "description": "Ascent along the riverbed towards the moraine zone.", "meals": ["BREAKFAST", "LUNCH", "DINNER"], "accommodation": "Dome Tents at Balu Ka Ghera", "distanceKm": 8.5, "startAltitude": 3100, "endAltitude": 3700, "maxAltitude": 3700, "highlights": ["Wild alpine flower blooms", "Balu Ka Ghera meadows"] } ] } 
+**Request Body:** None.
 
 #### **Success Response (Status Code 200)** 
 
@@ -2265,7 +2327,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalid itinerary payload(duplicate daynumbers, non-sequential)|
+|400|Package ID or Route ID missing|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package or Route not found|
@@ -2275,7 +2337,7 @@ Part 2: Complete Backend API Specification & Verification
 
 ### **44. POST /api/package/{id}/itinerary** 
 
-**Purpose: Creates the package itinerary for the specified package using the selected route and day-by-day details. Authentication:** Optional / Public for published packages. **Path Parameters:** id (UUID, required). 
+**Purpose: Creates the package itinerary for the specified package using the selected route and day-by-day details. Authentication:** Required (authMiddleware). **Authorization:** VENDOR role (package owner). **Path Parameters:** id (UUID, required). 
 
 **_Request Body_** { "routeId": "01a0b464-0c2e-76f7-943b-15c39886dd68", "days": [ { "dayNumber": 1, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest to Juda Ka Talab.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg" ] } ] } **Success Response (Status Code 201)** 
 
@@ -3433,5 +3495,53 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 
 #### **Error Responses** 
 
-**Status Code Error Message / Condition** 500 Internal server error 
+**Status Code Error Message / Condition** 500 Internal server error
 
+## **Section 13: Upload APIs (/api/upload)** 
+
+Mounted Base Path: /api/upload (via uploadRoutes in src/routes/upload.route.ts). All endpoints require authMiddleware. Files go straight from the browser to Cloudflare R2 with a presigned URL; the API only records metadata in the `Media` collection. 
+
+**Flow:** presign (87) → client `PUT`s the raw file to `uploadUrl` with the returned `headers` → confirm (88) → store `data.url` in the feature's URL field. 
+
+**Limits per purpose:** images (jpeg/png/webp) ≤ 5 MB; `ICON` images + svg ≤ 1 MB; `TREK_VIDEO` mp4/webm ≤ 100 MB; `CERTIFICATE` / `EXPERIENCE_PROOF` images + pdf ≤ 10 MB. `TREK_COVER`, `TREK_GALLERY`, `TREK_VIDEO`, `PACKAGE_GALLERY`, `ITINERARY_IMAGE`, `ICON` are VENDOR/ADMIN only. 
+
+### **87. POST /api/upload/presign** 
+
+**Purpose:** Validates type, size and role for the purpose, records a PENDING media document, and returns a presigned R2 PUT URL (Content-Type and Content-Length are signed). **Authentication:** Required. **Authorization:** Any authenticated role (purpose rules apply). 
+
+**Request Body** (Content-Type: application/json, required) 
+
+{ "fileName": "kedarkantha-summit.jpg", "mimeType": "image/jpeg", "size": 245760, "purpose": "TREK_GALLERY" } 
+
+**Success Response (Status Code 201)** 
+
+{ "statusCode": 201, "success": true, "message": "Upload URL created", "data": { "mediaId": "0193a8f2-6c1e-7b3a-9f10-1f2e3d4c5b6a", "uploadUrl": "https://<account>.r2.cloudflarestorage.com/<bucket>/trek_gallery/<userId>/0193a8f2-....jpg?X-Amz-...", "key": "trek_gallery/<userId>/0193a8f2-....jpg", "url": "https://<R2_PUBLIC_URL>/trek_gallery/<userId>/0193a8f2-....jpg", "expiresIn": 300, "headers": { "Content-Type": "image/jpeg" } } } 
+
+|**Status Code**|**Error Message / Condition**|
+|---|---|
+|400|Validation failure (size not a positive integer, unknown purpose, missing JSON body)|
+|400|File type X is not allowed for PURPOSE / File exceeds the N MB limit for PURPOSE|
+|401|Unauthorized|
+|403|Your role cannot upload files for PURPOSE|
+|500|Failed to create upload URL|
+
+### **88. POST /api/upload/{mediaId}/confirm** 
+
+**Purpose:** Verifies the object exists in R2 with the declared size and content type, then marks the media UPLOADED. Idempotent. **Authentication:** Required. **Authorization:** Media owner only. 
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Upload confirmed", "data": { "id", "ownerId", "key", "url", "purpose", "mimeType", "size", "originalName", "status": "UPLOADED", "createdAt", "updatedAt" } }` 
+
+|**Status Code**|**Error Message / Condition**|
+|---|---|
+|400|File not uploaded yet|
+|400|Uploaded file size / type does not match declared|
+|401|Unauthorized|
+|404|Media not found (also returned to non-owners)|
+
+### **89. GET /api/upload/{mediaId}** 
+
+**Purpose:** Returns one media record. **Authentication:** Required. **Authorization:** Owner or ADMIN. **Success (200):** message "Media fetched successfully", data as in #88. **Errors:** 401 Unauthorized; 404 Media not found. 
+
+### **90. DELETE /api/upload/{mediaId}** 
+
+**Purpose:** Deletes the R2 object and its media record. **Authentication:** Required. **Authorization:** Owner or ADMIN. **Success (200):** `{ "statusCode": 200, "success": true, "message": "Media deleted successfully" }`. **Errors:** 401 Unauthorized; 404 Media not found; 500 Failed to delete media. 
