@@ -9,3 +9,4 @@ export * from "./package.js";
 export * from "./payment.js";
 export * from "./review.js";
 export * from "./vendor.js";
+export * from "./upload.js";

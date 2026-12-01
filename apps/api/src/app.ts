@@ -14,6 +14,7 @@ import { PaymentRoutes } from "./routes/payment.route.js";
 import { ReviewRoutes } from "./routes/review.route.js";
 import { VendorRoutes } from "./routes/vendor.route.js";
 import config from "./config/index.js";
+import { uploadRoutes } from "./routes/upload.route.js";
 
 const app = new OpenAPIHono();
 
@@ -67,6 +68,7 @@ app.route("/api/booking", BookingRoutes);
 app.route("/api/payment", PaymentRoutes);
 app.route("/api/review", ReviewRoutes);
 app.route("/api/vendor", VendorRoutes);
+app.route("/api/upload", uploadRoutes);
 
 
 // Basic route
