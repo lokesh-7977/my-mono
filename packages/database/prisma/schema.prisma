@@ -765,3 +765,22 @@ model Payment {
 
   booking PackageBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }
+
+model Media {
+  id           String       @id @map("_id")
+  ownerId      String
+  key          String       @unique
+  url          String
+  purpose      MediaPurpose
+  mimeType     String
+  size         Int
+  originalName String
+  status       MediaStatus  @default(PENDING)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId])
+}

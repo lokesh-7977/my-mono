@@ -1,0 +1,27 @@
+import type { CreateMediaRepoInput, MediaResponse } from "../types/upload.js";
+import { prisma } from "../utils/prisma.js";
+
+export const createMedia = (
+  data: CreateMediaRepoInput,
+): Promise<MediaResponse> => {
+  return prisma.media.create({ data });
+};
+
+export const findMediaById = (
+  id: string,
+): Promise<MediaResponse | null> => {
+  return prisma.media.findUnique({ where: { id } });
+};
+
+export const markMediaUploaded = (
+  id: string,
+): Promise<MediaResponse> => {
+  return prisma.media.update({
+    where: { id },
+    data: { status: "UPLOADED" },
+  });
+};
+
+export const deleteMediaById = async (id: string): Promise<void> => {
+  await prisma.media.delete({ where: { id } });
+};
