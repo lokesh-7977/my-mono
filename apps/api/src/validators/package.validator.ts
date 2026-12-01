@@ -102,41 +102,34 @@ export const PackageItineraryDaySchema = z.object({
 
   description: z
     .string()
-    .optional()
     .openapi({
       example: "Trek through dense pine forest to Juda Ka Talab.",
     }),
 
   startLocation: z
     .string()
-    .optional()
     .openapi({ example: "Sankri" }),
 
   endLocation: z
     .string()
-    .optional()
     .openapi({ example: "Juda Ka Talab" }),
 
   distanceKm: z
     .number()
     .positive()
-    .optional()
     .openapi({ example: 4 }),
 
   duration: z
     .string()
-    .optional()
     .openapi({ example: "4 hours" }),
 
   altitude: z
     .number()
     .positive()
-    .optional()
     .openapi({ example: 2780 }),
 
   imageUrls: z
     .array(z.string().url())
-    .default([])
     .openapi({
       example: [
         "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg",
@@ -425,12 +418,13 @@ export const UpdatePackageScheduleTypeSchema = z.object({
 
 
 export const CancelPackageScheduleSchema = z.object({
-  cancellationReason: z
+  reason: z
     .string()
-    .min(1, "Cancellation reason is required")
+    .trim()
+    .min(5, "Reason must be at least 5 characters")
+    .max(500, "Reason must be at most 500 characters")
     .openapi({
-      example:
-        "Trek cancelled due to bad weather conditions.",
+      example: "Trail bridge reconstruction and seasonal pass closure.",
     }),
 });
 
@@ -445,12 +439,13 @@ export const BulkCancelPackageSchedulesSchema = z.object({
       ],
     }),
 
-  cancellationReason: z
+  reason: z
     .string()
-    .min(1, "Cancellation reason is required")
+    .trim()
+    .min(5, "Reason must be at least 5 characters")
+    .max(500, "Reason must be at most 500 characters")
     .openapi({
-      example:
-        "Schedules cancelled due to bad weather conditions.",
+      example: "Trail bridge reconstruction and seasonal pass closure.",
     }),
 });
 

@@ -563,13 +563,8 @@ export const getTeamBookingsService = async (
         )
       : data.bookings;
 
-  const nextCursor =
-    hasNextPage &&
-    bookings.length > 0
-      ? bookings[
-          bookings.length - 1
-        ].bookingId
-      : null;
+  // Page-based pagination (API report #39); nextCursor kept for response shape.
+  const nextCursor = null;
 
   return {
     ...data,

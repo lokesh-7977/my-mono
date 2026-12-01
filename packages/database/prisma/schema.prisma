@@ -203,6 +203,9 @@ model VendorProfile {
 
   experienceYears Int?
   treksLed        Int?
+  companyName     String?
+  website         String?
+  bio             String?
   regionsWorkedIn String[]
 
   isAgeEligible            Boolean @default(false)
@@ -230,6 +233,10 @@ model Team {
   name        String
   description String?
   logoUrl     String?
+  contactEmail String?
+  contactPhone String?
+  websiteUrl   String?
+  locationId   String?
 
   city    String?
   state   String?

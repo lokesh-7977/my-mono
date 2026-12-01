@@ -2,6 +2,13 @@ import z from "zod";
 
 
 export const ReviewPaginationQuerySchema = z.object({
+  page: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .optional()
+    .default(1),
+
   limit: z.coerce
     .number()
     .int()
@@ -10,7 +17,12 @@ export const ReviewPaginationQuerySchema = z.object({
     .optional()
     .default(10),
 
-  cursor: z.string().optional(),
+  rating: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .optional(),
 });
 
 export const CreateReviewSchema = z
@@ -62,7 +74,6 @@ export const CreateReviewSchema = z
       .trim()
       .min(1)
       .max(120)
-      .optional()
       .openapi({
         example: "Amazing trekking experience",
       }),
@@ -72,7 +83,6 @@ export const CreateReviewSchema = z
       .trim()
       .min(1)
       .max(2000)
-      .optional()
       .openapi({
         example: "The trek was very well organized.",
       }),

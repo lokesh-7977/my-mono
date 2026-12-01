@@ -49,22 +49,13 @@ export const CreateTeamSchema = z.object({
 
 
 export const SearchTeamVendorQuerySchema = z.object({
-  search: z
+  q: z
     .string()
-    .min(1, "Search query is required")
+    .trim()
+    .min(2, "Search query must be at least 2 characters")
     .openapi({
       example: "ayaan",
-    }),
-
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(20)
-    .optional()
-    .default(10)
-    .openapi({
-      example: 10,
+      description: "Search by vendor email or name",
     }),
 });
 
@@ -109,38 +100,51 @@ export const UpdateTeamSchema = z.object({
   name: z
     .string()
     .min(2, "Team name must be at least 2 characters")
+    .max(100, "Team name must be at most 100 characters")
     .optional()
-    .openapi({ example: "Himalayan Ascents" }),
+    .openapi({
+      example: "Himalayan Explorers",
+    }),
 
   description: z
     .string()
+    .max(1000, "Description must be at most 1000 characters")
     .optional()
     .openapi({
-      example: "A team of experienced trekking professionals.",
+      example: "Small-group treks across Uttarakhand.",
     }),
 
-  logoUrl: z
+  contactEmail: z
     .string()
-    .url("Invalid logo URL")
+    .email("Invalid contact email")
     .optional()
     .openapi({
-      example: "https://example.com/team-logo.jpg",
+      example: "hello@himalayanexplorers.in",
     }),
 
-  city: z
+  contactPhone: z
     .string()
+    .regex(/^\+?[0-9\s-]{7,20}$/, "Invalid contact phone")
     .optional()
-    .openapi({ example: "Dehradun" }),
+    .openapi({
+      example: "+91 98765 43210",
+    }),
 
-  state: z
+  websiteUrl: z
     .string()
+    .url("Invalid website URL")
     .optional()
-    .openapi({ example: "Uttarakhand" }),
+    .openapi({
+      example: "https://himalayanexplorers.in",
+    }),
 
-  country: z
+  locationId: z
     .string()
+    .min(1, "Location ID is required")
     .optional()
-    .openapi({ example: "India" }),
+    .openapi({
+      example: "ULB:252220",
+    }),
 });
 
 
@@ -154,25 +158,37 @@ export const TeamDashboardParamsSchema = z.object({
 });
 
 export const TeamBookingsQuerySchema = z.object({
-  status: z
-    .enum([
-      "PENDING",
-      "CONFIRMED",
-      "CANCELLED",
-      "COMPLETED",
-    ])
-    .optional(),
-
-  packageId: z.string().optional(),
-
-  search: z.string().min(1).optional(),
+  page: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .default(1)
+    .openapi({ example: 1 }),
 
   limit: z.coerce
     .number()
     .int()
     .min(1)
-    .max(50)
-    .default(10),
+    .max(100)
+    .default(20)
+    .openapi({ example: 20 }),
 
-  cursor: z.string().optional(),
+  status: z
+    .enum(["PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"])
+    .optional()
+    .openapi({ example: "CONFIRMED" }),
+
+  dateFrom: z
+    .string()
+    .datetime({ offset: true })
+    .or(z.string().date())
+    .optional()
+    .openapi({ example: "2026-12-01" }),
+
+  dateTo: z
+    .string()
+    .datetime({ offset: true })
+    .or(z.string().date())
+    .optional()
+    .openapi({ example: "2026-12-31" }),
 });

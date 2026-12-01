@@ -922,7 +922,7 @@ export const cancelPackageScheduleService = async (
 
   return cancelPackageSchedule(
     scheduleId,
-    input.cancellationReason,
+    input.reason,
   );
 };
 
@@ -993,7 +993,7 @@ export const bulkCancelPackageSchedulesService = async (
     await bulkCancelPackageSchedules(
       packageId,
       uniqueScheduleIds,
-      input.cancellationReason,
+      input.reason,
     );
 
   return {

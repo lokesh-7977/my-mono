@@ -9,8 +9,8 @@ export const CreatePaymentOrderSchema = z.object({
       example: "01a0c996-ea06-7706-b4eb-2834a5889a13",
     }),
 
-  paymentType: z
-    .enum(["FULL", "DEPOSIT"])
+  amountType: z
+    .enum(["FULL", "PARTIAL"])
     .openapi({
       example: "DEPOSIT",
     }),

@@ -238,13 +238,8 @@ export const getPackageReviewsController = async (
       ).send(c);
     }
 
-    const query: ReviewPaginationQuery = {
-      limit: Number(
-        c.req.query("limit") ?? 10,
-      ),
-      cursor:
-        c.req.query("cursor") || undefined,
-    };
+    const query =
+      c.req.valid("query" as never) as ReviewPaginationQuery;
 
     const result =
       await getPackageReviewsService(
@@ -256,7 +251,8 @@ export const getPackageReviewsController = async (
       {
         packageId,
         limit: query.limit,
-        cursor: query.cursor,
+        page: query.page,
+        rating: query.rating,
       },
       "Package reviews fetched successfully",
     );
@@ -319,13 +315,8 @@ export const getVendorReviewsController = async (
       ).send(c);
     }
 
-    const query: ReviewPaginationQuery = {
-      limit: Number(
-        c.req.query("limit") ?? 10,
-      ),
-      cursor:
-        c.req.query("cursor") || undefined,
-    };
+    const query =
+      c.req.valid("query" as never) as ReviewPaginationQuery;
 
     const result =
       await getVendorReviewsService(
@@ -337,7 +328,8 @@ export const getVendorReviewsController = async (
       {
         userId,
         limit: query.limit,
-        cursor: query.cursor,
+        page: query.page,
+        rating: query.rating,
       },
       "Vendor reviews fetched successfully",
     );
@@ -400,13 +392,8 @@ export const getTeamReviewsController = async (
       ).send(c);
     }
 
-    const query: ReviewPaginationQuery = {
-      limit: Number(
-        c.req.query("limit") ?? 10,
-      ),
-      cursor:
-        c.req.query("cursor") || undefined,
-    };
+    const query =
+      c.req.valid("query" as never) as ReviewPaginationQuery;
 
     const result =
       await getTeamReviewsService(
@@ -418,7 +405,8 @@ export const getTeamReviewsController = async (
       {
         teamId,
         limit: query.limit,
-        cursor: query.cursor,
+        page: query.page,
+        rating: query.rating,
       },
       "Team reviews fetched successfully",
     );
