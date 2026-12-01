@@ -8,7 +8,13 @@ export type CreateMasterTrekRequest = z.infer<
 
 export const masterTrekAdminInclude = {
   location: true,
-  createdBy: true,
+  createdBy: {
+    select: {
+      id: true,
+      name: true,
+      avatarUrl: true,
+    },
+  },
   activities: true,
 
   routes: {
@@ -79,7 +85,13 @@ export type MasterTrekVendorResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
       location: true;
-      createdBy: true;
+      createdBy: {
+        select: {
+          id: true;
+          name: true;
+          avatarUrl: true;
+        };
+      };
       activities: true;
       faqs: {
         orderBy: {
