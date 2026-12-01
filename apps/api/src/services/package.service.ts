@@ -531,6 +531,13 @@ if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
   );
 }
 
+  if (new Date(input.startDate) < new Date()) {
+    throw new CustomError(
+      "Start date cannot be in the past",
+      400,
+    );
+  }
+
   if (input.endDate <= input.startDate) {
     throw new CustomError(
       "End date must be after start date",
@@ -751,6 +758,17 @@ if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
   if (minParticipants > maxParticipants) {
     throw new CustomError(
       "Minimum participants cannot exceed maximum participants",
+      400,
+    );
+  }
+
+  const bookedSeats =
+    existingSchedule.maxParticipants -
+    existingSchedule.availableSeats;
+
+  if (maxParticipants < bookedSeats) {
+    throw new CustomError(
+      "Capacity cannot be lower than existing booked seats",
       400,
     );
   }
@@ -1060,6 +1078,13 @@ export const openPackageScheduleService = async (
   if (existingSchedule.status !== "DRAFT") {
     throw new CustomError(
       "Only draft schedules can be opened",
+      400,
+    );
+  }
+
+  if (existingSchedule.startDate <= new Date()) {
+    throw new CustomError(
+      "Cannot open schedule in the past",
       400,
     );
   }

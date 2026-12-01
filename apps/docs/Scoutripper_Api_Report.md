@@ -1851,15 +1851,12 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Request validation failed(invalid email/slug)|
+|400|Request validation failed(invalid name/URL)|
 |401|Unauthorized: Missingor invalid token|
 |403|Forbidden: User is not a VENDOR|
-|409|Team with this slugalreadyexists|
 |500|Internal server error|
 
 
-
-{ "statusCode": 409, "success": false, "message": "Team slug already in use. Please choose another slug." } 
 
 ### **28. GET /api/team/vendors/search** 
 

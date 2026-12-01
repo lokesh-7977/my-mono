@@ -64,7 +64,7 @@ export const createBookingService = async (
   if (schedule.status !== "OPEN") {
     throw new CustomError(
       "This schedule is not open for booking",
-      400,
+      404,
     );
   }
 
@@ -99,6 +99,13 @@ export const createBookingService = async (
 
   const totalParticipants =
     input.adultCount + input.childCount;
+
+  if (schedule.availableSeats <= 0) {
+    throw new CustomError(
+      "Schedule is fully booked",
+      409,
+    );
+  }
 
   if (
     totalParticipants > schedule.availableSeats

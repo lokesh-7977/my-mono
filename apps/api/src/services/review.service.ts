@@ -12,13 +12,19 @@ export const createReviewService = async (
   const booking =
     await findBookingForReview(
       input.bookingId,
-      userId,
     );
 
   if (!booking) {
     throw new CustomError(
       "Booking not found",
       404,
+    );
+  }
+
+  if (booking.userId !== userId) {
+    throw new CustomError(
+      "You did not participate in this booking",
+      403,
     );
   }
 

@@ -225,16 +225,15 @@ export const createReview = async (
 
 export const findBookingForReview = async (
   bookingId: string,
-  userId: string,
 ) => {
   return prisma.packageBooking.findFirst({
     where: {
       id: bookingId,
-      userId,
     },
 
     select: {
       id: true,
+      userId: true,
       status: true,
 
       review: {
