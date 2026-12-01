@@ -1,6 +1,6 @@
 # Master trek summary — backend checklist
 
-**Status:** Proposal, pending backend review. Frontend is unblocked by a small mock (see "Frontend workaround" below).
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before touching `MasterTrek` or its admin form.
 
@@ -38,3 +38,12 @@ model MasterTrek {
 ## 5. Frontend workaround
 
 `apps/web/lib/trek-summary-mock.ts` supplies placeholder summaries for the seeded treks, keyed by slug. `getTrekSummary` already prefers a real `trek.summary`, so once the API sends it you delete the mock file and nothing else changes. The box renders only when a summary exists.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Length cap | 300 characters. |
+| 2. Required for published treks | No, optional. A trek without a summary is valid and the box is hidden. |
+
+`MasterTrek.summary String?`. Accepted on `POST /api/master-trek` and `PATCH /api/master-trek/{id}`; returned as `summary` on the public trek responses (API report #7, #8, #14, #86). The web app still uses its mock until the frontend switch.

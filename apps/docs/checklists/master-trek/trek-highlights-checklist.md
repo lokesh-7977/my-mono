@@ -1,6 +1,6 @@
 # Master trek highlights — backend checklist
 
-**Status:** Proposal, pending backend review. There is currently **no data source at all**, and the trek page is showing the wrong content because of it (see §2).
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before touching `MasterTrek` or its admin form.
 
@@ -48,3 +48,14 @@ Return it as `highlights: string[]` on the public master trek response (`/master
 ## 5. Frontend workaround
 
 None yet. `TrekHighlights` already accepts an optional `highlights` prop, so once the API returns the field the page passes it through. Until then the page keeps showing the hard-coded Roopkund fallback on every trek. Removing that fallback and hiding the section when the list is empty is a small frontend change that can ship at the same time as the API field, or sooner if wrong text on live trek pages is a concern.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Limits | At most 6 lines, each 1–160 characters. |
+| 2. Empty state | Empty list is valid; the section should be hidden, never filled with another trek's text. |
+| 3. Seeding | Existing treks start empty; admins write them through the trek edit form/endpoint. |
+| 4. Relation to packages | Independent of `Package.highlights` (package-highlights-checklist.md). |
+
+`MasterTrek.highlights String[]`. Accepted on create/update, returned as `highlights` on the public trek responses (API report #7, #8, #14, #86).

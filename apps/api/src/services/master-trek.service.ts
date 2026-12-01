@@ -158,6 +158,8 @@ export const createMasterTrek = async (
         description:
           data.description,
         tagline: data.tagline,
+        summary: data.summary ?? null,
+        highlights: data.highlights ?? [],
 
         difficulty:
           data.difficulty,

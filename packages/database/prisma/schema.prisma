@@ -475,6 +475,8 @@ model MasterTrek {
   shortDescription String?
   description      String
   tagline          String?
+  summary       String?  // highlighted callout in the overview modal (trek-summary-checklist.md)
+  highlights    String[] // trek page Highlights section (trek-highlights-checklist.md)
 
   difficulty     Difficulty
   durationDays   Int

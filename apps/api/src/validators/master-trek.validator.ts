@@ -219,6 +219,25 @@ export const CreateMasterTrekSchema = z.object({
       "A complete description of the Kedarkantha trek.",
   }),
 
+  summary: z
+    .string()
+    .trim()
+    .max(300, "Summary must be at most 300 characters")
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Short callout shown in the trek overview. Plain text.",
+      example: "A crossover trek from the green Kullu valley to the barren Spiti desert.",
+    }),
+
+  highlights: z
+    .array(z.string().trim().min(1, "Highlight cannot be empty").max(160, "Each highlight must be at most 160 characters"))
+    .max(6, "At most 6 highlights")
+    .optional()
+    .openapi({
+      example: ["Camp beside Chandratal lake", "Cross Hampta Pass at 4,270 m"],
+    }),
+
   tagline: z.string().optional().openapi({
     example: "Walk through the snow.",
   }),

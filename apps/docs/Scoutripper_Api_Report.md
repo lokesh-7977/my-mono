@@ -545,6 +545,8 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |shortDescription|string|Yes|Min 1 char|Summary teaser for catalog<br>listings|
 |description|string|Yes|Min 1 char|Full long-form markdown<br>description|
 |tagline|string|No|Optional|Promotional tagline|
+|summary|string|No|Max 300; nullable|Highlighted callout in the overview modal|
+|highlights|string[]|No|Max 6 items, each 1–160 characters|Trek page Highlights list|
 |difficulty|enum|Yes|EASY, MODERATE,<br>DIFFICULT, EXPERT|Trek difficulty classification|
 |durationDays|number|Yes|Positive integer|Total days required|
 |maxAltitude|number|Yes|Positive number|Peak altitude in meters|
@@ -677,6 +679,8 @@ Status Code: 404
 #### **Verified Side Effects:** 
 
 Mutates MasterTrek row; optionally deletes and re-creates child TrekRoute, TrekItineraryDay, TrekFaq, and TrekNearbyPlace rows. 
+
+**Also accepts** `summary` (max 300, nullable) and `highlights` (max 6 × 160) like #7.
 
 ### **9. Delete Master Trek** 
 
@@ -1058,6 +1062,8 @@ Read-only database query.
 
 **Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
 
+**Trek copy fields (added):** the response includes `summary` (string or null) and `highlights` (string[], empty when not written). Hide the summary box and the Highlights section when they are empty.
+
 ### **86. Get Public Master Trek by Slug**
 
 **Method: GET**
@@ -1082,6 +1088,8 @@ Read-only database query.
 
 
 **Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
+
+**Trek copy fields (added):** the response includes `summary` (string or null) and `highlights` (string[], empty when not written). Hide the summary box and the Highlights section when they are empty.
 
 ### **15. Get Master Trek by ID for Admin** 
 
