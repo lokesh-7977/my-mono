@@ -1,3 +1,5 @@
+import * as PackageEnquiryService from "../services/package-enquiry.service.js";
+import type { CreatePackageEnquiryInput } from "../types/package-enquiry.js";
 import * as TrekPackageService from "../services/trek-package.service.js";
 import type { TrekPackagesQuery } from "../types/trek-package.js";
 import { logger } from "../utils/logger.js";
@@ -1399,5 +1401,35 @@ export const listTrekPackagesController = async (
     logger.error({ error, masterTrekId }, "Trek packages fetch failed");
 
     return ApiResponse.error("Failed to fetch trek packages", 500).send(c);
+  }
+};
+
+
+// --- Send Enquiry (package-enquiry-checklist.md) -----------------------------
+
+export const createPackageEnquiryController = async (
+  c: Context,
+): Promise<Response> => {
+  const packageId = c.req.param("packageId") ?? "";
+
+  try {
+    const body = c.req.valid("json" as never) as CreatePackageEnquiryInput;
+    const userId = (c.get("userId") as string | undefined) ?? null;
+
+    const result = await PackageEnquiryService.createPackageEnquiryService(packageId, body, userId);
+
+    logger.info({ packageId, enquiryId: result.id, userId }, "Package enquiry created");
+
+    return ApiResponse.success("Enquiry sent successfully", result, 201).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error, packageId }, "Package enquiry failed");
+
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error, packageId }, "Package enquiry failed");
+
+    return ApiResponse.error("Failed to send enquiry", 500).send(c);
   }
 };

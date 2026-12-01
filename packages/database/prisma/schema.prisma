@@ -193,6 +193,7 @@ teamInvitations     TeamInvitation[] @relation("TeamInvitedUser")
 sentTeamInvitations TeamInvitation[] @relation("TeamInviter")
   media               Media[]
   reviews             Review[]
+  enquiries          PackageEnquiry[]
 }
 
 model VendorProfile {
@@ -701,6 +702,7 @@ model Package {
 
   location Location? @relation(fields: [locationId], references: [id])
   reviews  Review[]
+  enquiries PackageEnquiry[]
 }
 
 model PackageItineraryDay {
@@ -855,4 +857,33 @@ model Media {
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId])
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// Send Enquiry form on the package page (package-enquiry-checklist.md)
+model PackageEnquiry {
+  id            String        @id @map("_id")
+  packageId     String
+  userId        String? // set when the visitor is logged in
+  firstName     String
+  email         String
+  phone         String
+  message       String?
+  preferredDate String? // YYYY-MM-DD, optional
+  groupSize     Int?
+  status        EnquiryStatus @default(NEW)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([packageId])
+  @@index([status])
 }

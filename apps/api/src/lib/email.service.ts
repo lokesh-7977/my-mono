@@ -32,3 +32,71 @@ export const sendVendorOnboardingInvitationEmail = async (
     throw new Error(error.message);
   }
 };
+
+
+/** User-entered text goes into HTML emails; escape it. */
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Confirmation promised by the Send Enquiry form (package-enquiry-checklist.md). */
+export const sendEnquiryConfirmationEmail = async (
+  email: string,
+  firstName: string,
+  packageTitle: string,
+) => {
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM!,
+    to: email,
+    subject: `We received your enquiry about ${packageTitle}`,
+    html: `
+      <p>Hi ${escapeHtml(firstName)},</p>
+      <p>Thanks for your enquiry about <strong>${escapeHtml(packageTitle)}</strong>.
+      Our team will reach out to you shortly.</p>
+      <p>— Scoutripper</p>
+    `,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+};
+
+/** Tells the Scoutripper team about a new enquiry. */
+export const sendEnquiryNotificationEmail = async (
+  to: string,
+  enquiry: {
+    id: string;
+    firstName: string;
+    email: string;
+    phone: string;
+    message: string | null;
+    preferredDate: string | null;
+    groupSize: number | null;
+  },
+  packageTitle: string,
+) => {
+  const rows = [
+    ["Package", packageTitle],
+    ["Name", enquiry.firstName],
+    ["Email", enquiry.email],
+    ["Phone", enquiry.phone],
+    ["Preferred date", enquiry.preferredDate ?? "—"],
+    ["Group size", enquiry.groupSize?.toString() ?? "—"],
+    ["Message", enquiry.message ?? "—"],
+    ["Enquiry ID", enquiry.id],
+  ]
+    .map(([label, value]) => `<tr><th align="left">${label}</th><td>${escapeHtml(String(value))}</td></tr>`)
+    .join("");
+
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM!,
+    to,
+    replyTo: enquiry.email,
+    subject: `New enquiry: ${packageTitle}`,
+    html: `<table cellpadding="4">${rows}</table>`,
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+};

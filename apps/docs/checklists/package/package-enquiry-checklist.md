@@ -1,6 +1,6 @@
 # Package enquiry — backend checklist
 
-**Status:** Proposal, pending backend review. The modal is built and uses a mock submit (see "Frontend workaround" below); nothing is stored or sent.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before adding an enquiry endpoint.
 
@@ -86,3 +86,17 @@ On create the backend should:
 - `apps/web/lib/package-enquiry-mock.ts` exposes `submitPackageEnquiry`, which only waits and resolves. Once the endpoint exists, replace its body with a real call, in a new module under `api/` following the existing layout. The modal depends only on that function, and shows an error message if it rejects.
 - The WhatsApp link uses `NEXT_PUBLIC_WHATSAPP_NUMBER` (documented in `.env.local.example`). When it is unset the button opens WhatsApp without a chat.
 - The phone check in the modal is a basic pattern. Align it with the backend's rule once there is one.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Who receives it | The Scoutripper team, at the address in the new env var `ENQUIRY_NOTIFY_EMAIL` (reply-to set to the visitor). If unset, the enquiry is still stored and a warning is logged. |
+| 2. Preferred date | Optional `preferredDate` field (YYYY-MM-DD), free choice, not tied to a schedule. |
+| 3. Group size | Optional `groupSize` field (1–50). |
+| 4. Confirmation email | Sent through the existing Resend sender (`EMAIL_FROM`); user-entered text is HTML-escaped. A failed email does not fail the request. |
+| 5. Logged-in users | Login optional: a valid Bearer token stores `userId`. Prefilling the form is a frontend task. |
+| 6. WhatsApp number | Unchanged: stays in the frontend env (`NEXT_PUBLIC_WHATSAPP_NUMBER`). |
+| 7. Lifecycle | `status` NEW / CONTACTED / CLOSED stored on `PackageEnquiry`. An admin/vendor view to work through enquiries is not built yet. |
+
+Model `PackageEnquiry`, endpoint `POST /api/package/{packageId}/enquiries` (API report #96).

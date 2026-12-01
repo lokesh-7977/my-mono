@@ -4,9 +4,12 @@ import {
   authMiddleware,
   requireRole,
 } from "../middlewares/auth.middleware.js";
-import { listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
+import { createPackageEnquiryController, listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
 import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 
+
+import { optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
+import { CreatePackageEnquirySchema, PackageEnquiryParamSchema } from "../validators/package-enquiry.validator.js";
 
 export const PackageRoutes = new OpenAPIHono();
 
@@ -2297,4 +2300,32 @@ PackageRoutes.openapi(
     },
   }),
   listTrekPackagesController as any,
+);
+
+
+PackageRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/{packageId}/enquiries",
+    tags: ["Package"],
+    summary: "Send an enquiry about a package (public)",
+    description:
+      "Stores the enquiry, emails the visitor a confirmation and notifies the Scoutripper team. Login is optional: a valid Bearer token links the enquiry to the user. Email failures do not fail the request.",
+    security: [{ bearerAuth: [] }, {}],
+    request: {
+      params: PackageEnquiryParamSchema,
+      body: {
+        required: true,
+        content: { "application/json": { schema: CreatePackageEnquirySchema } },
+      },
+    },
+    responses: {
+      201: { content: { "application/json": { schema: SuccessSchema } }, description: "Enquiry sent successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid enquiry (email, phone, lengths)" },
+      404: { content: { "application/json": { schema: ErrorSchema } }, description: "Package not found (or not published and public)" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to send enquiry" },
+    },
+    middleware: [optionalAuthMiddleware],
+  }),
+  createPackageEnquiryController as any,
 );

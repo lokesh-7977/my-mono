@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 95 Active Endpoints 
+Complete Technical Reference • 96 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -3089,6 +3089,43 @@ Query Parameters: None
 |400|Invalid filters (e.g. unknown sort, minRating outside 1–5)|Zod Validator|
 |404|Trek not found (missing or not ACTIVE)|package.service|
 |500|Failed to fetch trek packages|package.controller.ts|
+
+### **96. Send Package Enquiry** 
+
+**Method: POST** 
+
+**Endpoint: /api/package/{packageId}/enquiries** 
+
+**Purpose:** The Send Enquiry form on the package page. Stores the enquiry, emails the visitor a confirmation, and notifies the Scoutripper team at `ENQUIRY_NOTIFY_EMAIL` (reply-to is the visitor). Email failures are logged and do not fail the request. **Authentication:** Optional (a valid Bearer token links the enquiry to the user; a missing or invalid token is treated as a visitor) **Authorization / Role:** Public **Middleware:** optionalAuthMiddleware 
+
+**Path Parameters:** packageId (string, required) 
+
+#### **Request Body** 
+
+{ "firstName": "Asha", "email": "asha@example.com", "phone": "+91 90000 00001", "message": "Is the January batch open for a group of 4?", "preferredDate": "2027-01-10", "groupSize": 4 } 
+
+#### **Request Fields** 
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|firstName|string|Yes|1–80 characters|Visitor's first name|
+|email|string|Yes|Valid email, max 200|Where the confirmation goes|
+|phone|string|Yes|7–20 digits, spaces, hyphens, optional +|Contact number|
+|message|string|No|Max 2000|Free text|
+|preferredDate|string|No|YYYY-MM-DD|Preferred trek date (not tied to a schedule)|
+|groupSize|integer|No|1–50|Number of people|
+
+**Success Response (Status Code 201)** 
+
+{ "statusCode": 201, "success": true, "message": "Enquiry sent successfully", "data": { "id": "01a10c55-2f3a-7d4e-9b1c-6a2f0e8b7c11", "status": "NEW" } } 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid enquiry (email, phone, lengths, date format)|Zod Validator|
+|404|Package not found (missing, unpublished or private)|package-enquiry.service.ts|
+|500|Failed to send enquiry|package.controller.ts|
 
 ## **Section 8: Booking APIs (/api/booking)** 
 
