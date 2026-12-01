@@ -238,6 +238,22 @@ export const CreateMasterTrekSchema = z.object({
       example: ["Camp beside Chandratal lake", "Cross Hampta Pass at 4,270 m"],
     }),
 
+  isFeatured: z.boolean().optional().openapi({
+    description: "Show in the Featured Treks sections (homepage and trek page).",
+    example: true,
+  }),
+
+  featuredRank: z
+    .number()
+    .int()
+    .min(1, "Featured rank starts at 1")
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Order among featured treks; 1 shows first. Null = after ranked treks, most recently featured first.",
+      example: 1,
+    }),
+
   tagline: z.string().optional().openapi({
     example: "Walk through the snow.",
   }),
@@ -457,3 +473,13 @@ export const CreateMasterTrekSchema = z.object({
 
 export const UpdateMasterTrekSchema =
   CreateMasterTrekSchema.partial();
+
+export const TrekCardListQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24)
+    .default(8)
+    .openapi({ example: 8 }),
+});

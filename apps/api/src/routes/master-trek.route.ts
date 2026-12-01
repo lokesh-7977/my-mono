@@ -1,9 +1,9 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
-import { CreateMasterTrekSchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
+import { CreateMasterTrekSchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
 
 
-import { createMasterTrek, deleteMasterTrek, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek } from "../controllers/master-trek.controller.js";
+import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek } from "../controllers/master-trek.controller.js";
 
 import {authMiddleware,requireRole} from "../middlewares/auth.middleware.js"
 
@@ -28,6 +28,26 @@ const SuccessSchema = z
 
 
 
+
+// Registered first: Hono matches in registration order, and /public/{id}
+// would otherwise treat "featured" as a trek id.
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/public/featured",
+    tags: ["Master Trek"],
+    summary: "Featured treks (public)",
+    description:
+      "Admin-curated treks for the homepage and trek page. Ordered by featuredRank, then most recently featured. Padded with the newest active treks when fewer are featured than requested.",
+    request: { query: TrekCardListQuerySchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Featured treks fetched successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid limit" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to fetch featured treks" },
+    },
+  }),
+  getFeaturedTreksController as any,
+);
 
 MasterTrekRoutes.openapi(
   createRoute({

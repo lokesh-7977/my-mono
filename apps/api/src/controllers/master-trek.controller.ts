@@ -1,3 +1,4 @@
+import * as TrekCardService from "../services/trek-card.service.js";
 import type { Context } from "hono";
 import ApiResponse from "../utils/api-response.js";
 import { CustomError } from "../utils/custom-error.js";
@@ -519,3 +520,21 @@ export const getMasterTrekByIdUser = async (
 
 
 
+
+
+// --- Public trek lists (featured-treks / popular-treks checklists) ----------
+
+export const getFeaturedTreksController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const { limit } = c.req.valid("query" as never) as { limit: number };
+    const result = await TrekCardService.getFeaturedTreksService(limit);
+
+    return ApiResponse.success("Featured treks fetched successfully", result).send(c);
+  } catch (error) {
+    logger.error({ error }, "Featured treks fetch failed");
+
+    return ApiResponse.error("Failed to fetch featured treks", 500).send(c);
+  }
+};

@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 92 Active Endpoints 
+Complete Technical Reference • 93 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -547,6 +547,8 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |tagline|string|No|Optional|Promotional tagline|
 |summary|string|No|Max 300; nullable|Highlighted callout in the overview modal|
 |highlights|string[]|No|Max 6 items, each 1–160 characters|Trek page Highlights list|
+|isFeatured|boolean|No|Default false|Show in the Featured Treks sections|
+|featuredRank|integer|No|Min 1; nullable|Order among featured treks (1 first)|
 |difficulty|enum|Yes|EASY, MODERATE,<br>DIFFICULT, EXPERT|Trek difficulty classification|
 |durationDays|number|Yes|Positive integer|Total days required|
 |maxAltitude|number|Yes|Positive number|Peak altitude in meters|
@@ -681,6 +683,8 @@ Status Code: 404
 Mutates MasterTrek row; optionally deletes and re-creates child TrekRoute, TrekItineraryDay, TrekFaq, and TrekNearbyPlace rows. 
 
 **Also accepts** `summary` (max 300, nullable) and `highlights` (max 6 × 160) like #7.
+
+**Featured:** `isFeatured` and `featuredRank` can be changed here; sending `isFeatured` also stamps `featuredUpdatedAt`.
 
 ### **9. Delete Master Trek** 
 
@@ -1154,6 +1158,29 @@ Status Code: 404
 **Verified Side Effects:** 
 
 Read-only database query. 
+
+### **93. Get Featured Treks** 
+
+**Method: GET** 
+
+**Endpoint: /api/master-trek/public/featured** 
+
+**Purpose:** Admin-curated treks for the homepage and trek-page "Featured Treks" sections (one shared set). Ordered by `featuredRank`, then most recently featured, then newest. When fewer treks are featured than `limit`, the newest active treks fill the rest (`isFeatured: false` on those). **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None 
+
+**Query Parameters:** limit (integer, optional, 1–24, default 8) 
+
+**Success Response (Status Code 200)** 
+
+{ "statusCode": 200, "success": true, "message": "Featured treks fetched successfully", "data": [ { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "slug": "hampta-pass-trek", "name": "Hampta Pass Trek", "coverImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/cover.jpg", "locationName": "Kullu", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitude": 4270, "maxAltitudeFt": 14009, "startingPrice": 7500, "currency": "INR", "rating": 4.3, "reviewCount": 12, "isFeatured": true } ] } 
+
+**Card fields:** `startingPrice` is the lowest price across open upcoming schedules of published public packages (null when none); `rating` is the average review rating across the trek's packages, one decimal (null without reviews); `maxAltitude` is in metres. 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid limit|Zod Validator|
+|500|Failed to fetch featured treks|master-trek.controller.ts|
 
 ## **Section 4: Onboarding APIs** 
 

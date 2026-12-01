@@ -483,6 +483,11 @@ model MasterTrek {
   summary       String?  // highlighted callout in the overview modal (trek-summary-checklist.md)
   highlights    String[] // trek page Highlights section (trek-highlights-checklist.md)
 
+  // Admin-curated "Featured Treks" (featured-treks-checklist.md)
+  isFeatured        Boolean   @default(false)
+  featuredRank      Int?
+  featuredUpdatedAt DateTime?
+
   difficulty     Difficulty
   durationDays   Int
   maxAltitude    Float?

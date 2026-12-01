@@ -1,6 +1,6 @@
 # "Featured Treks" data — backend checklist
 
-**Status:** Proposal, pending backend review. Frontend already has a working mock (`apps/web/lib/featured-treks-mock.ts`) consumed by two components — see "Frontend workaround" below — so no new mock is needed, just a swap-out once this ships.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before adding any curation flag to `MasterTrek`.
 
@@ -53,3 +53,14 @@ Response shape should match what `TrekCard` already needs (see `apps/web/lib/fea
 ## 5. Frontend workaround (no change needed right now)
 
 Both components already consume the shared mock `MOCK_FEATURED_TREKS` from `apps/web/lib/featured-treks-mock.ts`, which is already marked `// TEMPORARY: replace with an API response once featured treks exist in the backend.` — nothing new needs to be built on the frontend to stay unblocked. Once this endpoint exists, the swap is: replace the import in both `components/home/featured-treks.tsx` and `components/trek/trek-details/featured-treks.tsx` with a real `getFeaturedTreks()` call (SSR, same pattern as the main trek/location fetches — this is visible on initial page load, not click-triggered).
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. `featuredRank` | Kept, optional. Ranked treks first (1 = first), then unranked by most recently featured, then newest. |
+| 2. Min/max count | No server-side cap. |
+| 3. Fewer than `limit` | Padded with the newest ACTIVE treks; padded cards have `isFeatured: false`. |
+| 4. Same set for both placements | Yes, one flag. |
+
+Fields `MasterTrek.isFeatured`, `featuredRank`, `featuredUpdatedAt`; set via the existing admin create/update (`featuredUpdatedAt` is stamped whenever `isFeatured` is sent). Endpoint `GET /api/master-trek/public/featured?limit=` (API report #93) returns trek cards with starting price and rating, shared with popular treks.

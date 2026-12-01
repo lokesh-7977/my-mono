@@ -160,6 +160,9 @@ export const createMasterTrek = async (
         tagline: data.tagline,
         summary: data.summary ?? null,
         highlights: data.highlights ?? [],
+        isFeatured: data.isFeatured ?? false,
+        featuredRank: data.featuredRank ?? null,
+        featuredUpdatedAt: data.isFeatured ? new Date() : null,
 
         difficulty:
           data.difficulty,
@@ -435,6 +438,9 @@ export const updateMasterTrekService = async (
         trekId,
         {
           ...trekData,
+          ...(trekData.isFeatured !== undefined && {
+            featuredUpdatedAt: new Date(),
+          }),
 
            ...(data.name !== undefined &&
         data.name !== existing.name && {
