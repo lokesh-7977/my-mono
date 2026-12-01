@@ -15,8 +15,8 @@ export interface FormSelectOption {
 
 interface FormSelectProps {
   label: React.ReactNode;
-  value: string;
-  onChange: (value: string) => void;
+  value?: string;
+  onChange?: (value: string) => void;
   options: FormSelectOption[];
   placeholder?: string;
   disabled?: boolean;
@@ -39,7 +39,7 @@ export default function FormSelect({
   return (
     <div className="space-y-2">
       <FormLabel label={label} required={required} />
-      <Select value={value || ""} onValueChange={onChange}>
+      <Select value={value ?? ""} onValueChange={(nextValue) => onChange?.(nextValue)}>
         <SelectTrigger
           disabled={disabled}
           className={cn(

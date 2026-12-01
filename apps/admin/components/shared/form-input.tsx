@@ -3,8 +3,8 @@ import FormLabel from "./form-label";
 
 interface FormInputProps {
     label: React.ReactNode;
-    value: string;
-    onChange: (value: string) => void;
+    value?: string;
+    onChange?: (value: string) => void;
     placeholder?: string;
     inputClassName?: string;
     maxLength?: number;
@@ -23,15 +23,15 @@ export default function FormInput({ label, value, onChange, placeholder, inputCl
                     <input
                         required={required}
                         type={"text"}
-                        value={value}
+                        value={value ?? ""}
                         onChange={(e) => {
                             const val = e.target.value;
                             if (type === "number") {
                                 if (val === '' || /^\d*\.?\d*$/.test(val)) {
-                                    onChange(val);
+                                    onChange?.(val);
                                 }
                             } else {
-                                onChange(val);
+                                onChange?.(val);
                             }
                         }}
                         placeholder={placeholder}

@@ -16,8 +16,6 @@ interface TrekGalleryProps {
   reviewsCount: string;
   location: string;
   images: string[];
-  quote?: string;
-  tag?: string;
 }
 
 export function TrekGallery({
@@ -49,9 +47,7 @@ export function TrekGallery({
     "https://images.scoutripper.com/treks/hampta-pass-trek/hampta-pass-view.jpg",
     "https://images.scoutripper.com/treks/hampta-pass-trek/lake-in-hampta-pass-trek.jpg",
 
-  ],
-  quote = "A walking dream through heaven in Kashmir",
-  tag = "Beginner Friendly"
+  ]
 }: Partial<TrekGalleryProps>) {
   return (
     <section className="w-full">
