@@ -174,7 +174,13 @@ export const getCompleteMasterTrek = async (
 
     include: {
       location : true,
-      createdBy: true,
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
       activities: true,
 
       routes: {
@@ -217,7 +223,13 @@ export const getMasterTrekByIdAdmin = async (
 
     include: {
       location:true,
-      createdBy: true,
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
       activities: true,
 
       routes: {
@@ -321,7 +333,13 @@ export const getMasterTrekByIdVendor = async (
     include: {
       location: true,
 
-      createdBy: true,
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
 
       activities: true,
 

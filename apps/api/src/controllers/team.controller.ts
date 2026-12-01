@@ -58,8 +58,8 @@ export const searchTeamVendorsController = async (
       c.req.valid("query" as never) as SearchTeamVendorQuery;
 
     const result = await searchTeamVendorsService(
-      query.search,
-      query.limit,
+      query.q,
+      10,
     );
 
     return ApiResponse.success(

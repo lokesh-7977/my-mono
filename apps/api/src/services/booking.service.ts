@@ -1,6 +1,37 @@
 import { createBooking, findBookingDetailById, findBookingForPaymentOptions, findBookingSummaryById, findScheduleForBooking, updateBookingContactInfo } from "../repositories/booking.repository.js";
 import type { BookingPaymentDisplayStatus, BookingSummary, CreateBookingInput, CreateBookingResponse, GetBookingDetailResponse, GetBookingPaymentOptionsResponse, UpdateBookingContactInfoInput, UpdateBookingContactInfoResponse } from "../types/booking.js";
+import { findTeamMember } from "../repositories/team.repository.js";
 import { CustomError } from "../utils/custom-error.js";
+import type { UserRole } from "@mono/database";
+
+const canViewBooking = async (
+  userId: string,
+  role: UserRole,
+  booking: {
+    userId: string;
+    schedule: {
+      package: { teamId: string | null; createdBy: { id: string } };
+    };
+  },
+): Promise<boolean> => {
+  if (role === "ADMIN" || booking.userId === userId) {
+    return true;
+  }
+
+  const pkg = booking.schedule.package;
+
+  if (pkg.createdBy.id === userId) {
+    return true;
+  }
+
+  if (!pkg.teamId) {
+    return false;
+  }
+
+  const member = await findTeamMember(pkg.teamId, userId);
+
+  return member?.status === "ACTIVE";
+};
 
 
 
@@ -33,7 +64,7 @@ export const createBookingService = async (
   if (schedule.status !== "OPEN") {
     throw new CustomError(
       "This schedule is not open for booking",
-      400,
+      404,
     );
   }
 
@@ -68,6 +99,13 @@ export const createBookingService = async (
 
   const totalParticipants =
     input.adultCount + input.childCount;
+
+  if (schedule.availableSeats <= 0) {
+    throw new CustomError(
+      "Schedule is fully booked",
+      409,
+    );
+  }
 
   if (
     totalParticipants > schedule.availableSeats
@@ -125,6 +163,7 @@ export const createBookingService = async (
 
 export const getBookingDetailService = async (
   userId: string,
+  role: UserRole,
   bookingId: string,
 ): Promise<GetBookingDetailResponse> => {
   const booking =
@@ -137,7 +176,7 @@ export const getBookingDetailService = async (
     );
   }
 
-  if (booking.userId !== userId) {
+  if (!(await canViewBooking(userId, role, booking))) {
     throw new CustomError(
       "You are not authorized to view this booking",
       403,
@@ -268,6 +307,7 @@ export const getBookingDetailService = async (
 
 export const updateBookingContactInfoService = async (
   userId: string,
+  role: UserRole,
   bookingId: string,
   input: UpdateBookingContactInfoInput,
 ): Promise<UpdateBookingContactInfoResponse> => {
@@ -281,7 +321,7 @@ export const updateBookingContactInfoService = async (
     );
   }
 
-  if (booking.userId !== userId) {
+  if (booking.userId !== userId && role !== "ADMIN") {
     throw new CustomError(
       "You are not authorized to update this booking",
       403,

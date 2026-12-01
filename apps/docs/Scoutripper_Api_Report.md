@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 83 Active Endpoints 
+Complete Technical Reference • 90 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -37,6 +37,8 @@ The document contains the supplied Scoutripper backend API reference in a consis
 - Section 11: Vendor APIs (/api/vendor) 
 
 - Section 12: Root System API (/) 
+
+- Section 13: Upload APIs (/api/upload) 
 
 ## **Section 1: Auth APIs** 
 
@@ -83,8 +85,8 @@ Content-Type: application/json (Required) User-Agent: string (Optional, captured
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|400|Invalid request / idToken is missingor empty|Zod Validation|
-|401|Invalid Google token (Google OAuth token<br>verification failed or missingemail claim)|google.service.ts / Controller|
+|400|Invalid request / idToken is missing or empty|Zod Validation|
+|401|Invalid Google token (Google OAuth token<br>verification failed or missing email claim)|google.service.ts / Controller|
 |403|Account is disabled(User record found but|auth.service.ts|
 
 
@@ -150,7 +152,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|401|Unauthorized - Missing token (Authorization<br>header missingor does not start with Bearer)|auth.middleware.ts|
+|401|Unauthorized - Missing token (Authorization<br>header missing or does not start with Bearer)|auth.middleware.ts|
 |401|Unauthorized - Invalid or expired token(JWT|auth.middleware.ts|
 
 
@@ -159,8 +161,8 @@ None
 |---|---|---|
 ||access token verification failed)||
 |401|Unauthorized (Context missing userId or<br>sessionId)|auth.controller.ts|
-|404|Session not found (Session ID does not exist in<br>database or was alreadyrevoked)|auth.service.ts|
-|500|An error occurred duringlogout(Fallback catch)|auth.controller.ts|
+|404|Session not found (Session ID does not exist in<br>database or was already revoked)|auth.service.ts|
+|500|An error occurred during logout(Fallback catch)|auth.controller.ts|
 
 
 
@@ -190,10 +192,10 @@ Updates Session.isRevoked = true in PostgreSQL. Clears client HTTP-only cookie.
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|401|Refresh token missing (No refreshToken cookie<br>found in incomingrequest headers)<br>i|auth.controller.ts|
+|401|Refresh token missing (No refreshToken cookie<br>found in incoming request headers)<br>i|auth.controller.ts|
 |401|Invalid or expired refresh token (JWT verification<br>failed on refresh token string)|auth.service.ts|
 |401|Session not found (Session ID from token<br>payload does not exist in database)|auth.service.ts|
-|401|Invalid session (Session user ID does not match<br>the tokenpayload user ID)|auth.service.ts|
+|401|Invalid session (Session user ID does not match<br>the token payload user ID)|auth.service.ts|
 |401|Session has been revoked (Database session<br>record has isRevoked === true)|auth.service.ts|
 |401|Session has expired (Database session expiresAt<br><= new Date())<br>i|auth.service.ts|
 |401|Invalid refresh token (Argon2 hash verification<br>failed against stored hash)|auth.service.ts|
@@ -212,6 +214,46 @@ Status Code: 401
 Mutates Session.refreshTokenHash and Session.expiresAt in PostgreSQL. 
 
 Rotates client-side refreshToken cookie. 
+
+### **84. Check Session**
+
+**Method: GET**
+
+**Endpoint: /api/auth/session**
+
+**Purpose:** Checks whether the browser has a valid session using the `refreshToken` cookie, without rotating tokens. Used by the web app on load. **Authentication:** Not Required (reads refreshToken cookie) **Authorization / Role:** Public / Session Holder **Middleware:** None
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Session verified", "data": { "...": "session and user summary" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|401|No active session (refreshToken cookie missing)|auth.controller.ts|
+|401|Session revoked, expired or not owned by the token user|auth.service.ts|
+|401|Unable to verify session|auth.controller.ts|
+
+### **85. Get Current User**
+
+**Method: GET**
+
+**Endpoint: /api/auth/me**
+
+**Purpose:** Returns the profile of the logged-in user. **Authentication:** Required (authMiddleware) **Authorization / Role:** Any Authenticated Role (USER, VENDOR, ADMIN) **Middleware:** authMiddleware
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Current user fetched successfully", "data": { "...": "current user" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|401|Unauthorized|auth.middleware.ts / auth.controller.ts|
+|404|User not found|auth.service.ts|
+|500|An error occurred while fetching current user|auth.controller.ts|
 
 ## **Section 2: Location APIs** 
 
@@ -266,7 +308,7 @@ None
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
 |400|Search query is required (Query string search is<br>omitted or empty)|location.controller.ts / Zod|
-|500|Failed to fetch locations(Databasequeryfailure)|location.controller.ts|
+|500|Failed to fetch locations(Database query failure)|location.controller.ts|
 
 
 
@@ -326,7 +368,7 @@ None
 |---|---|---|
 |400|Location id is required (Path parameter id is<br>empty)|location.controller.ts|
 |404|Location not found (No location record matching<br>id exists in database)|location.service.ts|
-|500|Failed to fetch location(Databasequeryerror)|location.controller.ts|
+|500|Failed to fetch location(Database query error)|location.controller.ts|
 
 
 
@@ -384,7 +426,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|401|Refresh token missing (Controller legacy fallback<br>guard whenparameter is empty)|location.controller.ts|
+|400|Location id is required (Path parameter id is<br>empty)|location.controller.ts|
 |404|Location not found (Parent location with<br>specified ID does not exist)|location.service.ts|
 |500|Failed to fetch location children (Database query<br>error)|location.controller.ts|
 
@@ -441,9 +483,9 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |maxAltitude|number|Yes|Positive number|Peak altitude in meters|
 |distanceKm|number|Yes|Positive number|Total trail distance|
 |distinctRoutes|number|Yes|Positive integer|Number of navigable route<br>options|
-|locationId|string|Yes|Min 1 char|Startingbase Location ID|
+|locationId|string|Yes|Min 1 char|Starting base Location ID|
 |latitude / longitude|number|Yes|Coordinate boundaries|Geographic coordinates of<br>base|
-|bestSeason|string|Yes|Min 1 char|Optimal operatingmonths|
+|bestSeason|string|Yes|Min 1 char|Optimal operating months|
 
 
 
@@ -454,16 +496,16 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |howToReach|string|Yes|Min 1 char|Transit and road logistics|
 |fitnessInfo|string|Yes|Min 1 char|Physical conditioning<br>prerequisites|
 |safetyInfo|string|Yes|Min 1 char|Acclimatization and risk<br>protocols|
-|permitInfo|string|Yes|Min 1 char|Forest and environmental<br>permitguidelines|
+|permitInfo|string|Yes|Min 1 char|Forest and environmental<br>permit guidelines|
 |sustainabilityInfo|string|Yes|Min 1 char|Eco-sensitivity and waste<br>guidelines|
 |coverImageUrl|string|Yes|Valid URL|Main hero image URL|
 |videoUrl|string|No|Valid URL|Optional teaser video|
-|galleryImages|string[]|Yes|Arrayof valid URLs|MediagalleryURLs|
+|galleryImages|string[]|Yes|Array of valid URLs|Media gallery URLs|
 |status|enum|Yes|DRAFT, ACTIVE, INACTIVE,<br>ARCHIVED|Catalog visibility state|
 |activities|array|Yes|Array of objects|Activities associated with<br>trek|
 |routes|array|Yes|Array of route objects|Complete route definitions<br>and days|
-|faqs|array|Yes|Array of FAQ objects|Questions, answers, and<br>displayorder|
-|nearbyPlaces|array|Yes|Arrayofplace objects|Nearby points of interest|
+|faqs|array|Yes|Array of FAQ objects|Questions, answers, and<br>display order|
+|nearbyPlaces|array|Yes|Array of place objects|Nearby points of interest|
 
 
 
@@ -539,9 +581,7 @@ All fields from CreateMasterTrekSchema are accepted as optional properties in Up
 
 { "statusCode": 200, "success": true, "message": "Trek updated successfully", "data": { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "maldives", "slug": "maldives", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, 
 
-"maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-30T05:24:47.655Z", "updatedAt": "2026-09-30T05:36:25.770Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "createdBy": { "id": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "googleId": "104324559969128208472", "email": "ayaanah776@gmail.com", "name": "Ayaan Ahmed Abbasi", "avatarUrl": "https://example.com/profile.jpg", "bio": null, "role": "ADMIN", "status": "ACTIVE", "isDeleted": false, "phone": "9876543210", "address": "Malviya Nagar", "city": "Jaipur", "state": "Rajasthan", "country": "India", "pinCode": "302017", "languages": [ "Hindi", "English" 
-
-], "createdAt": "2026-09-08T03:18:46.467Z", "updatedAt": "2026-09-08T03:42:00.451Z" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ], "routes": [ { "id": "01a0f0d0-6aa7-72d0-b689-12c0edb3a76b", "masterTrekId": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", "elevationGain": 1200, "ascentTime": "7 hours", "descentTime": "5 hours", "startPoint": "Sankri", "endPoint": "Kedarkantha Summit", "isPopular": true, "isDefault": true, "createdAt": "2026-09-30T05:36:25.770Z", "updatedAt": "2026-09-30T05:36:25.770Z", "itineraryDays": [ { "id": "01a0f0d0-6aa7-72d0-b689-12bf80a6ccea", "routeId": "01a0f0d0-6aa7-72d0-b689-12c0edb3a76b", "dayNumber": 1, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg", "https://res.cloudinary.com/demo/image/upload/day-1-2.jpg" ], "createdAt": "2026-09-30T05:36:25.770Z", 
+"maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-30T05:24:47.655Z", "updatedAt": "2026-09-30T05:36:25.770Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "createdBy": { "id": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "name": "Ayaan Ahmed Abbasi", "avatarUrl": "https://example.com/profile.jpg" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ], "routes": [ { "id": "01a0f0d0-6aa7-72d0-b689-12c0edb3a76b", "masterTrekId": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", "elevationGain": 1200, "ascentTime": "7 hours", "descentTime": "5 hours", "startPoint": "Sankri", "endPoint": "Kedarkantha Summit", "isPopular": true, "isDefault": true, "createdAt": "2026-09-30T05:36:25.770Z", "updatedAt": "2026-09-30T05:36:25.770Z", "itineraryDays": [ { "id": "01a0f0d0-6aa7-72d0-b689-12bf80a6ccea", "routeId": "01a0f0d0-6aa7-72d0-b689-12c0edb3a76b", "dayNumber": 1, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg", "https://res.cloudinary.com/demo/image/upload/day-1-2.jpg" ], "createdAt": "2026-09-30T05:36:25.770Z", 
 
 "updatedAt": "2026-09-30T05:36:25.770Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ] } ] } ], "nearbyPlaces": [ { "id": "01a0f0d0-75db-7bbd-b3b7-660835736c2c", "trekId": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "nearbyPlaceId": "01a0f0d0-7416-7bbf-9c89-2955ceec422d", "distanceFromTrek": 15, "travelTime": "30 minutes", "nearbyPlace": { "id": "01a0f0d0-7416-7bbf-9c89-2955ceec422d", "name": "Mori Village", "description": "A nearby Himalayan village.", "locationId": "DISTRICT:56", "latitude": 31.05, "longitude": 78.12, "imageUrl": "https://res.cloudinary.com/demo/image/upload/mori.jpg", "createdAt": "2026-09-30T05:36:28.184Z", "updatedAt": "2026-09-30T05:36:28.184Z", "location": { "id": "DISTRICT:56", "name": "Udam Singh Nagar", "type": "DISTRICT", "sourceCode": "56", "localBodyType": null, "parentId": "STATE:5", "createdAt": "2026-09-10T15:49:26.994Z", "updatedAt": "2026-09-10T16:02:29.686Z" } } } ], 
 
@@ -787,7 +827,7 @@ None
 
 { "statusCode": 200, "success": true, "message": "Trek fetched successfully", "data": { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", 
 
-"type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "createdBy": { "id": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "googleId": "104324559969128208472", "email": "ayaanah776@gmail.com", "name": "Ayaan Ahmed Abbasi", "avatarUrl": "https://example.com/profile.jpg", "bio": null, "role": "ADMIN", "status": "ACTIVE", "isDeleted": false, "phone": "9876543210", "address": "Malviya Nagar", "city": "Jaipur", "state": "Rajasthan", "country": "India", "pinCode": "302017", "languages": [ "Hindi", "English" ], "createdAt": "2026-09-08T03:18:46.467Z", "updatedAt": "2026-09-08T03:42:00.451Z" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ], "routes": [ { "id": "01a0d325-0b32-7d2a-8b72-b14a63fd0640", "masterTrekId": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", 
+"type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "createdBy": { "id": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "name": "Ayaan Ahmed Abbasi", "avatarUrl": "https://example.com/profile.jpg" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ], "routes": [ { "id": "01a0d325-0b32-7d2a-8b72-b14a63fd0640", "masterTrekId": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", 
 
 "elevationGain": 1200, "ascentTime": "7 hours", "descentTime": "5 hours", "startPoint": "Sankri", "endPoint": "Kedarkantha Summit", "isPopular": true, "isDefault": true, "createdAt": "2026-09-24T11:20:15.416Z", "updatedAt": "2026-09-24T11:20:15.416Z", "itineraryDays": [ { "id": "01a0d325-0b31-7e5f-96d1-95365bf32f98", "routeId": "01a0d325-0b32-7d2a-8b72-b14a63fd0640", "dayNumber": 1, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg", "https://res.cloudinary.com/demo/image/upload/day-1-2.jpg" ], "createdAt": "2026-09-24T11:20:15.416Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ] } ] } ], "nearbyPlaces": [ { "id": "01a0d325-155f-7621-b92a-6157602b2a27", "trekId": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", 
 
@@ -861,7 +901,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|500|Failed to fetch treks(Databasequeryerror)|master-trek.controller.ts|
+|500|Failed to fetch treks(Database query error)|master-trek.controller.ts|
 
 
 
@@ -947,6 +987,28 @@ Status Code: 404
 #### **Verified Side Effects:** 
 
 Read-only database query. 
+
+### **86. Get Public Master Trek by Slug**
+
+**Method: GET**
+
+**Endpoint: /api/master-trek/public/slug/{slug}**
+
+**Purpose:** Same as Get Public Master Trek by ID (#14) but looked up by URL slug; used by the web trek pages. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None
+
+**Path Parameters:** slug (string, required), e.g. `kedarkantha-trek`
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Master trek fetched successfully for user", "data": { "...": "same shape as #14" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|
+|---|---|
+|400|Trek slug is required|
+|404|Trek not found|
+|500|Internal server error|
 
 ### **15. Get Master Trek by ID for Admin** 
 
@@ -1056,12 +1118,13 @@ None
 |---|---|---|---|---|
 |firstName|string|Yes|Min 1 char|User's first name|
 |lastName|string|Yes|Min 1 char|User's last name|
-|phone|string|No|Optional string|Contactphone number|
+|phone|string|No|Optional string|Contact phone number|
 |bio|string|No|Optional string|Short user biography|
-|avatarUrl|string|No|Valid URL|Profilepicture URL|
+|avatarUrl|string|No|Valid URL|Profile picture URL|
 |address|string|No|Optional string|Street address|
 |city/ state / country|string|No|Optional strings|Geographic location names|
 |pinCode|string|No|Optional string|Postal / ZIP code|
+|languages|string[]|No|At least 1 item when sent|Spoken languages|
 
 
 
@@ -1116,17 +1179,17 @@ None
 
 #### **Request Body** 
 
-{ "vendorType": "TREK_LEADER" } 
+{ "vendorType": "TREK_LEADER", "experienceYears": 5, "companyName": "Himalayan Trails", "website": "https://himalayantrails.in" } 
 
 #### **Request Fields** 
 
 |**Field**|**Type**|**Required**|**Constraints**|**Description**|
 |---|---|---|---|---|
-|vendorType|enum|Yes|INDIVIDUAL, AGENCY,<br>COMMUNITY|Organizational structure|
+|vendorType|enum|Yes|TREK_LEADER, LOCAL_TRAIL_GUIDE,<br>MOUNTAINEER, EXPERIENCE_ORGANIZER,<br>ACTIVITY_HOST, CAMP_OPERATOR|Vendor category (sets max trek difficulty)|
 |experienceYears|number|Yes|Non-negative integer|Years of professional<br>outdoor experience|
 |companyName|string|No|Optional string|Commercial enterprise<br>name|
 |website|string|No|Valid URL|Business website|
-|bio|string|No|Optional string|Vendor agencybiography|
+|bio|string|No|Optional string|Vendor agency biography|
 
 
 
@@ -1141,7 +1204,7 @@ None
 |400|Invalid request body|Zod Validator|
 |401|Unauthorized<br>i|auth.middleware.ts|
 |409|Vendor profile already exists (User already has an<br>existingVendorProfile record)<br>i|onboarding.service.ts|
-|500|Failed to create vendorprofile|onboarding.controller.ts|
+|500|Failed to create vendor profile|onboarding.controller.ts|
 
 
 
@@ -1213,7 +1276,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|404|Vendor profile not found (Vendor profile draft<br>does not exist for callinguser)|onboarding.service.ts|
+|404|Vendor profile not found (Vendor profile draft<br>does not exist for calling user)|onboarding.service.ts|
 |500|Failed to update vendor eligibility|onboarding.controller.ts|
 
 
@@ -1461,7 +1524,7 @@ None
 |400|Vendor profile already approved (Profile<br>verificationStatus === "APPROVED")|onboarding.service.ts|
 |401|Unauthorized<br>i    i|auth.middleware.ts|
 |404|Vendor profile not found (No profile exists for<br>caller)<br>i|onboarding.service.ts|
-|500|Failed to submit vendorprofile|onboarding.controller.ts|
+|500|Failed to submit vendor profile|onboarding.controller.ts|
 
 
 
@@ -1517,7 +1580,7 @@ None
 |---|---|---|
 |401|Unauthorized - Missing token / Unauthorized -<br>Invalid or expired token<br>f|auth.middleware.ts|
 |403|Forbidden - Insufficient permissions (User role is<br>not ADMIN)|auth.middleware.ts|
-|500|Failed to fetchpendingvendor applications|admin-vendor.controller.ts|
+|500|Failed to fetch pending vendor applications|admin-vendor.controller.ts|
 
 
 
@@ -1641,7 +1704,7 @@ None
 |400|Only pending vendor applications can be<br>approved(Application status is not PENDING)|admin-vendor.service.ts|
 |401|Unauthorized|auth.middleware.ts|
 |403|Forbidden - Insufficientpermissions|auth.middleware.ts|
-|404|Vendor application not found (User has no<br>vendorprofile)|admin-vendor.service.ts|
+|404|Vendor application not found (User has no<br>vendor profile)|admin-vendor.service.ts|
 |500|Failed to approve vendor application|admin-vendor.controller.ts|
 
 
@@ -1786,15 +1849,12 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Request validation failed(invalid email/slug)|
-|401|Unauthorized: Missingor invalid token|
+|400|Request validation failed(invalid name/URL)|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: User is not a VENDOR|
-|409|Team with this slugalreadyexists|
 |500|Internal server error|
 
 
-
-{ "statusCode": 409, "success": false, "message": "Team slug already in use. Please choose another slug." } 
 
 ### **28. GET /api/team/vendors/search** 
 
@@ -1822,8 +1882,8 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Searchquery'q' must be at least 2 characters|
-|401|Unauthorized: Missingor invalid token|
+|400|Search query'q' must be at least 2 characters|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: User is not a VENDOR|
 |500|Internal server error|
 
@@ -1861,11 +1921,11 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalidpayload / user is alreadya member|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: Onlyteam admins or owner can invite members|
+|400|Invalid payload / user is already a member|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: Only team admins or owner can invite members|
 |404|Team or vendor not found|
-|409|Pendinginvitation alreadyexists for this vendor|
+|409|Pending invitation already exists for this vendor|
 |500|Internal server error|
 
 
@@ -1904,7 +1964,7 @@ Part 2: Complete Backend API Specification & Verification
 |400|Invalid email format|
 |403|Forbidden: Not authorized to manage team|
 |404|Team not found|
-|409|An active onboardinginvitation for this email alreadyexists|
+|409|An active onboarding invitation for this email already exists|
 |500|Internal server error|
 
 
@@ -1925,7 +1985,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |500|Internal server error|
 
 
@@ -1948,8 +2008,8 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: Invitation is not addressed toyou|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: Invitation is not addressed to you|
 |404|Invitation not found|
 |409|Invitation is no longer in PENDING status|
 |500|Internal server error|
@@ -1972,7 +2032,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|403|Forbidden: Invitation is not addressed toyou|
+|403|Forbidden: Invitation is not addressed to you|
 |404|Invitation not found|
 |409|Invitation is not in PENDING status|
 |500|Internal server error|
@@ -1997,7 +2057,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: Not a member of this team|
 |404|Team not found|
 |500|Internal server error|
@@ -2016,7 +2076,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: Not authorized to view team details|
 |404|Team not found|
 |500|Internal server error|
@@ -2038,9 +2098,9 @@ Part 2: Complete Backend API Specification & Verification
 |name|string|No|Min 2, max 100 characters|Updated team name|
 |description|string|No|Max 1000 characters|Updated description|
 |contactEmail|string|No|Valid email format|Updated contact email|
-|contactPhone|string|No|Validphone string|Updated contactphone|
+|contactPhone|string|No|Valid phone string|Updated contactphone|
 |websiteUrl|string|No|Valid URL|Updated website link|
-|locationId|string|No|Valid UUID|Updated location ID|
+|locationId|string|No|Location ID (e.g. ULB:252220)|Updated location ID|
 
 
 
@@ -2055,8 +2115,8 @@ Part 2: Complete Backend API Specification & Verification
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Validation error|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: Onlyteam admin or owner can modifyteam details|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: Only team admin or owner can modify team details|
 |404|Team not found|
 |500|Internal server error|
 
@@ -2102,7 +2162,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: You are not authorized to view this team's metrics|
 |404|Team not found|
 |500|Internal server error|
@@ -2120,7 +2180,7 @@ Part 2: Complete Backend API Specification & Verification
 |**Parameter**|**Type**|**Required**|**Constraints**|**Default**|**Description**|
 |---|---|---|---|---|---|
 |page|integer|No|>= 1|1|Page number|
-|limit|integer|No|1 <= limit <= 100|20|Itemsperpage|
+|limit|integer|No|1 <= limit <= 100|20|Items per page|
 |status|string|No|Enum: PENDING,<br>CONFIRMED,<br>CANCELLED,<br>COMPLETED|None|Filter by booking<br>status|
 |dateFrom|string|No|ISO Date string|None|Start date filter<br>i|
 |dateTo|string|No|ISO Date string|None|End date filter|
@@ -2135,8 +2195,8 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: You do not havepermission to view bookings for this team|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: You do not have permission to view bookings for this team|
 |404|Team not found|
 |500|Internal server error|
 
@@ -2187,7 +2247,7 @@ Part 2: Complete Backend API Specification & Verification
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Request validation failed(e.g. minAge > maxAge)|
-|401|Unauthorized: Missingor invalid token<br>i        i|
+|401|Unauthorized: Missing or invalid token<br>i        i|
 |403|Forbidden: User is not a verified VENDOR or not a member of the specified<br>team|
 |404|Master trek not found|
 |500|Internal server error|
@@ -2214,7 +2274,7 @@ Part 2: Complete Backend API Specification & Verification
 |---|---|
 |400|Validation error|
 |401|Unauthorized|
-|403|Forbidden: Not authorized to edit thispackage|
+|403|Forbidden: Not authorized to edit this package|
 |404|Package not found|
 |500|Internal server error|
 
@@ -2245,15 +2305,13 @@ Part 2: Complete Backend API Specification & Verification
 
 
 
-### **43. POST /api/package/{id}/itinerary/{routeId}** 
+### **43. GET /api/package/{id}/itinerary/{routeId}**
 
-**Purpose:** Bulk replaces or sets all day-by-day itinerary entries for a specific package route. **Authentication:** Required (authMiddleware). **Authorization:** VENDOR role (package owner). 
+**Purpose:** Returns the day-by-day itinerary of the selected master-trek route so the package itinerary form can be prefilled. Read-only; nothing is written. **Authentication:** Required (authMiddleware). **Authorization:** VENDOR role (package owner).
 
-**Path Parameters:** id (UUID, required), routeId (UUID, required). 
+**Path Parameters:** id (UUID, required) — package ID; routeId (UUID, required) — master-trek route ID.
 
-#### **Request Body Schema (bulkItineraryValidator)** 
-
-{ "days": [ { "dayNumber": 1, "title": "Drive from Manali to Jobra, trek to Chika", "description": "Scenic 2-hour drive followed by a gentle 2-hour ascent through pine forests.", "meals": ["LUNCH", "DINNER"], "accommodation": "Dome Tents at Chika campsite", "distanceKm": 4.0, "startAltitude": 2050, "endAltitude": 3100, "maxAltitude": 3100, "highlights": ["Rani Nallah river crossing", "Pine and birch forests"] }, { "dayNumber": 2, "title": "Chika to Balu Ka Ghera", "description": "Ascent along the riverbed towards the moraine zone.", "meals": ["BREAKFAST", "LUNCH", "DINNER"], "accommodation": "Dome Tents at Balu Ka Ghera", "distanceKm": 8.5, "startAltitude": 3100, "endAltitude": 3700, "maxAltitude": 3700, "highlights": ["Wild alpine flower blooms", "Balu Ka Ghera meadows"] } ] } 
+**Request Body:** None.
 
 #### **Success Response (Status Code 200)** 
 
@@ -2265,7 +2323,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalid itinerary payload(duplicate daynumbers, non-sequential)|
+|400|Package ID or Route ID missing|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package or Route not found|
@@ -2275,7 +2333,7 @@ Part 2: Complete Backend API Specification & Verification
 
 ### **44. POST /api/package/{id}/itinerary** 
 
-**Purpose: Creates the package itinerary for the specified package using the selected route and day-by-day details. Authentication:** Optional / Public for published packages. **Path Parameters:** id (UUID, required). 
+**Purpose: Creates the package itinerary for the specified package using the selected route and day-by-day details. Authentication:** Required (authMiddleware). **Authorization:** VENDOR role (package owner). **Path Parameters:** id (UUID, required). 
 
 **_Request Body_** { "routeId": "01a0b464-0c2e-76f7-943b-15c39886dd68", "days": [ { "dayNumber": 1, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest to Juda Ka Talab.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg" ] } ] } **Success Response (Status Code 201)** 
 
@@ -2399,7 +2457,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Validation error(emptyarrays or invalid stringelements)|
+|400|Validation error(empty arrays or invalid string elements)|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package not found|
@@ -2431,7 +2489,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Start date must be before end date / start date inpast|
+|400|Start date must be before end date / start date in past|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package not found|
@@ -2545,7 +2603,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Schedule IDs arraycannot be empty|
+|400|Schedule IDs array cannot be empty|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package not found|
@@ -2599,7 +2657,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Capacitycannot be lower than existingbooked seats|
+|400|Capacity cannot be lower than existing booked seats|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Schedule not found|
@@ -2621,7 +2679,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Cannot open schedule in thepast|
+|400|Cannot open schedule in the past|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Schedule not found|
@@ -2671,7 +2729,7 @@ Query Parameters: None
 |---|---|
 |400|Package is incomplete: missing route, itinerary, inclusions, or future<br>schedules|
 |401|Unauthorized|
-|403|Forbidden: Only package owner canpublish|
+|403|Forbidden: Only package owner can publish|
 |404|Package not found|
 |500|Internal server error|
 
@@ -2722,7 +2780,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: User is not a VENDOR|
 |500|Internal server error|
 
@@ -2781,7 +2839,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|404|Package not found or is notpublished|
+|404|Package not found or is not published|
 |500|Internal server error|
 
 
@@ -2905,9 +2963,9 @@ Query Parameters: None
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Validation failed / requested seats exceed available capacity|
-|401|Unauthorized: Missingtoken|
+|401|Unauthorized: Missing token|
 |404|Schedule not found or not open for bookings|
-|409|Schedule is fullybooked|
+|409|Schedule is fully booked|
 |500|Internal server error|
 
 
@@ -2934,7 +2992,7 @@ Query Parameters: None
 |---|---|
 |401|Unauthorized|
 |403|Forbidden: You do not own this booking|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -2959,10 +3017,10 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalid email orphone format|
+|400|Invalid email or phone format|
 |401|Unauthorized|
 |403|Forbidden|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -2988,7 +3046,7 @@ Query Parameters: None
 |**Error Message / Condition**|
 |---|
 |Unauthorized|
-|Bookingnot found|
+|Booking not found|
 |Internal server error|
 
 
@@ -3010,7 +3068,7 @@ Query Parameters: None
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |401|Unauthorized|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -3060,10 +3118,10 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalidpayment request / bookingalready paid|
+|400|Invalid payment request / booking already paid|
 |401|Unauthorized|
-|404|Bookingnot found|
-|500|Razorpay gatewayordergeneration failure|
+|404|Booking not found|
+|500|Razorpay gateway order generation failure|
 
 
 
@@ -3100,7 +3158,7 @@ Query Parameters: None
 |---|---|
 |400|Invalid signature verification failure|
 |401|Unauthorized|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -3123,9 +3181,9 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Bookinghas no outstandingbalance|
+|400|Booking has no outstanding balance|
 |401|Unauthorized|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Gatewayerror|
 
 
@@ -3208,8 +3266,8 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 |---|---|
 |400|Validation error / booking is not completed / review already submitted for<br>this booking|
 |401|Unauthorized|
-|403|Forbidden: You did notparticipate in this booking|
-|404|Bookingor Package not found|
+|403|Forbidden: You did not participate in this booking|
+|404|Booking or Package not found|
 |500|Internal server error|
 
 
@@ -3273,7 +3331,7 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 |**Parameter**|**Type**|**Required**|**Default**|**Description**|
 |---|---|---|---|---|
 |page|integer|No|1|Page number|
-|limit|integer|No|10|Itemsperpage|
+|limit|integer|No|10|Items per page|
 |rating|integer|No|None|Filter by exact star rating (1<br>to 5)|
 
 
@@ -3433,5 +3491,53 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 
 #### **Error Responses** 
 
-**Status Code Error Message / Condition** 500 Internal server error 
+**Status Code Error Message / Condition** 500 Internal server error
 
+## **Section 13: Upload APIs (/api/upload)** 
+
+Mounted Base Path: /api/upload (via uploadRoutes in src/routes/upload.route.ts). All endpoints require authMiddleware. Files go straight from the browser to Cloudflare R2 with a presigned URL; the API only records metadata in the `Media` collection. 
+
+**Flow:** presign (87) → client `PUT`s the raw file to `uploadUrl` with the returned `headers` → confirm (88) → store `data.url` in the feature's URL field. 
+
+**Limits per purpose:** images (jpeg/png/webp) ≤ 5 MB; `ICON` images + svg ≤ 1 MB; `TREK_VIDEO` mp4/webm ≤ 100 MB; `CERTIFICATE` / `EXPERIENCE_PROOF` images + pdf ≤ 10 MB. `TREK_COVER`, `TREK_GALLERY`, `TREK_VIDEO`, `PACKAGE_GALLERY`, `ITINERARY_IMAGE`, `ICON` are VENDOR/ADMIN only. 
+
+### **87. POST /api/upload/presign** 
+
+**Purpose:** Validates type, size and role for the purpose, records a PENDING media document, and returns a presigned R2 PUT URL (Content-Type and Content-Length are signed). **Authentication:** Required. **Authorization:** Any authenticated role (purpose rules apply). 
+
+**Request Body** (Content-Type: application/json, required) 
+
+{ "fileName": "kedarkantha-summit.jpg", "mimeType": "image/jpeg", "size": 245760, "purpose": "TREK_GALLERY" } 
+
+**Success Response (Status Code 201)** 
+
+{ "statusCode": 201, "success": true, "message": "Upload URL created", "data": { "mediaId": "0193a8f2-6c1e-7b3a-9f10-1f2e3d4c5b6a", "uploadUrl": "https://<account>.r2.cloudflarestorage.com/<bucket>/trek_gallery/<userId>/0193a8f2-....jpg?X-Amz-...", "key": "trek_gallery/<userId>/0193a8f2-....jpg", "url": "https://<R2_PUBLIC_URL>/trek_gallery/<userId>/0193a8f2-....jpg", "expiresIn": 300, "headers": { "Content-Type": "image/jpeg" } } } 
+
+|**Status Code**|**Error Message / Condition**|
+|---|---|
+|400|Validation failure (size not a positive integer, unknown purpose, missing JSON body)|
+|400|File type X is not allowed for PURPOSE / File exceeds the N MB limit for PURPOSE|
+|401|Unauthorized|
+|403|Your role cannot upload files for PURPOSE|
+|500|Failed to create upload URL|
+
+### **88. POST /api/upload/{mediaId}/confirm** 
+
+**Purpose:** Verifies the object exists in R2 with the declared size and content type, then marks the media UPLOADED. Idempotent. **Authentication:** Required. **Authorization:** Media owner only. 
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Upload confirmed", "data": { "id", "ownerId", "key", "url", "purpose", "mimeType", "size", "originalName", "status": "UPLOADED", "createdAt", "updatedAt" } }` 
+
+|**Status Code**|**Error Message / Condition**|
+|---|---|
+|400|File not uploaded yet|
+|400|Uploaded file size / type does not match declared|
+|401|Unauthorized|
+|404|Media not found (also returned to non-owners)|
+
+### **89. GET /api/upload/{mediaId}** 
+
+**Purpose:** Returns one media record. **Authentication:** Required. **Authorization:** Owner or ADMIN. **Success (200):** message "Media fetched successfully", data as in #88. **Errors:** 401 Unauthorized; 404 Media not found. 
+
+### **90. DELETE /api/upload/{mediaId}** 
+
+**Purpose:** Deletes the R2 object and its media record. **Authentication:** Required. **Authorization:** Owner or ADMIN. **Success (200):** `{ "statusCode": 200, "success": true, "message": "Media deleted successfully" }`. **Errors:** 401 Unauthorized; 404 Media not found; 500 Failed to delete media. 

@@ -121,12 +121,16 @@ export const getLocationChildren = async (
     const locationId =
       c.req.param("id");
 
-      if(!locationId){
-          return ApiResponse.error(
-        "Refresh token missing",
-        401,
+    if (!locationId) {
+      logger.warn(
+        "Location children fetch attempted without location id",
+      );
+
+      return ApiResponse.error(
+        "Location id is required",
+        400,
       ).send(c);
-      }
+    }
 
     const result =
       await LocationService.getLocationChildrenService(

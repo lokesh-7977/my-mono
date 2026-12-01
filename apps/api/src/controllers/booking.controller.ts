@@ -90,6 +90,7 @@ export const getBookingDetailController = async (
     const booking =
       await getBookingDetailService(
         userId,
+        c.get("role"),
         bookingId,
       );
 
@@ -168,6 +169,7 @@ export const updateBookingContactInfoController = async (
     const result =
       await updateBookingContactInfoService(
         userId,
+        c.get("role"),
         bookingId,
         body,
       );

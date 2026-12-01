@@ -151,6 +151,10 @@ export type UpdateTeamResponse = {
   id: string;
   name: string;
   description: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  websiteUrl: string | null;
+  locationId: string | null;
   logoUrl: string | null;
   city: string | null;
   state: string | null;
@@ -217,15 +221,15 @@ export type TeamPublicProfileResponse = {
   createdAt: Date;
 };
 export type TeamBookingsQuery = {
+  page: number;
+  limit: number;
   status?:
     | "PENDING"
     | "CONFIRMED"
     | "CANCELLED"
     | "COMPLETED";
-  packageId?: string;
-  search?: string;
-  limit: number;
-  cursor?: string;
+  dateFrom?: string;
+  dateTo?: string;
 };
 
 export type TeamDashboardRepositoryData = {

@@ -425,6 +425,10 @@ export const updateTeam = async (
       id: true,
       name: true,
       description: true,
+      contactEmail: true,
+      contactPhone: true,
+      websiteUrl: true,
+      locationId: true,
       logoUrl: true,
       city: true,
       state: true,
@@ -807,50 +811,24 @@ export const getTeamBookingsData = async (
 ): Promise<TeamBookingsRepositoryData> => {
   const packageFilter = {
     teamId,
-
-    ...(query.packageId && {
-      id: query.packageId,
-    }),
   };
+
+  const startDateFilter =
+    query.dateFrom || query.dateTo
+      ? {
+          startDate: {
+            ...(query.dateFrom && { gte: new Date(query.dateFrom) }),
+            ...(query.dateTo && { lte: new Date(query.dateTo) }),
+          },
+        }
+      : {};
 
   const where = {
     ...(query.status && {
       status: query.status,
     }),
-
-    ...(query.search && {
-      OR: [
-        {
-          id: {
-            contains: query.search,
-          },
-        },
-
-        {
-          user: {
-            name: {
-              contains: query.search,
-              mode: "insensitive" as const,
-            },
-          },
-        },
-
-        {
-          schedule: {
-            package: {
-              ...packageFilter,
-
-              title: {
-                contains: query.search,
-                mode: "insensitive" as const,
-              },
-            },
-          },
-        },
-      ],
-    }),
-
     schedule: {
+      ...startDateFilter,
       package: packageFilter,
     },
   };
@@ -866,15 +844,7 @@ export const getTeamBookingsData = async (
       where,
 
       take: query.limit + 1,
-
-      ...(query.cursor
-        ? {
-            cursor: {
-              id: query.cursor,
-            },
-            skip: 1,
-          }
-        : {}),
+      skip: (query.page - 1) * query.limit,
 
       orderBy: [
         { bookedAt: "desc" },

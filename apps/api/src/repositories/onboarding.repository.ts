@@ -36,6 +36,7 @@ export const updateOnboardingProfile = async (
       pinCode: true,
       languages: true,
       avatarUrl: true,
+      bio: true,
     },
   });
 };
@@ -57,11 +58,19 @@ export const createVendorProfile = async (
       id: uuidv7(),
       userId,
       vendorType: data.vendorType,
+      experienceYears: data.experienceYears,
+      companyName: data.companyName,
+      website: data.website,
+      bio: data.bio,
     },
     select: {
       id: true,
       userId: true,
       vendorType: true,
+      experienceYears: true,
+      companyName: true,
+      website: true,
+      bio: true,
       verificationStatus: true,
     },
   });

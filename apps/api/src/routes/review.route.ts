@@ -311,8 +311,7 @@ ReviewRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("USER"),
+      authMiddleware
     ],
   }),
 

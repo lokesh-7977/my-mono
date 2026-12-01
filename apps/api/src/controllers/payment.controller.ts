@@ -149,7 +149,7 @@ export const razorpayWebhookController = async (
 
     return ApiResponse.success(
       "Webhook processed successfully",
-      undefined,
+      { received: true },
       200,
     ).send(c);
 

@@ -9,31 +9,35 @@ export const UpdateOnboardingProfileSchema = z.object({
     example: "Ahmed Abbasi",
   }),
 
-  phone: z.string().min(10).openapi({
+  phone: z.string().min(10).optional().openapi({
     example: "9876543210",
   }),
 
-  address: z.string().min(1).openapi({
+  address: z.string().min(1).optional().openapi({
     example: "Malviya Nagar",
   }),
 
-  city: z.string().min(1).openapi({
+  city: z.string().min(1).optional().openapi({
     example: "Jaipur",
   }),
 
-  state: z.string().min(1).openapi({
+  state: z.string().min(1).optional().openapi({
     example: "Rajasthan",
   }),
 
-  country: z.string().min(1).openapi({
+  country: z.string().min(1).optional().openapi({
     example: "India",
   }),
 
-  pinCode: z.string().min(6).openapi({
+  pinCode: z.string().min(6).optional().openapi({
     example: "302017",
   }),
 
-  languages: z.array(z.string()).min(1).openapi({
+  bio: z.string().max(1000).optional().openapi({
+    example: "Trek leader from Jaipur with 5 years in the Himalayas.",
+  }),
+
+  languages: z.array(z.string()).min(1).optional().openapi({
     example: ["Hindi", "English"],
   }),
 
@@ -55,6 +59,22 @@ export const CreateVendorProfileSchema = z.object({
     .openapi({
       example: "TREK_LEADER",
     }),
+
+  experienceYears: z.number().int().min(0).openapi({
+    example: 5,
+  }),
+
+  companyName: z.string().min(1).max(200).optional().openapi({
+    example: "Himalayan Trails Pvt Ltd",
+  }),
+
+  website: z.string().url().optional().openapi({
+    example: "https://himalayantrails.in",
+  }),
+
+  bio: z.string().max(1000).optional().openapi({
+    example: "Small-group treks across Uttarakhand.",
+  }),
 });
 
 export const UpdateVendorEligibilitySchema = z.object({
@@ -133,7 +153,7 @@ export const CreateUserCertificationSchema = z.object({
     example: "Nehru Institute of Mountaineering",
   }),
 
-  certificateNumber: z.string().optional().openapi({
+  certificateNumber: z.string().min(1).openapi({
     example: "NIM-BMC-2025-001",
   }),
 
@@ -141,7 +161,7 @@ export const CreateUserCertificationSchema = z.object({
     example: "https://example.com/certificate.pdf",
   }),
 
-  issuedAt: z.string().datetime().optional().openapi({
+  issuedAt: z.string().datetime().openapi({
     example: "2025-01-01T00:00:00.000Z",
   }),
 

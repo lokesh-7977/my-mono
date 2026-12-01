@@ -114,7 +114,7 @@ export const inviteTeamVendorService = async (
   ) {
     throw new CustomError(
       "Vendor is already a team member",
-      409,
+      400,
     );
   }
 
@@ -245,7 +245,7 @@ export const acceptTeamInvitationService = async (
   if (invitation.status !== "PENDING") {
     throw new CustomError(
       "Only pending invitations can be accepted",
-      400,
+      409,
     );
   }
 
@@ -307,7 +307,7 @@ export const rejectTeamInvitationService = async (
   if (invitation.status !== "PENDING") {
     throw new CustomError(
       "Only pending invitations can be rejected",
-      400,
+      409,
     );
   }
 
@@ -563,13 +563,8 @@ export const getTeamBookingsService = async (
         )
       : data.bookings;
 
-  const nextCursor =
-    hasNextPage &&
-    bookings.length > 0
-      ? bookings[
-          bookings.length - 1
-        ].bookingId
-      : null;
+  // Page-based pagination (API report #39); nextCursor kept for response shape.
+  const nextCursor = null;
 
   return {
     ...data,

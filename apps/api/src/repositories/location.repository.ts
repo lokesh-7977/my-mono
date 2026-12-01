@@ -50,6 +50,8 @@ export const getLocationChildren = async (
       sourceCode: true,
       localBodyType: true,
       parentId: true,
+      createdAt: true,
+      updatedAt: true,
     },
   });
 };
