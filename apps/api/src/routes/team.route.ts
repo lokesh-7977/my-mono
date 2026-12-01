@@ -426,8 +426,7 @@ teamRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("VENDOR"),
+      authMiddleware
     ],
   }),
 
@@ -519,8 +518,7 @@ teamRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("VENDOR"),
+      authMiddleware
     ],
   }),
 
@@ -604,8 +602,7 @@ teamRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("VENDOR"),
+      authMiddleware
     ],
   }),
 

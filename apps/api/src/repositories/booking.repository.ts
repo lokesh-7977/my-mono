@@ -146,6 +146,7 @@ export const findBookingDetailById = async (
             select: {
               id: true,
               title: true,
+              teamId: true,
 
               createdBy: {
                 select: {

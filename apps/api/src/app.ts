@@ -73,7 +73,7 @@ app.route("/api/upload", uploadRoutes);
 
 // Basic route
 app.get("/", (c) => {
-    return c.text("API is running");
+    return c.json({ message: "Welcome to Scout API" });
 });
 
 export { app };

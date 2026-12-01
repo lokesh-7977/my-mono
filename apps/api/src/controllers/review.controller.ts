@@ -169,6 +169,7 @@ export const deleteReviewController = async (
 
     await deleteReviewService(
       userId,
+      c.get("role"),
       reviewId,
     );
 

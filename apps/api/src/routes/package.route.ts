@@ -1361,7 +1361,7 @@ PackageRoutes.openapi(
 
 PackageRoutes.openapi(
   createRoute({
-    method: "patch",
+    method: "post",
 
     path: "/{id}/schedules/bulk-cancel",
 
@@ -1762,7 +1762,7 @@ PackageRoutes.openapi(
 
 PackageRoutes.openapi(
   createRoute({
-    method: "patch",
+    method: "post",
 
     path: "/{id}/publish",
 

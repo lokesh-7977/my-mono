@@ -1,6 +1,7 @@
 import { createReview, deleteReview, findBookingForReview, findReviewById, findReviewsByPackageId, findReviewsByTeamId, findReviewsByVendorId, findReviewSummaryByPackageId, findReviewSummaryByTeamId, findReviewSummaryByVendorId, updateReview } from "../repositories/review.repository.js";
 import type { CreateReviewInput, CreateReviewResponse, GetReviewsResponse, ReviewListItem, ReviewPaginationQuery, ReviewSummary, UpdateReviewInput, UpdateReviewResponse } from "../types/review.js";
 import { CustomError } from "../utils/custom-error.js";
+import type { UserRole } from "@mono/database";
 
 
 
@@ -87,6 +88,7 @@ export const updateReviewService = async (
 
 export const deleteReviewService = async (
   userId: string,
+  role: UserRole,
   reviewId: string,
 ): Promise<void> => {
   const review =
@@ -99,7 +101,7 @@ export const deleteReviewService = async (
     );
   }
 
-  if (review.userId !== userId) {
+  if (review.userId !== userId && role !== "ADMIN") {
     throw new CustomError(
       "You are not allowed to delete this review",
       403,
