@@ -6,9 +6,11 @@
 import {
   findFeaturedTrekCardRows,
   findNewestTrekCardRows,
+  findTrekCardRowsByIds,
   type TrekCardRow,
 } from "../repositories/trek-card.repository.js";
-import type { TrekCard } from "../types/trek-card.js";
+import type { PopularTrekCard, TrekCard } from "../types/trek-card.js";
+import { getBookingCounts, POPULAR_MIN_BOOKINGS } from "./booking-stats.service.js";
 
 const FEET_PER_METRE = 3.28084;
 
@@ -92,4 +94,29 @@ export const getFeaturedTreksService = async (limit: number): Promise<TrekCard[]
       : [];
 
   return [...featured, ...padding].map(toTrekCard);
+};
+
+/**
+ * Most booked treks: qualifying bookings in the lookback window, summed
+ * across every vendor's packages for the trek. Treks below the minimum are
+ * left out, so a new trek appears here only after it has real bookings
+ * (Featured Treks is the place to surface new treks).
+ */
+export const getPopularTreksService = async (limit: number): Promise<PopularTrekCard[]> => {
+  const { byTrek } = await getBookingCounts();
+
+  const ranked = [...byTrek.entries()]
+    .filter(([, count]) => count >= POPULAR_MIN_BOOKINGS)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit);
+
+  if (!ranked.length) return [];
+
+  const rows = await findTrekCardRowsByIds(ranked.map(([id]) => id));
+  const rowById = new Map(rows.map((row) => [row.id, row]));
+
+  return ranked.flatMap(([id, bookingCount]) => {
+    const row = rowById.get(id);
+    return row ? [{ ...toTrekCard(row), bookingCount }] : [];
+  });
 };

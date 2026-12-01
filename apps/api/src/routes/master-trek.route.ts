@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { CreateMasterTrekSchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
 
 
-import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek } from "../controllers/master-trek.controller.js";
+import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getPopularTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek } from "../controllers/master-trek.controller.js";
 
 import {authMiddleware,requireRole} from "../middlewares/auth.middleware.js"
 
@@ -47,6 +47,24 @@ MasterTrekRoutes.openapi(
     },
   }),
   getFeaturedTreksController as any,
+);
+
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/public/popular",
+    tags: ["Master Trek"],
+    summary: "Popular treks (public)",
+    description:
+      "Most booked treks: CONFIRMED and COMPLETED bookings in the last 90 days, summed across all vendors' packages. Treks need at least 3 such bookings; the list can be shorter than limit or empty.",
+    request: { query: TrekCardListQuerySchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Popular treks fetched successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid limit" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to fetch popular treks" },
+    },
+  }),
+  getPopularTreksController as any,
 );
 
 MasterTrekRoutes.openapi(

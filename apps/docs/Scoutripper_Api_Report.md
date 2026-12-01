@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 93 Active Endpoints 
+Complete Technical Reference • 94 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -1183,6 +1183,29 @@ Read-only database query.
 |---|---|---|
 |400|Invalid limit|Zod Validator|
 |500|Failed to fetch featured treks|master-trek.controller.ts|
+
+### **94. Get Popular Treks** 
+
+**Method: GET** 
+
+**Endpoint: /api/master-trek/public/popular** 
+
+**Purpose:** Most booked treks. Counts CONFIRMED and COMPLETED bookings made in the last 90 days, summed across every vendor's packages for the trek. A trek needs at least 3 such bookings to appear, so the list can be shorter than `limit` or empty (new treks belong in Featured Treks, #93). Computed on each request. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None 
+
+**Query Parameters:** limit (integer, optional, 1–24, default 8) 
+
+**Success Response (Status Code 200)** 
+
+{ "statusCode": 200, "success": true, "message": "Popular treks fetched successfully", "data": [ { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "slug": "hampta-pass-trek", "name": "Hampta Pass Trek", "coverImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/cover.jpg", "locationName": "Kullu", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitude": 4270, "maxAltitudeFt": 14009, "startingPrice": 7500, "currency": "INR", "rating": 4.3, "reviewCount": 12, "isFeatured": false, "bookingCount": 41 } ] } 
+
+Same card fields as #93, plus `bookingCount`. 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid limit|Zod Validator|
+|500|Failed to fetch popular treks|master-trek.controller.ts|
 
 ## **Section 4: Onboarding APIs** 
 

@@ -538,3 +538,18 @@ export const getFeaturedTreksController = async (
     return ApiResponse.error("Failed to fetch featured treks", 500).send(c);
   }
 };
+
+export const getPopularTreksController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const { limit } = c.req.valid("query" as never) as { limit: number };
+    const result = await TrekCardService.getPopularTreksService(limit);
+
+    return ApiResponse.success("Popular treks fetched successfully", result).send(c);
+  } catch (error) {
+    logger.error({ error }, "Popular treks fetch failed");
+
+    return ApiResponse.error("Failed to fetch popular treks", 500).send(c);
+  }
+};

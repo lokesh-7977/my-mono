@@ -48,3 +48,14 @@ describe("admin featured fields", () => {
     expect(UpdateMasterTrekSchema.safeParse({ featuredRank: null }).success).toBe(true);
   });
 });
+
+describe("GET /api/master-trek/public/popular", () => {
+  it("is public and not swallowed by /public/{id}", async () => {
+    const res = await MasterTrekRoutes.request("/public/popular?limit=4");
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({ success: true, message: "Popular treks fetched successfully", data: [] });
+    expect(TrekCards.getPopularTreksService).toHaveBeenCalledWith(4);
+  });
+});
