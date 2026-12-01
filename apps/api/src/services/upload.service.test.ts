@@ -92,9 +92,23 @@ describe("confirmUploadService", () => {
     expect(store.get(mediaId)?.status).toBe("PENDING");
   });
 
+  it("rejects with 400 when stored content type differs and stays PENDING", async () => {
+    const { mediaId } = await presignAvatar();
+    vi.mocked(R2.headObject).mockResolvedValue({
+      size: 1000,
+      contentType: "text/html",
+    });
+
+    await expectStatus(confirmUploadService("owner", "USER", mediaId), 400);
+    expect(store.get(mediaId)?.status).toBe("PENDING");
+  });
+
   it("marks UPLOADED when size matches and is idempotent", async () => {
     const { mediaId } = await presignAvatar();
-    vi.mocked(R2.headObject).mockResolvedValue({ size: 1000 });
+    vi.mocked(R2.headObject).mockResolvedValue({
+      size: 1000,
+      contentType: "image/png",
+    });
 
     const first = await confirmUploadService("owner", "USER", mediaId);
     const second = await confirmUploadService("owner", "USER", mediaId);

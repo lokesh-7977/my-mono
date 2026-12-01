@@ -62,6 +62,23 @@ describe("assertUploadAllowed", () => {
     });
 });
 
+describe("assertUploadAllowed input guards", () => {
+    it.each([0, -1, 1.5, Number.NaN])("rejects size %s with 400", (size) => {
+        expectError(
+            () => assertUploadAllowed("AVATAR", "image/png", size, "USER"),
+            400,
+        );
+    });
+
+    it("rejects unknown purpose with 400", () => {
+        expectError(
+            () =>
+                assertUploadAllowed("NOPE" as never, "image/png", 100, "USER"),
+            400,
+        );
+    });
+});
+
 describe("buildMediaKey", () => {
     it("builds purpose/user/id.ext from mime type", () => {
         expect(buildMediaKey("TREK_GALLERY", "u1", "m1", "image/jpeg")).toBe(

@@ -64,6 +64,14 @@ export const assertUploadAllowed = (
 ): void => {
     const rule = MEDIA_RULES[purpose];
 
+    if (!rule) {
+        throw new CustomError(`Unknown upload purpose: ${purpose}`, 400);
+    }
+
+    if (!Number.isInteger(size) || size <= 0) {
+        throw new CustomError("Size must be a positive whole number of bytes", 400);
+    }
+
     if (!rule.roles.includes(role)) {
         throw new CustomError(
             `Your role cannot upload files for ${purpose}`,
