@@ -317,22 +317,10 @@ export const CreateMasterTrekSchema = z.object({
       "A scenic winter trek suitable for beginners.",
   }),
 
-  howToReach: z
-    .array(
-      z.object({
-        mode: z.string().trim().min(1, "Transport mode is required").max(60),
-        description: z.string().trim().min(1, "Description is required").max(2000),
-      }),
-    )
-    .min(1, "Add at least one way to reach the trek")
-    .max(10)
-    .openapi({
-      description: "Ordered list; array order is display order. Save the whole list at once.",
-      example: [
-        { mode: "By Train", description: "Dehradun is the nearest railway station." },
-        { mode: "By Road", description: "Drive from Dehradun to Sankri (about 8 hours)." },
-      ],
-    }),
+  howToReach: z.string().openapi({
+    example:
+      "Reach Dehradun and travel by road to Sankri.",
+  }),
 
   fitnessInfo: z.string().openapi({
     example:

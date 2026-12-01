@@ -10,4 +10,3 @@ export * from "./payment.js";
 export * from "./review.js";
 export * from "./vendor.js";
 export * from "./upload.js";
-export * from "./weather.js";
