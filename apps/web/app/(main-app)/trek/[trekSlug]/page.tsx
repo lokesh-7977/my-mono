@@ -121,7 +121,11 @@ export default async function TrekPage({ params }: TrekPageProps) {
                 )}
                 <TrekInfoSections
                     trekName={trek.name}
-                    howToReach={trek.howToReach}
+                    howToReach={
+                        trek.howToReach.length
+                            ? trek.howToReach.map((option) => `${option.mode}: ${option.description}`).join("\n\n")
+                            : null
+                    }
                     permitInfo={trek.permitInfo}
                     difficulty={trek.difficulty}
                 />

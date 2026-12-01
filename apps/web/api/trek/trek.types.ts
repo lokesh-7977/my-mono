@@ -121,7 +121,8 @@ export interface Trek {
   overview: string | null;
   // Proposed in apps/docs/checklists/master-trek/trek-summary-checklist.md; not sent by the API yet.
   summary?: string | null;
-  howToReach: string | null;
+  /** Ordered list; array order is display order. */
+  howToReach: { mode: string; description: string }[];
   fitnessInfo: string | null;
   safetyInfo: string | null;
   permitInfo: string | null;

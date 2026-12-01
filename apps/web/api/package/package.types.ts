@@ -48,7 +48,7 @@ export interface PackageNearbyPlace {
 export interface PackageTrekInfo {
   name: string;
   overview: string | null;
-  howToReach: string | null;
+  howToReach: { mode: string; description: string }[];
   fitnessInfo: string | null;
   safetyInfo: string | null;
   permitInfo: string | null;
