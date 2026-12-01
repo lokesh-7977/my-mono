@@ -1,6 +1,6 @@
 # Package highlights — backend checklist
 
-**Status:** Proposal, pending backend review. Frontend is unblocked by a mock (see "Frontend workaround" below).
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before adding a highlights field to `Package`.
 
@@ -55,3 +55,14 @@ A plain string array with an empty default. An empty list is valid and hides the
 ## 6. Frontend workaround
 
 `apps/web/lib/package-highlights-mock.ts` has placeholder highlights for the six seeded treks. `getPackageHighlights` already prefers a real `pkg.highlights`, so once the API returns it you delete the mock file and nothing else changes. `PackageInfoSections` renders the section only when it receives a non-empty list.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Where the vendor edits it | The inclusions step: `PATCH /api/package/{id}/inclusions` accepts `highlights`. |
+| 2. Limits | At most 6 lines, each 1–160 characters. |
+| 3. Moderation | None for now; vendors write freely. |
+| 4. Starting point | Empty list. No suggestions source. |
+
+`Package.highlights String[]`, returned on the public package detail (API report #48, #61).

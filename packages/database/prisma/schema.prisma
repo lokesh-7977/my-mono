@@ -656,6 +656,7 @@ model Package {
   inclusions  String[]
   exclusions  String[]
   packingList String[]
+  highlights      String[] // vendor-written highlights (package-highlights-checklist.md)
 
   fitnessAndExperienceRequirement String?
 

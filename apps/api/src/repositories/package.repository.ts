@@ -504,6 +504,9 @@ export const updatePackageInclusions = async (
     },
 
     data: {
+      ...(data.highlights !== undefined && {
+        highlights: data.highlights,
+      }),
       ...(data.inclusions !== undefined && {
         inclusions: data.inclusions,
       }),
@@ -524,6 +527,7 @@ export const updatePackageInclusions = async (
 
     select: {
       id: true,
+      highlights: true,
 
       inclusions: true,
       exclusions: true,
@@ -1152,6 +1156,7 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
+      highlights: true,
 
       title: true,
       description: true,

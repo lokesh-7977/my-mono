@@ -247,6 +247,14 @@ export const AddPackageItineraryDaySchema =
 
 
    export const UpdatePackageInclusionsSchema = z.object({
+  highlights: z
+    .array(z.string().trim().min(1, "Highlight cannot be empty").max(160, "Each highlight must be at most 160 characters"))
+    .max(6, "At most 6 highlights")
+    .optional()
+    .openapi({
+      example: ["Sunrise view of Deo Tibba from Balu Ka Ghera", "Camp beside Chandratal lake"],
+    }),
+
   inclusions: z
     .array(z.string().min(1))
     .optional()

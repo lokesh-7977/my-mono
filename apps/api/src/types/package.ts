@@ -191,6 +191,7 @@ export type UpdatePackageInclusionsResponse = {
   id: string;
 
   inclusions: string[];
+  highlights: string[];
   exclusions: string[];
   packingList: string[];
 
@@ -525,6 +526,7 @@ export type PublicPackageDetail = {
   itineraryDays: PublicPackageItineraryDay[];
 
   inclusions: string[];
+  highlights: string[];
   exclusions: string[];
   packingList: string[];
 

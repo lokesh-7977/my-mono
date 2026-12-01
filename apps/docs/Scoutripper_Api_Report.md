@@ -2544,7 +2544,7 @@ Part 2: Complete Backend API Specification & Verification
 |404|Package not found|
 |500|Internal server error|
 
-
+**Also accepts** `highlights` (string[], max 6 items, each 1–160 characters).
 
 ### **49. POST /api/package/{id}/schedules** 
 
@@ -2927,6 +2927,8 @@ Query Parameters: None
 
 
 **Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
+
+**Highlights (added):** the response includes `highlights` (string[], empty when the vendor has not written any; hide the section then).
 
 ### **62. GET /api/package/location/{locationId}** 
 

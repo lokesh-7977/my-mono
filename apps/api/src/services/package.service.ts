@@ -1501,6 +1501,7 @@ export const getPublicPackageDetailService = async (
 
     itineraryDays: pkg.itineraryDays,
 
+    highlights: pkg.highlights,
     inclusions: pkg.inclusions,
     exclusions: pkg.exclusions,
     packingList: pkg.packingList,
