@@ -1,5 +1,7 @@
 # `Location` feature docs — read in this order
 
+> **All three are implemented** on branch `feat/location-pages`. Each doc ends with a "Resolution" section recording the decisions taken.
+
 These three checklists all build on the same entity (`Location` in `packages/database/prisma/schema.prisma`) and are written to be read **in sequence**, not independently — each one assumes the previous is done. Don't start building #2 or #3 against a `Location` table that hasn't had #1's fields added; the ancestor-walk and nearby-places queries both read fields #1 proposes, and neither is useful without real content to walk or look up.
 
 ## 1. [`location-page-checklist.md`](./location-page-checklist.md) — do this first

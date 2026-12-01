@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { MapPin, Star } from "lucide-react";
 import { CarouselSection } from "@/components/shared/carousel-section";
-import type { NearbyPlace } from "@/lib/nearby-places-mock";
+import type { NearbyPlace } from "@/lib/location-content";
 
 interface NearbyPlacesProps {
   places: NearbyPlace[];
@@ -33,19 +33,23 @@ export function NearbyPlaces({ places }: NearbyPlacesProps) {
               className="object-cover group-hover:scale-105 transition-transform duration-500"
               sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 20vw"
             />
-            <div className="absolute bottom-3 left-3 bg-white rounded-md px-2 py-1 flex items-center gap-1 shadow-md">
-              <Star className="size-3.5 fill-[#FFB800] text-[#FFB800]" />
-              <span className="text-xs font-bold text-foreground">{place.rating}</span>
-            </div>
+            {place.rating !== undefined && (
+              <div className="absolute bottom-3 left-3 bg-white rounded-md px-2 py-1 flex items-center gap-1 shadow-md">
+                <Star className="size-3.5 fill-[#FFB800] text-[#FFB800]" />
+                <span className="text-xs font-bold text-foreground">{place.rating}</span>
+              </div>
+            )}
           </div>
 
           <h3 className="text-base font-bold text-foreground mb-1 group-hover:text-primary transition-colors">
             {place.name}
           </h3>
-          <div className="flex items-center gap-1.5">
-            <MapPin className="size-3.5 text-primary" />
-            <span className="text-meta font-medium text-primary">{place.location}</span>
-          </div>
+          {place.location && (
+            <div className="flex items-center gap-1.5">
+              <MapPin className="size-3.5 text-primary" />
+              <span className="text-meta font-medium text-primary">{place.location}</span>
+            </div>
+          )}
         </Link>
       ))}
     </CarouselSection>

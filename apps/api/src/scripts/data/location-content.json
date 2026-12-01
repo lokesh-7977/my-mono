@@ -1,0 +1,75 @@
+[
+  {
+    "slug": "himachal-pradesh",
+    "name": "Himachal Pradesh",
+    "tagline": "Broken treks, hidden villages, travel guides, and unforgettable experiences across Himachal Pradesh",
+    "heroImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/beauty-of-hampta-pass-trek.jpg",
+    "overview": "Himachal Pradesh is a picturesque state nestled in the Himalayas in northern India. It is known for its stunning mountain landscapes, lush valleys, and serene hill stations. The state boasts a rich cultural heritage that blends Hindu and Tibetan Buddhism influence. Himachal Pradesh is a popular destination for nature lovers and adventure enthusiasts, offering trekking, skiing, and mountaineering opportunities.\n\nShimla, the capital city, is famous for its colonial architecture and Mall Road. Other notable places include Manali, Dharamshala, and Dalhousie, each offering unique experiences and breathtaking views of the Himalayan ranges. Himachal Pradesh celebrates vibrant festivals like Dussehra and Losar with great enthusiasm. With its pleasant climate and scenic beauty, Himachal Pradesh is a haven for those seeking respite from the hustle and bustle of city life.",
+    "backdropTitle": "Backdrop",
+    "backdrop": "Himachal Pradesh, often referred to as the \"Land of the Gods,\" has a rich history rooted in Indian mythology and ancient civilizations. The region was part of the Indus Valley Civilization and later came under the rule of Aryan tribes. Over the medieval period, various dynasties, including the Mauryas, Guptas, and Rajputs, influenced its culture and heritage. After the British annexation in the 19th century, the state became a summer retreat for British officers. Post-independence, Himachal Pradesh was reorganized into a full-fledged state in 1971. The state's history is reflected in its temples, monasteries, colonial architecture, and diverse traditions.",
+    "highlights": [
+      {
+        "title": "Mesmerizing Landscapes",
+        "description": "A paradise of towering snow-capped mountains, lush valleys, dense forests, and serene rivers."
+      },
+      {
+        "title": "Adventure Haven",
+        "description": "Perfect for adventure enthusiasts with activities like trekking, skiing, paragliding, river rafting, and mountaineering."
+      },
+      {
+        "title": "Charming Hill Stations",
+        "description": "Explore popular hill stations like Shimla, Manali, Dharamshala, and Dalhousie, each offering unique experiences."
+      },
+      {
+        "title": "Spiritual Retreats",
+        "description": "Home to ancient temples, monasteries, and spiritual centers such as Tibetan Monasteries in McLeodganj, Hidimba Devi Temple, and Baijnath Temple."
+      },
+      {
+        "title": "Rich Cultural Heritage",
+        "description": "Experience vibrant festivals, traditional Himachali folk music and dance, and warm hospitality."
+      }
+    ],
+    "generalInfo": [
+      {
+        "label": "01",
+        "title": "Climate & Clothing",
+        "description": "Pack according to the season. Winters require heavy woolens, while summers need light clothing with a jacket for cool evenings."
+      },
+      {
+        "label": "02",
+        "title": "Altitude Adjustment",
+        "description": "If visiting high-altitude areas, allow time for acclimatization."
+      },
+      {
+        "label": "03",
+        "title": "Safety",
+        "description": "Carry a first-aid kit, stay hydrated, and inform someone of your itinerary when trekking."
+      },
+      {
+        "label": "04",
+        "title": "Parking",
+        "description": "Parking facilities are available at major tourist spots, but they may be limited in small villages or crowded hill towns. Charges vary between ₹20–₹200 depending on the location."
+      },
+      {
+        "label": "05",
+        "title": "Accommodation",
+        "description": "Options range from luxury hotels to budget homestays. Government-run guesthouses are also available."
+      },
+      {
+        "label": "06",
+        "title": "Food",
+        "description": "Enjoy local delicacies like Siddu, Chana Madra, and Dham, and fresh trout. Vegetarian food is widely available."
+      },
+      {
+        "label": "07",
+        "title": "Transport",
+        "description": "Himachal has excellent bus connectivity (HRTC). Taxis and bikes are also available for hire."
+      },
+      {
+        "label": "08",
+        "title": "Network",
+        "description": "Major networks (Airtel, Jio, BSNL) work well in towns but might have poor reception in remote areas. Carry a BSNL SIM for better connectivity in rural areas."
+      }
+    ]
+  }
+]

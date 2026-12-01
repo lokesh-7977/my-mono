@@ -1,3 +1,4 @@
+import type { LocationAncestor, NearbyLocation } from "../location/location.types";
 import type { TrekDifficulty } from "../trek/trek.types";
 
 // Mirrors PublicPackageDetail in apps/api/src/types/package.ts. Dates arrive
@@ -63,6 +64,10 @@ export interface PackageDetail {
   description: string | null;
   galleryImages: string[];
   location: { id: string; name: string } | null;
+  /** Location chain, top level first, the location itself last. Any length, including 0. */
+  locationAncestors: LocationAncestor[];
+  /** Other logged locations near this one, closest first. */
+  nearbyLocations: NearbyLocation[];
   difficulty: TrekDifficulty | null;
   durationDays: number | null;
   distanceKm: number | null;

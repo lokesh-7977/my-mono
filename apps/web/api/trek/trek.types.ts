@@ -1,3 +1,4 @@
+import type { LocationAncestor, NearbyLocation } from "../location/location.types";
 export type TrekDifficulty = "EASY" | "MODERATE" | "DIFFICULT" | "PRO";
 export type TrekStatus = "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED";
 
@@ -107,6 +108,10 @@ export interface Trek {
   distinctRoutes: number;
 
   location: TrekLocation;
+  /** Location chain, top level first, the location itself last. Any length, including 0. */
+  locationAncestors: LocationAncestor[];
+  /** Other logged locations near this one, closest first. */
+  nearbyLocations: NearbyLocation[];
   latitude: number | null;
   longitude: number | null;
 

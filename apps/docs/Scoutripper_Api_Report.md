@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 90 Active Endpoints 
+Complete Technical Reference • 92 Active Endpoints 
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -441,6 +441,73 @@ Status Code: 404
 **Verified Side Effects:** 
 
 Read-only database query. 
+
+### **91. Get Location Page by Slug**
+
+**Method: GET**
+
+**Endpoint: /api/location/slug/{slug}**
+
+**Purpose:** Everything the web `/location/{slug}` page needs in one call. Content fields are `null` when nobody has written them yet (`isCurated: false`); the page shows placeholder copy for those. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None
+
+**Path Parameters:** slug (string, required), e.g. `himachal-pradesh`
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Location page fetched successfully", "data": { "id": "STATE:2", "slug": "himachal-pradesh", "name": "Himachal Pradesh", "type": "STATE", "isCurated": true, "tagline": "Treks, hidden villages, travel guides, and unforgettable experiences across Himachal Pradesh", "heroImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/beauty-of-hampta-pass-trek.jpg", "overview": "Himachal Pradesh sits in the western Himalaya...", "backdropTitle": "Backdrop", "backdrop": "Long before trekking routes...", "highlights": [ { "title": "High passes", "description": "Hampta, Pin Parvati and Bhaba." } ], "generalInfo": [ { "label": "01", "title": "Climate & Clothing", "description": "Pack for cold nights above 3,000 m." } ], "latitude": 31.1048, "longitude": 77.1734, "ancestors": [ { "id": "COUNTRY:IN", "name": "India", "type": "COUNTRY", "slug": "india" }, { "id": "STATE:2", "name": "Himachal Pradesh", "type": "STATE", "slug": "himachal-pradesh" } ], "nearbyPlaces": [ { "id": "STATE:5", "name": "Uttarakhand", "slug": "uttarakhand", "type": "STATE", "heroImageUrl": null, "parentName": "India" } ], "popularTreks": [ { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "Hampta Pass Trek", "slug": "hampta-pass-trek", "coverImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/cover.jpg", "difficulty": "MODERATE", "durationDays": 5, "locationName": "Kullu" } ], "experiences": [] } }
+
+**Field notes:** `ancestors` runs from the top level down to this location (any length). `nearbyPlaces` (up to 8) are siblings under the same parent, closest first when coordinates exist, then the parent's siblings. `popularTreks` (up to 8) are ACTIVE treks linked to this location, its direct children, or its nearby locations. `experiences` is always empty for now.
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|404|Location not found (no location with this slug)|location.service.ts|
+|500|Failed to fetch location page|location.controller.ts|
+
+### **92. Update Location Page Content**
+
+**Method: PATCH**
+
+**Endpoint: /api/location/{id}**
+
+**Purpose:** Lets an admin set a location's slug and page content. All fields optional; send `null` to clear a text field. **Authentication:** Required **Authorization / Role:** ADMIN **Middleware:** authMiddleware, requireRole("ADMIN")
+
+**Path Parameters:** id (string, required), e.g. `STATE:2`
+
+#### **Request Body**
+
+{ "slug": "himachal-pradesh", "tagline": "Treks, hidden villages and travel guides across Himachal Pradesh", "heroImageUrl": "https://images.scoutripper.com/locations/himachal-pradesh.jpg", "overview": "Himachal Pradesh sits in the western Himalaya...", "highlights": [ { "title": "High passes", "description": "Hampta, Pin Parvati and Bhaba." } ], "generalInfo": [ { "label": "Best time", "title": "May – October", "description": "Snow closes most passes in winter." } ], "latitude": 31.1048, "longitude": 77.1734 }
+
+#### **Request Fields**
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|slug|string|No|Lowercase letters, numbers, single hyphens; max 120; unique|URL name of the location page|
+|tagline|string|No|Max 200; nullable|One-line summary under the title|
+|heroImageUrl|string|No|Valid URL; nullable|Page header image|
+|overview|string|No|Max 10000; nullable; blank line between paragraphs|"What to know" text|
+|backdropTitle|string|No|Max 200; nullable|Backdrop section heading|
+|backdrop|string|No|Max 10000; nullable; blank line between paragraphs|History and context text|
+|highlights|array|No|Max 20 items of { title, description }|Highlight cards|
+|generalInfo|array|No|Max 20 items of { label, title, description }|General info rows|
+|latitude|number|No|-90 to 90; nullable|Used to rank nearby locations by distance|
+|longitude|number|No|-180 to 180; nullable|Used to rank nearby locations by distance|
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Location content updated successfully", "data": { "id": "STATE:2", "slug": "himachal-pradesh", "tagline": "Treks, hidden villages and travel guides across Himachal Pradesh" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid content (bad slug format, image URL or coordinates)|Zod Validator|
+|401|Unauthorized|auth.middleware.ts|
+|403|Forbidden - Insufficient permissions|auth.middleware.ts|
+|404|Location not found|location.service.ts|
+|409|Slug is already used by another location|location.service.ts|
+|500|Failed to update location content|location.controller.ts|
 
 ## **Section 3: Master Trek APIs** 
 
@@ -988,6 +1055,9 @@ Status Code: 404
 
 Read-only database query. 
 
+
+**Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
+
 ### **86. Get Public Master Trek by Slug**
 
 **Method: GET**
@@ -1009,6 +1079,9 @@ Read-only database query.
 |400|Trek slug is required|
 |404|Trek not found|
 |500|Internal server error|
+
+
+**Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
 
 ### **15. Get Master Trek by ID for Admin** 
 
@@ -2843,6 +2916,9 @@ Query Parameters: None
 |500|Internal server error|
 
 
+
+
+**Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
 
 ### **62. GET /api/package/location/{locationId}** 
 

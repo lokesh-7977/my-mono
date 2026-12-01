@@ -1,6 +1,6 @@
 # "Nearby Places" — dynamic location-proximity lookup, review checklist for backend
 
-**Status:** Proposal, pending backend review. Frontend is currently unblocked by a small mock (see "Frontend workaround" below) so UI work isn't waiting on this.
+**Status:** Implemented (branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before building out `NearbyPlace` / `TrekNearbyPlace` admin tooling further — this doc argues that tooling may be the wrong direction entirely (see §1).
 
@@ -57,3 +57,16 @@ Today's UI mock shows a name, an image, a rating, and a region label per place. 
 ## 5. Frontend workaround
 
 `apps/web/lib/nearby-places-mock.ts` has a static list of real place names shown identically on every trek (and now also the location page), as a stand-in for the dynamic lookup above — not a demonstration of per-trek curation. The `NearbyPlaces` component is already shared between the trek page and the location page, so swapping the mock for a real per-location dynamic result needs no further frontend rework beyond passing in the real data.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Query `Location` directly | Yes. `findNearbyLocations()` in `apps/api/src/services/location.service.ts`. `NearbyPlace`/`TrekNearbyPlace` are kept for now (admin trek create still writes them); deprecating them is a separate change. |
+| 2. Hierarchy, distance, or both | Both: siblings under the same parent, ordered by distance when both sides have coordinates (haversine), otherwise locations with written content first, then by name. If there are fewer than the limit, the parent's siblings fill in. |
+| 3. Slug and image | `slug` and `heroImageUrl` added to `Location`. Cards without a slug are skipped on the web; a missing image uses a default. |
+| 4. Where it lives | A service function any feature calls with a `locationId`; rides along as `nearbyLocations` on trek and package detail, and `nearbyPlaces` on the location page. |
+| 5. Count | Up to 8. |
+| 6. Rating | Not shipped. The web card hides the rating badge when there is no rating. |
+
+**Frontend:** `lib/nearby-places-mock.ts` is gone; pages pass `toNearbyPlaces(...)` from `lib/location-content.ts` to the shared `NearbyPlaces` carousel.
