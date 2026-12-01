@@ -426,7 +426,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|401|Refresh token missing (Controller legacy fallback<br>guard whenparameter is empty)|location.controller.ts|
+|400|Location id is required (Path parameter id is<br>empty)|location.controller.ts|
 |404|Location not found (Parent location with<br>specified ID does not exist)|location.service.ts|
 |500|Failed to fetch location children (Database query<br>error)|location.controller.ts|
 
