@@ -85,8 +85,8 @@ Content-Type: application/json (Required) User-Agent: string (Optional, captured
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|400|Invalid request / idToken is missingor empty|Zod Validation|
-|401|Invalid Google token (Google OAuth token<br>verification failed or missingemail claim)|google.service.ts / Controller|
+|400|Invalid request / idToken is missing or empty|Zod Validation|
+|401|Invalid Google token (Google OAuth token<br>verification failed or missing email claim)|google.service.ts / Controller|
 |403|Account is disabled(User record found but|auth.service.ts|
 
 
@@ -152,7 +152,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|401|Unauthorized - Missing token (Authorization<br>header missingor does not start with Bearer)|auth.middleware.ts|
+|401|Unauthorized - Missing token (Authorization<br>header missing or does not start with Bearer)|auth.middleware.ts|
 |401|Unauthorized - Invalid or expired token(JWT|auth.middleware.ts|
 
 
@@ -161,8 +161,8 @@ None
 |---|---|---|
 ||access token verification failed)||
 |401|Unauthorized (Context missing userId or<br>sessionId)|auth.controller.ts|
-|404|Session not found (Session ID does not exist in<br>database or was alreadyrevoked)|auth.service.ts|
-|500|An error occurred duringlogout(Fallback catch)|auth.controller.ts|
+|404|Session not found (Session ID does not exist in<br>database or was already revoked)|auth.service.ts|
+|500|An error occurred during logout(Fallback catch)|auth.controller.ts|
 
 
 
@@ -192,10 +192,10 @@ Updates Session.isRevoked = true in PostgreSQL. Clears client HTTP-only cookie.
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|401|Refresh token missing (No refreshToken cookie<br>found in incomingrequest headers)<br>i|auth.controller.ts|
+|401|Refresh token missing (No refreshToken cookie<br>found in incoming request headers)<br>i|auth.controller.ts|
 |401|Invalid or expired refresh token (JWT verification<br>failed on refresh token string)|auth.service.ts|
 |401|Session not found (Session ID from token<br>payload does not exist in database)|auth.service.ts|
-|401|Invalid session (Session user ID does not match<br>the tokenpayload user ID)|auth.service.ts|
+|401|Invalid session (Session user ID does not match<br>the token payload user ID)|auth.service.ts|
 |401|Session has been revoked (Database session<br>record has isRevoked === true)|auth.service.ts|
 |401|Session has expired (Database session expiresAt<br><= new Date())<br>i|auth.service.ts|
 |401|Invalid refresh token (Argon2 hash verification<br>failed against stored hash)|auth.service.ts|
@@ -308,7 +308,7 @@ None
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
 |400|Search query is required (Query string search is<br>omitted or empty)|location.controller.ts / Zod|
-|500|Failed to fetch locations(Databasequeryfailure)|location.controller.ts|
+|500|Failed to fetch locations(Database query failure)|location.controller.ts|
 
 
 
@@ -368,7 +368,7 @@ None
 |---|---|---|
 |400|Location id is required (Path parameter id is<br>empty)|location.controller.ts|
 |404|Location not found (No location record matching<br>id exists in database)|location.service.ts|
-|500|Failed to fetch location(Databasequeryerror)|location.controller.ts|
+|500|Failed to fetch location(Database query error)|location.controller.ts|
 
 
 
@@ -483,9 +483,9 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |maxAltitude|number|Yes|Positive number|Peak altitude in meters|
 |distanceKm|number|Yes|Positive number|Total trail distance|
 |distinctRoutes|number|Yes|Positive integer|Number of navigable route<br>options|
-|locationId|string|Yes|Min 1 char|Startingbase Location ID|
+|locationId|string|Yes|Min 1 char|Starting base Location ID|
 |latitude / longitude|number|Yes|Coordinate boundaries|Geographic coordinates of<br>base|
-|bestSeason|string|Yes|Min 1 char|Optimal operatingmonths|
+|bestSeason|string|Yes|Min 1 char|Optimal operating months|
 
 
 
@@ -496,16 +496,16 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |howToReach|string|Yes|Min 1 char|Transit and road logistics|
 |fitnessInfo|string|Yes|Min 1 char|Physical conditioning<br>prerequisites|
 |safetyInfo|string|Yes|Min 1 char|Acclimatization and risk<br>protocols|
-|permitInfo|string|Yes|Min 1 char|Forest and environmental<br>permitguidelines|
+|permitInfo|string|Yes|Min 1 char|Forest and environmental<br>permit guidelines|
 |sustainabilityInfo|string|Yes|Min 1 char|Eco-sensitivity and waste<br>guidelines|
 |coverImageUrl|string|Yes|Valid URL|Main hero image URL|
 |videoUrl|string|No|Valid URL|Optional teaser video|
-|galleryImages|string[]|Yes|Arrayof valid URLs|MediagalleryURLs|
+|galleryImages|string[]|Yes|Array of valid URLs|Media gallery URLs|
 |status|enum|Yes|DRAFT, ACTIVE, INACTIVE,<br>ARCHIVED|Catalog visibility state|
 |activities|array|Yes|Array of objects|Activities associated with<br>trek|
 |routes|array|Yes|Array of route objects|Complete route definitions<br>and days|
-|faqs|array|Yes|Array of FAQ objects|Questions, answers, and<br>displayorder|
-|nearbyPlaces|array|Yes|Arrayofplace objects|Nearby points of interest|
+|faqs|array|Yes|Array of FAQ objects|Questions, answers, and<br>display order|
+|nearbyPlaces|array|Yes|Array of place objects|Nearby points of interest|
 
 
 
@@ -901,7 +901,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|500|Failed to fetch treks(Databasequeryerror)|master-trek.controller.ts|
+|500|Failed to fetch treks(Database query error)|master-trek.controller.ts|
 
 
 
@@ -1118,9 +1118,9 @@ None
 |---|---|---|---|---|
 |firstName|string|Yes|Min 1 char|User's first name|
 |lastName|string|Yes|Min 1 char|User's last name|
-|phone|string|No|Optional string|Contactphone number|
+|phone|string|No|Optional string|Contact phone number|
 |bio|string|No|Optional string|Short user biography|
-|avatarUrl|string|No|Valid URL|Profilepicture URL|
+|avatarUrl|string|No|Valid URL|Profile picture URL|
 |address|string|No|Optional string|Street address|
 |city/ state / country|string|No|Optional strings|Geographic location names|
 |pinCode|string|No|Optional string|Postal / ZIP code|
@@ -1179,7 +1179,7 @@ None
 
 #### **Request Body** 
 
-{ "vendorType": "TREK_LEADER" } 
+{ "vendorType": "TREK_LEADER", "experienceYears": 5, "companyName": "Himalayan Trails", "website": "https://himalayantrails.in" } 
 
 #### **Request Fields** 
 
@@ -1189,7 +1189,7 @@ None
 |experienceYears|number|Yes|Non-negative integer|Years of professional<br>outdoor experience|
 |companyName|string|No|Optional string|Commercial enterprise<br>name|
 |website|string|No|Valid URL|Business website|
-|bio|string|No|Optional string|Vendor agencybiography|
+|bio|string|No|Optional string|Vendor agency biography|
 
 
 
@@ -1204,7 +1204,7 @@ None
 |400|Invalid request body|Zod Validator|
 |401|Unauthorized<br>i|auth.middleware.ts|
 |409|Vendor profile already exists (User already has an<br>existingVendorProfile record)<br>i|onboarding.service.ts|
-|500|Failed to create vendorprofile|onboarding.controller.ts|
+|500|Failed to create vendor profile|onboarding.controller.ts|
 
 
 
@@ -1276,7 +1276,7 @@ None
 
 |**Status Code**|**Error Message / Condition**|**Source Layer**|
 |---|---|---|
-|404|Vendor profile not found (Vendor profile draft<br>does not exist for callinguser)|onboarding.service.ts|
+|404|Vendor profile not found (Vendor profile draft<br>does not exist for calling user)|onboarding.service.ts|
 |500|Failed to update vendor eligibility|onboarding.controller.ts|
 
 
@@ -1524,7 +1524,7 @@ None
 |400|Vendor profile already approved (Profile<br>verificationStatus === "APPROVED")|onboarding.service.ts|
 |401|Unauthorized<br>i    i|auth.middleware.ts|
 |404|Vendor profile not found (No profile exists for<br>caller)<br>i|onboarding.service.ts|
-|500|Failed to submit vendorprofile|onboarding.controller.ts|
+|500|Failed to submit vendor profile|onboarding.controller.ts|
 
 
 
@@ -1580,7 +1580,7 @@ None
 |---|---|---|
 |401|Unauthorized - Missing token / Unauthorized -<br>Invalid or expired token<br>f|auth.middleware.ts|
 |403|Forbidden - Insufficient permissions (User role is<br>not ADMIN)|auth.middleware.ts|
-|500|Failed to fetchpendingvendor applications|admin-vendor.controller.ts|
+|500|Failed to fetch pending vendor applications|admin-vendor.controller.ts|
 
 
 
@@ -1704,7 +1704,7 @@ None
 |400|Only pending vendor applications can be<br>approved(Application status is not PENDING)|admin-vendor.service.ts|
 |401|Unauthorized|auth.middleware.ts|
 |403|Forbidden - Insufficientpermissions|auth.middleware.ts|
-|404|Vendor application not found (User has no<br>vendorprofile)|admin-vendor.service.ts|
+|404|Vendor application not found (User has no<br>vendor profile)|admin-vendor.service.ts|
 |500|Failed to approve vendor application|admin-vendor.controller.ts|
 
 
@@ -1850,7 +1850,7 @@ Part 2: Complete Backend API Specification & Verification
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Request validation failed(invalid name/URL)|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: User is not a VENDOR|
 |500|Internal server error|
 
@@ -1882,8 +1882,8 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Searchquery'q' must be at least 2 characters|
-|401|Unauthorized: Missingor invalid token|
+|400|Search query'q' must be at least 2 characters|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: User is not a VENDOR|
 |500|Internal server error|
 
@@ -1921,11 +1921,11 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalidpayload / user is alreadya member|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: Onlyteam admins or owner can invite members|
+|400|Invalid payload / user is already a member|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: Only team admins or owner can invite members|
 |404|Team or vendor not found|
-|409|Pendinginvitation alreadyexists for this vendor|
+|409|Pending invitation already exists for this vendor|
 |500|Internal server error|
 
 
@@ -1964,7 +1964,7 @@ Part 2: Complete Backend API Specification & Verification
 |400|Invalid email format|
 |403|Forbidden: Not authorized to manage team|
 |404|Team not found|
-|409|An active onboardinginvitation for this email alreadyexists|
+|409|An active onboarding invitation for this email already exists|
 |500|Internal server error|
 
 
@@ -1985,7 +1985,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |500|Internal server error|
 
 
@@ -2008,8 +2008,8 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: Invitation is not addressed toyou|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: Invitation is not addressed to you|
 |404|Invitation not found|
 |409|Invitation is no longer in PENDING status|
 |500|Internal server error|
@@ -2032,7 +2032,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|403|Forbidden: Invitation is not addressed toyou|
+|403|Forbidden: Invitation is not addressed to you|
 |404|Invitation not found|
 |409|Invitation is not in PENDING status|
 |500|Internal server error|
@@ -2057,7 +2057,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: Not a member of this team|
 |404|Team not found|
 |500|Internal server error|
@@ -2076,7 +2076,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: Not authorized to view team details|
 |404|Team not found|
 |500|Internal server error|
@@ -2098,7 +2098,7 @@ Part 2: Complete Backend API Specification & Verification
 |name|string|No|Min 2, max 100 characters|Updated team name|
 |description|string|No|Max 1000 characters|Updated description|
 |contactEmail|string|No|Valid email format|Updated contact email|
-|contactPhone|string|No|Validphone string|Updated contactphone|
+|contactPhone|string|No|Valid phone string|Updated contactphone|
 |websiteUrl|string|No|Valid URL|Updated website link|
 |locationId|string|No|Location ID (e.g. ULB:252220)|Updated location ID|
 
@@ -2115,8 +2115,8 @@ Part 2: Complete Backend API Specification & Verification
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Validation error|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: Onlyteam admin or owner can modifyteam details|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: Only team admin or owner can modify team details|
 |404|Team not found|
 |500|Internal server error|
 
@@ -2162,7 +2162,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: You are not authorized to view this team's metrics|
 |404|Team not found|
 |500|Internal server error|
@@ -2180,7 +2180,7 @@ Part 2: Complete Backend API Specification & Verification
 |**Parameter**|**Type**|**Required**|**Constraints**|**Default**|**Description**|
 |---|---|---|---|---|---|
 |page|integer|No|>= 1|1|Page number|
-|limit|integer|No|1 <= limit <= 100|20|Itemsperpage|
+|limit|integer|No|1 <= limit <= 100|20|Items per page|
 |status|string|No|Enum: PENDING,<br>CONFIRMED,<br>CANCELLED,<br>COMPLETED|None|Filter by booking<br>status|
 |dateFrom|string|No|ISO Date string|None|Start date filter<br>i|
 |dateTo|string|No|ISO Date string|None|End date filter|
@@ -2195,8 +2195,8 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
-|403|Forbidden: You do not havepermission to view bookings for this team|
+|401|Unauthorized: Missing or invalid token|
+|403|Forbidden: You do not have permission to view bookings for this team|
 |404|Team not found|
 |500|Internal server error|
 
@@ -2247,7 +2247,7 @@ Part 2: Complete Backend API Specification & Verification
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Request validation failed(e.g. minAge > maxAge)|
-|401|Unauthorized: Missingor invalid token<br>i        i|
+|401|Unauthorized: Missing or invalid token<br>i        i|
 |403|Forbidden: User is not a verified VENDOR or not a member of the specified<br>team|
 |404|Master trek not found|
 |500|Internal server error|
@@ -2274,7 +2274,7 @@ Part 2: Complete Backend API Specification & Verification
 |---|---|
 |400|Validation error|
 |401|Unauthorized|
-|403|Forbidden: Not authorized to edit thispackage|
+|403|Forbidden: Not authorized to edit this package|
 |404|Package not found|
 |500|Internal server error|
 
@@ -2457,7 +2457,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Validation error(emptyarrays or invalid stringelements)|
+|400|Validation error(empty arrays or invalid string elements)|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package not found|
@@ -2489,7 +2489,7 @@ Part 2: Complete Backend API Specification & Verification
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Start date must be before end date / start date inpast|
+|400|Start date must be before end date / start date in past|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package not found|
@@ -2603,7 +2603,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Schedule IDs arraycannot be empty|
+|400|Schedule IDs array cannot be empty|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Package not found|
@@ -2657,7 +2657,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Capacitycannot be lower than existingbooked seats|
+|400|Capacity cannot be lower than existing booked seats|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Schedule not found|
@@ -2679,7 +2679,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Cannot open schedule in thepast|
+|400|Cannot open schedule in the past|
 |401|Unauthorized|
 |403|Forbidden|
 |404|Schedule not found|
@@ -2729,7 +2729,7 @@ Query Parameters: None
 |---|---|
 |400|Package is incomplete: missing route, itinerary, inclusions, or future<br>schedules|
 |401|Unauthorized|
-|403|Forbidden: Only package owner canpublish|
+|403|Forbidden: Only package owner can publish|
 |404|Package not found|
 |500|Internal server error|
 
@@ -2780,7 +2780,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|401|Unauthorized: Missingor invalid token|
+|401|Unauthorized: Missing or invalid token|
 |403|Forbidden: User is not a VENDOR|
 |500|Internal server error|
 
@@ -2839,7 +2839,7 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|404|Package not found or is notpublished|
+|404|Package not found or is not published|
 |500|Internal server error|
 
 
@@ -2963,9 +2963,9 @@ Query Parameters: None
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |400|Validation failed / requested seats exceed available capacity|
-|401|Unauthorized: Missingtoken|
+|401|Unauthorized: Missing token|
 |404|Schedule not found or not open for bookings|
-|409|Schedule is fullybooked|
+|409|Schedule is fully booked|
 |500|Internal server error|
 
 
@@ -2992,7 +2992,7 @@ Query Parameters: None
 |---|---|
 |401|Unauthorized|
 |403|Forbidden: You do not own this booking|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -3017,10 +3017,10 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalid email orphone format|
+|400|Invalid email or phone format|
 |401|Unauthorized|
 |403|Forbidden|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -3046,7 +3046,7 @@ Query Parameters: None
 |**Error Message / Condition**|
 |---|
 |Unauthorized|
-|Bookingnot found|
+|Booking not found|
 |Internal server error|
 
 
@@ -3068,7 +3068,7 @@ Query Parameters: None
 |**Status Code**|**Error Message / Condition**|
 |---|---|
 |401|Unauthorized|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -3118,10 +3118,10 @@ Query Parameters: None
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Invalidpayment request / bookingalready paid|
+|400|Invalid payment request / booking already paid|
 |401|Unauthorized|
-|404|Bookingnot found|
-|500|Razorpay gatewayordergeneration failure|
+|404|Booking not found|
+|500|Razorpay gateway order generation failure|
 
 
 
@@ -3158,7 +3158,7 @@ Query Parameters: None
 |---|---|
 |400|Invalid signature verification failure|
 |401|Unauthorized|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Internal server error|
 
 
@@ -3181,9 +3181,9 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 
 |**Status Code**|**Error Message / Condition**|
 |---|---|
-|400|Bookinghas no outstandingbalance|
+|400|Booking has no outstanding balance|
 |401|Unauthorized|
-|404|Bookingnot found|
+|404|Booking not found|
 |500|Gatewayerror|
 
 
@@ -3266,8 +3266,8 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 |---|---|
 |400|Validation error / booking is not completed / review already submitted for<br>this booking|
 |401|Unauthorized|
-|403|Forbidden: You did notparticipate in this booking|
-|404|Bookingor Package not found|
+|403|Forbidden: You did not participate in this booking|
+|404|Booking or Package not found|
 |500|Internal server error|
 
 
@@ -3331,7 +3331,7 @@ Path/Body: validateBody(createBalanceOrderValidator) with bookingId.
 |**Parameter**|**Type**|**Required**|**Default**|**Description**|
 |---|---|---|---|---|
 |page|integer|No|1|Page number|
-|limit|integer|No|10|Itemsperpage|
+|limit|integer|No|10|Items per page|
 |rating|integer|No|None|Filter by exact star rating (1<br>to 5)|
 
 

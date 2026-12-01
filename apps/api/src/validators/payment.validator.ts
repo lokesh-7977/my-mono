@@ -12,7 +12,7 @@ export const CreatePaymentOrderSchema = z.object({
   amountType: z
     .enum(["FULL", "PARTIAL"])
     .openapi({
-      example: "DEPOSIT",
+      example: "PARTIAL",
     }),
 });
 
