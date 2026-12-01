@@ -1,6 +1,6 @@
 # Weather Conditions modal — backend checklist
 
-**Status:** Proposal, pending backend review. Frontend is unblocked by a temporary mock data file so UI work isn't waiting on this (see "Frontend workaround" below).
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before building anything for the "Check Weather" feature.
 
@@ -128,3 +128,17 @@ The "Check Weather" modal is wired to a local mock file, not a real API call, ex
 
 - `apps/web/lib/weather-mock.ts` — hardcoded data matching the response shape in §4.
 - `WeatherModal` component expects exactly that shape, so swapping the mock for a real `getTrekWeather(slug)` API call (fetched on click, not on page load) is a contained change once this endpoint exists — no component redesign needed.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Risk-scoring formula | Computed over the last 10 complete years of Open-Meteo daily history. **Rain Risk**: share of days with ≥ 1 mm precipitation; LOW < 15%, MODERATE < 30%, HIGH ≥ 30%. **Snow Risk**: share of days with minimum temperature ≤ 0°C; LOW < 10%, MODERATE < 30%, HIGH ≥ 30%. Monthly averages and `sourceYears` are stored with the profile so the result is auditable. |
+| 2. Live-snapshot cache | In-memory `Map` keyed by trek id, TTL 30 minutes. Fine for a single API instance; a shared cache (Mongo TTL collection or Redis) is the upgrade path if the API is horizontally scaled. |
+| 3. Provider failures | `GET /api/master-trek/public/slug/{slug}/weather` never fails because of weather: a provider error or timeout logs a warning and returns `current: null`; `climate` is served from the database independently. `POST /api/master-trek/{id}/climate-profile/recompute` returns 502 when the provider is unavailable and does not overwrite an existing profile. |
+| 4. First recompute | Admin endpoint `POST /api/master-trek/{id}/climate-profile/recompute` for one trek, plus `pnpm --filter api weather:backfill` for every ACTIVE trek with coordinates. No cron is scheduled; run again after coordinates change. |
+| 5. Elevation / multiple points | v1 uses the existing single trek-level `latitude` / `longitude`. Per-point conditions are explicitly deferred. |
+
+Provider calls are isolated in `apps/api/src/lib/weather.provider.ts` and the endpoint URLs can be overridden with `WEATHER_ARCHIVE_URL` / `WEATHER_FORECAST_URL`. Open-Meteo is the default; its free hosted tier is non-commercial, so a commercial launch still needs a licence check or a provider swap — that is a release gate, not a code change.
+
+`GET /api/master-trek/public/slug/{slug}/weather` (#102) returns `climate` and `current`, each independently nullable. `climate` adds `primeWindowNote` and `current` adds `fetchedAt` on top of the shape in §4, both already tolerated by `WeatherModal`. The frontend mock can now be replaced with a lazy fetch on modal open in a separate frontend change.

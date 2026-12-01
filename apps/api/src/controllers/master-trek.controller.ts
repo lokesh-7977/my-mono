@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import ApiResponse from "../utils/api-response.js";
 import { CustomError } from "../utils/custom-error.js";
 import * as MasterTrekService from "../services/master-trek.service.js"
+import * as WeatherService from "../services/weather.service.js";
 import { logger } from "../utils/logger.js";
 import type { CreateMasterTrekRequest, UpdateMasterTrekRequest } from "../types/index.js";
 
@@ -551,5 +552,54 @@ export const getPopularTreksController = async (
     logger.error({ error }, "Popular treks fetch failed");
 
     return ApiResponse.error("Failed to fetch popular treks", 500).send(c);
+  }
+};
+
+export const getTrekWeatherController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const slug = c.req.param("slug");
+
+    if (!slug) {
+      return ApiResponse.error("Trek slug is required", 400).send(c);
+    }
+
+    const result = await WeatherService.getTrekWeatherService(slug);
+
+    return ApiResponse.success("Weather fetched successfully", result).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error }, "Trek weather fetch rejected");
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error }, "Trek weather fetch failed");
+    return ApiResponse.error("Failed to fetch weather", 500).send(c);
+  }
+};
+
+export const recomputeClimateProfileController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const trekId = c.req.param("id");
+
+    if (!trekId) {
+      return ApiResponse.error("Trek ID is required", 400).send(c);
+    }
+
+    const result = await WeatherService.recomputeClimateProfileService(trekId);
+    logger.info({ trekId }, "Climate profile recomputed successfully");
+
+    return ApiResponse.success("Climate profile recomputed successfully", result).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error }, "Climate profile recomputation rejected");
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error }, "Climate profile recomputation failed");
+    return ApiResponse.error("Failed to recompute climate profile", 500).send(c);
   }
 };

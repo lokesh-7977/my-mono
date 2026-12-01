@@ -3,7 +3,7 @@ import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { CreateMasterTrekSchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
 
 
-import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getPopularTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek } from "../controllers/master-trek.controller.js";
+import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getPopularTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek, getTrekWeatherController, recomputeClimateProfileController } from "../controllers/master-trek.controller.js";
 
 import {authMiddleware,requireRole} from "../middlewares/auth.middleware.js"
 
@@ -692,6 +692,37 @@ MasterTrekRoutes.openapi(
   getMasterTrekBySlugUser as any,
 );
 
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/public/slug/{slug}/weather",
+    tags: ["Trek"],
+    summary: "Get weather conditions for a trek",
+    description:
+      "Stored climate profile plus a cached live snapshot. climate and current are independently nullable; provider failures never fail the request.",
+    request: {
+      params: z.object({
+        slug: z.string().min(1).openapi({ example: "kedarkantha-trek" }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { "application/json": { schema: SuccessSchema } },
+        description: "Weather fetched successfully",
+      },
+      404: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Trek not found",
+      },
+      500: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Failed to fetch weather",
+      },
+    },
+  }),
+  getTrekWeatherController as any,
+);
+
 
 
 MasterTrekRoutes.openapi(
@@ -811,4 +842,49 @@ MasterTrekRoutes.openapi(
   }),
 
   getMasterTrekByIdAdmin as any,
+);
+
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/{id}/climate-profile/recompute",
+    tags: ["Trek"],
+    summary: "Recompute a trek's climate profile (admin)",
+    description:
+      "Fetches historical weather for the trek's coordinates, stores monthly averages, ideal window and risk scores. Run once when coordinates are set and after they change.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: z.object({
+        id: z.string().min(1).openapi({ example: "01a06b03-00bf-790e-937b-32ec6617b322" }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { "application/json": { schema: SuccessSchema } },
+        description: "Climate profile recomputed successfully",
+      },
+      400: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Trek has no coordinates",
+      },
+      401: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Unauthorized",
+      },
+      403: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Forbidden - admin only",
+      },
+      404: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Trek not found",
+      },
+      502: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Weather provider unavailable",
+      },
+    },
+    middleware: [authMiddleware, requireRole("ADMIN")],
+  }),
+  recomputeClimateProfileController as any,
 );

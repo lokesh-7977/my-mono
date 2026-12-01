@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 101 Active Endpoints
+Complete Technical Reference • 103 Active Endpoints
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -1206,6 +1206,51 @@ Same card fields as #93, plus `bookingCount`.
 |---|---|---|
 |400|Invalid limit|Zod Validator|
 |500|Failed to fetch popular treks|master-trek.controller.ts|
+
+### **102. GET /api/master-trek/public/slug/{slug}/weather**
+
+**Method: GET**
+
+**Endpoint: /api/master-trek/public/slug/{slug}/weather**
+
+**Purpose:** Climate guide plus a cached current snapshot for the Weather Conditions modal. `climate` is a stored profile (null until an admin recomputes it); `current` is fetched live and cached in memory for 30 minutes. Provider failures return `current: null` and never fail the request. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None
+
+**Path Parameters:** slug (string, required, ACTIVE trek)
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Weather fetched successfully", "data": { "climate": { "idealWindow": "March to June & September to November", "primeWindowNote": "Day temperatures average 15–24°C in the ideal window; nights average 4–12°C. Wettest month is July (300 mm).", "snowRisk": "MODERATE", "rainRisk": "HIGH", "monthly": [ { "month": 3, "avgHighC": 15, "avgLowC": 4, "precipMm": 60 } ], "computedAt": "2026-12-01T00:00:00.000Z", "sourceYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025] }, "current": { "temperatureC": 18, "condition": "Sunny", "fetchedAt": "2026-12-01T00:00:00.000Z" } } }
+
+**Field notes:** `monthly` is ordered 1–12 and holds averages per calendar month; `primeWindowNote` is generated from the same history; `snowRisk` / `rainRisk` are LOW / MODERATE / HIGH. Both `climate` and `current` may be `null` independently.
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|404|Trek not found (missing or not ACTIVE)|weather.service|
+|500|Unexpected server error|master-trek.controller.ts|
+
+### **103. POST /api/master-trek/{id}/climate-profile/recompute**
+
+**Method: POST**
+
+**Endpoint: /api/master-trek/{id}/climate-profile/recompute**
+
+**Purpose:** Fetches ten complete years of daily history for the trek's coordinates, computes monthly averages, ideal window and risk scores, and stores the climate profile. Run once when coordinates are set and after they change; `pnpm --filter api weather:backfill` runs it for every ACTIVE trek with coordinates. **Authentication:** Required. **Authorization / Role:** ADMIN. **Middleware:** authMiddleware, requireRole("ADMIN")
+
+**Path Parameters:** id (string, required)
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Climate profile recomputed successfully", "data": { "id": "t1", "climateProfile": { ... } } }` with the same `climate` shape as #102.
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Trek does not have coordinates|weather.service|
+|401|Unauthorized|authMiddleware|
+|403|Forbidden - admin only|requireRole|
+|404|Trek not found|weather.service|
+|502|Weather provider unavailable or returned no history|weather.service|
 
 ## **Section 4: Onboarding APIs** 
 
