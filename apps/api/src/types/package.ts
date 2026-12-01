@@ -521,7 +521,7 @@ export type PublicPackageDetail = {
     id: string;
     name: string | null;
     avatarUrl: string | null;
-  };
+  } & GuideProfile;
 
   itineraryDays: PublicPackageItineraryDay[];
 
@@ -614,4 +614,17 @@ export type PackageCreationContext =
   };
   completedBookings: number;
   alreadyCompleted: boolean;
+};
+
+/** Public trek-leader details (package-guide-profile-checklist.md). */
+export type GuideProfile = {
+  /** Verified certificate titles and awarded platform badges. */
+  badges: string[];
+  /** Shown only when the vendor profile is approved. */
+  experienceYears: number | null;
+  /** Average across all reviews of the guide's published packages; null without reviews. */
+  rating: number | null;
+  reviewCount: number;
+  /** Highest-rated recent review comment of at least 40 characters. */
+  quote: string | null;
 };

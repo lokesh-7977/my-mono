@@ -9,6 +9,9 @@ vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/location.repository.js");
 vi.mock("../repositories/master-trek.repository.js");
 vi.mock("../repositories/package.repository.js");
+vi.mock("../repositories/guide-profile.repository.js", () => ({
+  findGuideProfileData: async () => ({ certifications: [], badges: [], vendorProfile: null, reviews: [] }),
+}));
 
 const LocationRepo = await import("../repositories/location.repository.js");
 const TrekRepo = await import("../repositories/master-trek.repository.js");

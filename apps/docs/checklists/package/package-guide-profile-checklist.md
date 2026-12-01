@@ -1,6 +1,6 @@
 # Package guide profile card — backend checklist
 
-**Status:** Proposal, pending backend review. Frontend is unblocked by a mock (see "Frontend workaround" below); the card shows the guide's real name and avatar and placeholder values for everything else.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before extending the public package-detail response.
 
@@ -84,3 +84,15 @@ Pick one review comment by a documented rule, for example the highest-rated rece
 ## 5. Frontend workaround
 
 `apps/web/lib/package-guide-mock.ts` supplies placeholder badges, years, rating, review count and a quote for the four seeded demo vendors, keyed by name. `getGuideProfile` already prefers real `trekLeader` fields, so once the API returns them you delete the mock file and nothing else changes. `PackageProvider` renders whatever it receives and shows only name and photo when the rest is missing.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Chips / experience years | Chips are the titles of `UserCertification` rows with status APPROVED, plus names of awarded `Badge`s (deduplicated). Pending/rejected certificates never show. `experienceYears` is shown only when the vendor profile is APPROVED. |
+| 2. Guide or package rating | Guide level: every review of the guide's published packages. (Package cards keep their own per-package rating.) |
+| 3. Testimonial | Automatic: highest rating first, then most recent, comment at least 40 characters. No moderation step. |
+| 4. Team packages | The guide is the user who created the package (`Package.createdBy`). |
+| 5. Empty states | Valid: `badges: []`, nulls and `reviewCount: 0`; the card renders with name and photo. |
+
+Returned as the extended `trekLeader` on the public package detail (API report #61). Code: `services/guide-profile.service.ts`.

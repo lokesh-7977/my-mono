@@ -1,3 +1,4 @@
+import { getGuideProfileService } from "./guide-profile.service.js";
 import { getLocationContextService } from "./location.service.js";
 import type { Difficulty } from "@mono/database";
 import {
@@ -1410,6 +1411,8 @@ export const getPublicPackageDetailService = async (
     throw new CustomError("Package not found", 404);
   }
 
+  const guideProfile = await getGuideProfileService(pkg.createdBy.id);
+
   const locationContext = await getLocationContextService(
     pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
   );
@@ -1506,10 +1509,12 @@ export const getPublicPackageDetailService = async (
     durationDays: pkg.durationDays,
     distanceKm: pkg.distanceKm,
 
+    // For team packages the guide is the member who created the package.
     trekLeader: {
       id: pkg.createdBy.id,
       name: pkg.createdBy.name,
       avatarUrl: pkg.createdBy.avatarUrl,
+      ...guideProfile,
     },
 
     itineraryDays: pkg.itineraryDays,

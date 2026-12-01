@@ -2984,6 +2984,8 @@ Query Parameters: None
 
 **Ascent/descent (added):** `ascentDistanceKm`, `ascentTime`, `descentDistanceKm`, `descentTime` (null hides the card).
 
+**Trek leader (extended):** `trekLeader` now also has `badges` (verified certificate titles and awarded platform badges), `experienceYears` (only when the vendor profile is approved, else null), `rating` and `reviewCount` (guide level: all reviews of the guide's published packages; rating null without reviews) and `quote` (the highest-rated, most recent review comment of at least 40 characters, or null). Example: `"trekLeader": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Asha Rao", "avatarUrl": "https://example.com/profile.jpg", "badges": ["Basic Mountaineering Course", "Wilderness First Aid"], "experienceYears": 6, "rating": 4.8, "reviewCount": 37, "quote": "Asha knew every bend of the trail and kept the group safe in the snow." }`. No contact details are returned.
+
 ### **62. GET /api/package/location/{locationId}** 
 
 **Purpose:** Retrieves all active commercial packages operating within a designated geographic location ID. **Authentication:** None (Public). 
