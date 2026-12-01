@@ -467,6 +467,11 @@ model Review {
   booking PackageBooking @relation(fields: [bookingId], references: [id])
 }
 
+type TransportOption {
+  mode        String // free text, e.g. "By Train", "By Shared Jeep"
+  description String
+}
+
 model MasterTrek {
   id String @id @map("_id")
 
@@ -493,7 +498,7 @@ model MasterTrek {
   beginnerFriendly Boolean @default(false)
 
   overview           String?
-  howToReach         String?
+  howToReach         TransportOption[] // ordered list (how-to-reach-data-structure-checklist.md)
   fitnessInfo        String?
   safetyInfo         String?
   permitInfo         String?

@@ -1,6 +1,6 @@
 # `howToReach` data structure — review checklist for backend
 
-**Status:** Proposal, pending backend review. Frontend is currently unblocked by a temporary mock data file (see "Frontend workaround" below) so UI work isn't waiting on this.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before touching `MasterTrek.howToReach` or any admin CRUD for it.
 
@@ -101,3 +101,14 @@ To avoid blocking UI work on this backend decision, the "How to Reach" modal is 
 
 - Once backend ships either Option A or B, the API response for `GET /api/treks/public/slug/{slug}` should return `howToReach` as `{ mode: string; description: string }[]` instead of `string | null`.
 - The frontend swap is then a one-line change: replace the mock import in the trek page with `trek.howToReach` from the real API response. The modal component itself (`HowToReachModal`) already expects exactly this shape, so no component changes are needed — just removing the mock and passing real data through.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| Option A vs B | Option A: embedded composite type `TransportOption { mode, description }`, `MasterTrek.howToReach TransportOption[]`. |
+| Enum for `mode` | Free text (1–60 characters). |
+| Per-item id | Not needed: the admin form saves the whole list at once (`PATCH /api/master-trek/{id}` with `howToReach`). |
+| Backfill | `pnpm --filter api migrate:how-to-reach` rebuilds the 6 seeded treks from `packages/database/trek-raw-data/*.json` and wraps any other old string as one option. **Run it before deploying the new API**, since Prisma cannot read the old string shape. Supports `--dry-run`. |
+
+Validation: 1–10 items. Public trek and package detail return the list (package detail via `trekInfo.howToReach`). API report #7 updated.

@@ -7,7 +7,8 @@
     "start": "node dist/index.js",
     "test": "vitest run",
     "backfill:location-slugs": "tsx src/scripts/backfill-location-slugs.ts",
-    "seed:location-content": "tsx src/scripts/seed-location-content.ts"
+    "seed:location-content": "tsx src/scripts/seed-location-content.ts",
+    "migrate:how-to-reach": "tsx src/scripts/migrate-how-to-reach.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

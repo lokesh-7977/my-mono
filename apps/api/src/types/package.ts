@@ -539,7 +539,7 @@ export type PublicPackageDetail = {
     name: string;
 
     overview: string | null;
-    howToReach: string | null;
+    howToReach: { mode: string; description: string }[];
 
     fitnessInfo: string | null;
     safetyInfo: string | null;
