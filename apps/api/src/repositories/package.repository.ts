@@ -226,10 +226,18 @@ export const findMasterTrekRoutes = async (
   });
 };
 
+export type PackageTrailStats = {
+  ascentDistanceKm?: number | null;
+  ascentTime?: string | null;
+  descentDistanceKm?: number | null;
+  descentTime?: string | null;
+};
+
 export const createPackageItinerary = async (
   packageId: string,
   routeId: string,
   days: CreatePackageItineraryInput["days"],
+  stats: PackageTrailStats = {},
 ) => {
   return prisma.$transaction(async (tx) => {
 
@@ -244,6 +252,7 @@ export const createPackageItinerary = async (
         id: routeId,
       },
     },
+    ...stats,
   },
 });
 
@@ -489,6 +498,10 @@ export const findRouteForMasterTrek = async (
     },
     select: {
       id: true,
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
     },
   });
 };
@@ -1157,6 +1170,10 @@ export const findPublicPackageDetail = async (
     select: {
       id: true,
       highlights: true,
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
 
       title: true,
       description: true,

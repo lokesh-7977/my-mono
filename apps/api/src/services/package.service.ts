@@ -319,11 +319,24 @@ export const createPackageItineraryService = async (
     );
   }
 
+  // Prefill ascent/descent from the route template; keep anything the vendor
+  // already set (package-ascent-descent-stats-checklist.md §4.2).
+  const stats: Record<string, number | string> = {};
+  for (const key of ["ascentDistanceKm", "ascentTime", "descentDistanceKm", "descentTime"] as const) {
+    const fromRoute = (route as Record<string, unknown>)[key];
+    const current = (existingPackage as Record<string, unknown>)[key];
+    if ((current === null || current === undefined) && fromRoute !== null && fromRoute !== undefined) {
+      stats[key] = fromRoute as number | string;
+    }
+  }
+
+
   const result =
     await createPackageItinerary(
       packageId,
       input.routeId,
       input.days,
+      stats,
     );
 
   if (!result) {
@@ -1502,6 +1515,10 @@ export const getPublicPackageDetailService = async (
     itineraryDays: pkg.itineraryDays,
 
     highlights: pkg.highlights,
+    ascentDistanceKm: pkg.ascentDistanceKm ?? null,
+    ascentTime: pkg.ascentTime ?? null,
+    descentDistanceKm: pkg.descentDistanceKm ?? null,
+    descentTime: pkg.descentTime ?? null,
     inclusions: pkg.inclusions,
     exclusions: pkg.exclusions,
     packingList: pkg.packingList,

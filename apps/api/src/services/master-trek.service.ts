@@ -119,6 +119,8 @@ export const createMasterTrek = async (
             route.ascentTime,
           descentTime:
             route.descentTime,
+          ascentDistanceKm: route.ascentDistanceKm,
+          descentDistanceKm: route.descentDistanceKm,
           startPoint:
             route.startPoint,
           endPoint:
@@ -414,6 +416,8 @@ export const updateMasterTrekService = async (
                   route.ascentTime,
                 descentTime:
                   route.descentTime,
+                ascentDistanceKm: route.ascentDistanceKm,
+                descentDistanceKm: route.descentDistanceKm,
                 startPoint:
                   route.startPoint,
                 endPoint:

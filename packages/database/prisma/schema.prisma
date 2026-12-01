@@ -558,6 +558,8 @@ model TrekRoute {
   elevationGain Float?
   ascentTime    String?
   descentTime   String?
+  ascentDistanceKm  Float?
+  descentDistanceKm Float?
 
   startPoint String?
   endPoint   String?
@@ -667,6 +669,13 @@ model Package {
   exclusions  String[]
   packingList String[]
   highlights      String[] // vendor-written highlights (package-highlights-checklist.md)
+
+  // Ascent/descent stat cards; prefilled from the route, vendor-editable
+  // (package-ascent-descent-stats-checklist.md)
+  ascentDistanceKm  Float?
+  ascentTime        String?
+  descentDistanceKm Float?
+  descentTime       String?
 
   fitnessAndExperienceRequirement String?
 

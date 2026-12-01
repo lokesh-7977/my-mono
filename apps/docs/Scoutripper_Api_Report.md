@@ -612,6 +612,8 @@ Status Code: 403
 
 Inserts MasterTrek, TrekRoute, TrekItineraryDay, Activity, TrekFaq, NearbyPlace, and TrekNearbyPlace rows in PostgreSQL. 
 
+**Route templates** (`routes[]`) also accept `ascentDistanceKm` and `descentDistanceKm` (km, ≥ 0) next to the existing `ascentTime`/`descentTime`; packages are prefilled from them.
+
 ### **8. Update Master Trek** 
 
 **Method: PATCH** 
@@ -2386,7 +2388,7 @@ Part 2: Complete Backend API Specification & Verification
 |404|Package not found|
 |500|Internal server error|
 
-
+**Also accepts** the ascent/descent stats: `ascentDistanceKm`, `descentDistanceKm` (0–100 km, nullable) and `ascentTime`, `descentTime` (text up to 40 characters, nullable).
 
 ### **42. GET /api/package/{id}/routes** 
 
@@ -2454,7 +2456,7 @@ Part 2: Complete Backend API Specification & Verification
 |404|Package not found|
 |500|Internal server error|
 
-
+**Prefill:** creating the itinerary copies `ascentDistanceKm`, `ascentTime`, `descentDistanceKm` and `descentTime` from the chosen route onto the package, except fields the vendor already set.
 
 ### **45. PATCH /api/package/{id}/itinerary/{dayId}** 
 
@@ -2956,6 +2958,8 @@ Query Parameters: None
 **Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
 
 **Highlights (added):** the response includes `highlights` (string[], empty when the vendor has not written any; hide the section then).
+
+**Ascent/descent (added):** `ascentDistanceKm`, `ascentTime`, `descentDistanceKm`, `descentTime` (null hides the card).
 
 ### **62. GET /api/package/location/{locationId}** 
 

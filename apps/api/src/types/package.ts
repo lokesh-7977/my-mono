@@ -527,6 +527,12 @@ export type PublicPackageDetail = {
 
   inclusions: string[];
   highlights: string[];
+
+  /** Ascent/descent stat cards; null hides the card. */
+  ascentDistanceKm: number | null;
+  ascentTime: string | null;
+  descentDistanceKm: number | null;
+  descentTime: string | null;
   exclusions: string[];
   packingList: string[];
 

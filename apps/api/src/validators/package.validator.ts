@@ -18,6 +18,23 @@ export const CreatePackageSchema = z.object({
 });
 
 export const UpdatePackageBasicsSchema = z.object({
+  ascentDistanceKm: z.number().min(0).max(100).nullable().optional().openapi({
+    description: "Ascent card distance in km (prefilled from the route).",
+    example: 6.5,
+  }),
+
+  ascentTime: z.string().trim().max(40).nullable().optional().openapi({
+    example: "5 - 6 hours",
+  }),
+
+  descentDistanceKm: z.number().min(0).max(100).nullable().optional().openapi({
+    example: 4,
+  }),
+
+  descentTime: z.string().trim().max(40).nullable().optional().openapi({
+    example: "3 hours",
+  }),
+
   title: z
     .string()
     .min(1, "Title cannot be empty")

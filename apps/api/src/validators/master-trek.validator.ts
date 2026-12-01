@@ -107,6 +107,14 @@ export const TrekRouteInputSchema = z.object({
     example: "5 hours",
   }),
 
+  ascentDistanceKm: z.number().min(0).optional().openapi({
+    example: 6.5,
+  }),
+
+  descentDistanceKm: z.number().min(0).optional().openapi({
+    example: 4,
+  }),
+
   startPoint: z.string().optional().openapi({
     example: "Sankri",
   }),
