@@ -1126,6 +1126,7 @@ None
 |address|string|No|Optional string|Street address|
 |city/ state / country|string|No|Optional strings|Geographic location names|
 |pinCode|string|No|Optional string|Postal / ZIP code|
+|languages|string[]|No|At least 1 item when sent|Spoken languages|
 
 
 
@@ -1186,7 +1187,7 @@ None
 
 |**Field**|**Type**|**Required**|**Constraints**|**Description**|
 |---|---|---|---|---|
-|vendorType|enum|Yes|INDIVIDUAL, AGENCY,<br>COMMUNITY|Organizational structure|
+|vendorType|enum|Yes|TREK_LEADER, LOCAL_TRAIL_GUIDE,<br>MOUNTAINEER, EXPERIENCE_ORGANIZER,<br>ACTIVITY_HOST, CAMP_OPERATOR|Vendor category (sets max trek difficulty)|
 |experienceYears|number|Yes|Non-negative integer|Years of professional<br>outdoor experience|
 |companyName|string|No|Optional string|Commercial enterprise<br>name|
 |website|string|No|Valid URL|Business website|
@@ -2104,7 +2105,7 @@ Part 2: Complete Backend API Specification & Verification
 |contactEmail|string|No|Valid email format|Updated contact email|
 |contactPhone|string|No|Validphone string|Updated contactphone|
 |websiteUrl|string|No|Valid URL|Updated website link|
-|locationId|string|No|Valid UUID|Updated location ID|
+|locationId|string|No|Location ID (e.g. ULB:252220)|Updated location ID|
 
 
 
