@@ -33,7 +33,7 @@ export const presignUploadController = async (
   const userId = c.get("userId");
 
   try {
-    const body = await c.req.json<PresignUploadInput>();
+    const body = c.req.valid("json" as never) as PresignUploadInput;
 
     const result = await presignUploadService(userId, c.get("role"), body);
 

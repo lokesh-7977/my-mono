@@ -1,5 +1,6 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
+import ApiResponse from "../utils/api-response.js";
 import {
   confirmUploadController,
   deleteMediaController,
@@ -11,7 +12,16 @@ import {
   PresignUploadSchema,
 } from "../validators/upload.validator.js";
 
-export const uploadRoutes = new OpenAPIHono();
+export const uploadRoutes = new OpenAPIHono({
+  defaultHook: (result, c) => {
+    if (!result.success) {
+      const message =
+        result.error.issues[0]?.message ?? "Invalid request";
+
+      return ApiResponse.error(message, 400).send(c);
+    }
+  },
+});
 
 const ErrorSchema = z
   .object({
@@ -51,7 +61,10 @@ uploadRoutes.openapi(
       "Validates file type/size/role for the purpose, records PENDING media, and returns a URL the client PUTs the file to (with the returned Content-Type header). Call confirm afterwards.",
     security,
     request: {
-      body: { content: { "application/json": { schema: PresignUploadSchema } } },
+      body: {
+        required: true,
+        content: { "application/json": { schema: PresignUploadSchema } },
+      },
     },
     responses: {
       201: { ...json(SuccessSchema), description: "Upload URL created" },

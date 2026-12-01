@@ -30,18 +30,26 @@ export const presignPut = (
             ContentType: contentType,
             ContentLength: contentLength,
         }),
-        { expiresIn: config.R2_PRESIGN_EXPIRY_SECONDS },
+        {
+            expiresIn: config.R2_PRESIGN_EXPIRY_SECONDS,
+            // The presigner leaves content-type unsigned by default; sign it so
+            // R2 rejects uploads whose Content-Type differs from the approved one.
+            signableHeaders: new Set(["content-type"]),
+        },
     );
 
 export const headObject = async (
     key: string,
-): Promise<{ size: number } | null> => {
+): Promise<{ size: number; contentType?: string } | null> => {
     try {
         const result = await r2.send(
             new HeadObjectCommand({ Bucket: config.R2_BUCKET, Key: key }),
         );
 
-        return { size: result.ContentLength ?? 0 };
+        return {
+            size: result.ContentLength ?? 0,
+            contentType: result.ContentType,
+        };
     } catch (error) {
         if (
             error instanceof S3ServiceException &&

@@ -100,6 +100,13 @@ export const confirmUploadService = async (
     );
   }
 
+  if (object.contentType?.toLowerCase() !== media.mimeType) {
+    throw new CustomError(
+      `Uploaded file type (${object.contentType ?? "unknown"}) does not match declared type (${media.mimeType})`,
+      400,
+    );
+  }
+
   return markMediaUploaded(media.id);
 };
 
