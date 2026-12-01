@@ -80,6 +80,12 @@ enum ScheduleType {
   FLEXIBLE
 }
 
+enum WeatherRiskLevel {
+  LOW
+  MODERATE
+  HIGH
+}
+
 enum DepositType {
   PERCENTAGE
   FIXED
@@ -473,6 +479,23 @@ type TransportOption {
   description String
 }
 
+type MonthlyClimate {
+  month    Int
+  avgHighC Float
+  avgLowC  Float
+  precipMm Float?
+}
+
+type ClimateProfile {
+  idealWindow     String
+  primeWindowNote String?
+  snowRisk        WeatherRiskLevel
+  rainRisk        WeatherRiskLevel
+  monthly         MonthlyClimate[]
+  computedAt      DateTime
+  sourceYears     Int[]
+}
+
 model MasterTrek {
   id String @id @map("_id")
 
@@ -502,6 +525,8 @@ model MasterTrek {
 
   bestSeason       String?
   beginnerFriendly Boolean @default(false)
+
+  climateProfile ClimateProfile?
 
   overview           String?
   howToReach         TransportOption[] // ordered list (how-to-reach-data-structure-checklist.md)
