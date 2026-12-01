@@ -69,6 +69,27 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum PaymentType {
+  FULL
+  DEPOSIT
+  BALANCE
+}
+
+enum ScheduleType {
+  FIXED
+  FLEXIBLE
+}
+
+enum DepositType {
+  PERCENTAGE
+  FIXED
+}
+
+enum ExperienceSource {
+  SELF_SUBMITTED
+  PLATFORM
+}
+
 enum LocationType {
   COUNTRY
   STATE
@@ -115,6 +136,7 @@ enum TeamInvitationStatus {
   REJECTED
   EXPIRED
 }
+
 model User {
   id        String  @id @map("_id")
   googleId  String  @unique
@@ -151,6 +173,7 @@ model User {
 teamMemberships     TeamMember[]
 teamInvitations     TeamInvitation[] @relation("TeamInvitedUser")
 sentTeamInvitations TeamInvitation[] @relation("TeamInviter")
+  reviews             Review[]
 }
 
 model VendorProfile {
@@ -180,6 +203,88 @@ model VendorProfile {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Team {
+  id String @id @map("_id")
+
+  name        String
+  description String?
+  logoUrl     String?
+
+  city    String?
+  state   String?
+  country String?
+
+  createdByUserId String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  createdBy   User             @relation("TeamCreator", fields: [createdByUserId], references: [id])
+  members     TeamMember[]
+  invitations TeamInvitation[]
+  packages    Package[]
+  experiences TeamExperience[]
+}
+
+model TeamMember {
+  id     String @id @map("_id")
+  teamId String
+  userId String
+
+  role   TeamMemberRole   @default(MEMBER)
+  status TeamMemberStatus @default(ACTIVE)
+
+  joinedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+}
+
+model TeamInvitation {
+  id     String @id @map("_id")
+  teamId String
+
+  invitedUserId   String?
+  email           String
+  invitedByUserId String
+
+  status TeamInvitationStatus @default(PENDING)
+
+  expiresAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  team       Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  invitedBy  User  @relation("TeamInviter", fields: [invitedByUserId], references: [id])
+  invitedUser User? @relation("TeamInvitedUser", fields: [invitedUserId], references: [id])
+}
+
+model TeamExperience {
+  id String @id @map("_id")
+
+  teamId     String
+  packageId  String
+  scheduleId String @unique
+
+  trekName    String
+  difficulty  Difficulty?
+  completedAt DateTime
+  duration    Int?
+  altitude    Float?
+  imageUrls   String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  team Team @relation(fields: [teamId], references: [id])
 }
 
 model Session {
@@ -281,6 +386,7 @@ model Location {
 
   masterTreks  MasterTrek[]
   nearbyPlaces NearbyPlace[]
+  packages     Package[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -522,6 +628,7 @@ model Package {
   team          Team?                 @relation(fields: [teamId], references: [id])
 
   location Location? @relation(fields: [locationId], references: [id])
+  reviews  Review[]
 }
 
 model PackageItineraryDay {
