@@ -14,6 +14,8 @@ export type TrekPackagesQuery = {
   minDuration?: number;
   maxDuration?: number;
   minRating?: number;
+  /** Vendor or platform tag slugs; a package matches if it has any of them. */
+  tag?: string[];
   sort: TrekPackagesSort;
   page: number;
   limit: number;
@@ -36,6 +38,8 @@ export type TrekPackageCard = {
   bookingCount: number;
   nextDepartureDate: Date | null;
   guide: { id: string; name: string | null; avatarUrl: string | null };
+  /** Resolved badges and labels, at most 3 (package-tagging-checklist.md). */
+  tags: import("../services/package-tags.service.js").ResolvedTag[];
 };
 
 export type TrekPackageList = {

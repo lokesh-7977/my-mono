@@ -14,10 +14,18 @@ import type { TrekPackageCard, TrekPackageList, TrekPackagesQuery } from "../typ
 import { CustomError } from "../utils/custom-error.js";
 import { getBookingCounts } from "./booking-stats.service.js";
 import { scheduleDisplayPrice } from "./trek-card.service.js";
+import {
+  activeTagSlugs,
+  CARD_TAG_CAP,
+  mostPopularPackageIds,
+  resolvePackageTags,
+  tagFactsFor,
+  type StoredTag,
+} from "./package-tags.service.js";
 
 const FEET_PER_METRE = 3.28084;
 
-const toCard = (row: TrekPackageRow, bookingCount: number): TrekPackageCard => {
+const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolean): TrekPackageCard => {
   let startingPrice: number | null = null;
   let currency: string | null = null;
 
@@ -32,6 +40,18 @@ const toCard = (row: TrekPackageRow, bookingCount: number): TrekPackageCard => {
   const reviewCount = row.reviews.length;
   const ratingSum = row.reviews.reduce((sum, review) => sum + review.rating, 0);
   const maxAltitude = row.masterTrek?.maxAltitude ?? null;
+  const rating = reviewCount ? Math.round((ratingSum / reviewCount) * 10) / 10 : null;
+  const tags = resolvePackageTags(
+    tagFactsFor({ ...row, tags: row.tags as unknown as StoredTag[] }, {
+      beginnerFriendly: row.masterTrek?.beginnerFriendly ?? false,
+      nextDepartureSeats: row.schedules[0]?.availableSeats ?? null,
+      rating,
+      reviewCount,
+      isMostPopular,
+    }),
+    new Date(),
+    CARD_TAG_CAP,
+  );
 
   return {
     id: row.id,
@@ -43,7 +63,7 @@ const toCard = (row: TrekPackageRow, bookingCount: number): TrekPackageCard => {
     maxAltitudeFt: maxAltitude !== null ? Math.round(maxAltitude * FEET_PER_METRE) : null,
     startingPrice,
     currency,
-    rating: reviewCount ? Math.round((ratingSum / reviewCount) * 10) / 10 : null,
+    rating,
     reviewCount,
     bookingCount,
     nextDepartureDate: row.schedules[0]?.startDate ?? null,
@@ -52,6 +72,7 @@ const toCard = (row: TrekPackageRow, bookingCount: number): TrekPackageCard => {
       name: row.createdBy.name ?? null,
       avatarUrl: row.createdBy.avatarUrl ?? null,
     },
+    tags,
   };
 };
 
@@ -99,10 +120,16 @@ export const listTrekPackagesService = async (
     getBookingCounts(),
   ]);
 
+  const popular = mostPopularPackageIds(byPackage);
+
   const items: Sortable[] = rows
     .filter((row) => !query.difficulty || row.difficulty === query.difficulty)
     .filter((row) => !(query.startDate || query.endDate) || departsInWindow(row, query.startDate, query.endDate))
-    .map((row) => ({ card: toCard(row, byPackage.get(row.id) ?? 0), createdAt: new Date(row.createdAt) }))
+    .filter((row) => !query.tag?.length || activeTagSlugs(row.tags as unknown as StoredTag[]).some((slug) => query.tag!.includes(slug)))
+    .map((row) => ({
+      card: toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id)),
+      createdAt: new Date(row.createdAt),
+    }))
     .filter(({ card }) => {
       const price = card.startingPrice;
       const days = card.durationDays;

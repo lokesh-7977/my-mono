@@ -528,6 +528,9 @@ export type PublicPackageDetail = {
   inclusions: string[];
   highlights: string[];
 
+  /** Resolved badges and labels, ordered, at most 8 (package-tagging-checklist.md). */
+  tags: import("../services/package-tags.service.js").ResolvedTag[];
+
   /** Ascent/descent stat cards; null hides the card. */
   ascentDistanceKm: number | null;
   ascentTime: string | null;

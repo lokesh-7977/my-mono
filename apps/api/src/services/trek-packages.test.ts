@@ -79,6 +79,7 @@ describe("listTrekPackagesService", () => {
       bookingCount: 3,
       nextDepartureDate: expect.any(Date),
       guide: { id: "g-a", name: "Guide a", avatarUrl: null },
+      tags: [{ key: "duration", label: "5 Days", source: "derived" }],
     });
   });
 
@@ -110,5 +111,39 @@ describe("listTrekPackagesService", () => {
     const page2 = await listTrekPackagesService("t1", query({ page: "2", limit: "3" }));
     expect(ids(page2)).toEqual(["d"]);
     expect(page2).toMatchObject({ total: 4, page: 2, limit: 3, hasNextPage: false });
+  });
+});
+
+describe("tags on trek package cards (package-tagging-checklist.md)", () => {
+  beforeEach(() => {
+    vi.mocked(Repo.findTrekPackageRows).mockResolvedValue([
+      {
+        ...pkg("a", { price: 12000, ratings: [5, 5, 5, 5, 5], created: "2026-03-01" }),
+        route: { name: "Route 1" },
+        masterTrek: { coverImageUrl: null, maxAltitude: 4270, beginnerFriendly: true },
+        tags: [
+          { slug: "camping", label: "Camping", kind: "VENDOR", isActive: true },
+          { slug: "editors-pick", label: "Editor's Pick", kind: "PLATFORM", isActive: true },
+          { slug: "retired", label: "Retired", kind: "VENDOR", isActive: false },
+        ],
+      },
+      { ...pkg("b", { price: 8000 }), tags: [{ slug: "snow", label: "Snow", kind: "VENDOR", isActive: true }] },
+    ] as never);
+  });
+
+  it("returns at most 3 resolved tags per card, platform and computed first", async () => {
+    const result = await listTrekPackagesService("t1", query());
+    const a = result.packages.find((p) => p.id === "a")!;
+    expect(a.tags).toEqual([
+      { key: "editors-pick", label: "Editor's Pick", source: "platform" },
+      { key: "top-rated", label: "Top Rated", source: "computed" },
+      { key: "camping", label: "Camping", source: "vendor" },
+    ]);
+  });
+
+  it("filters by vendor or platform tag slug (any of the given tags)", async () => {
+    expect(ids(await listTrekPackagesService("t1", query({ tag: "snow" })))).toEqual(["b"]);
+    expect(ids(await listTrekPackagesService("t1", query({ tag: ["snow", "editors-pick"] })))).toEqual(["a", "b"]);
+    expect(ids(await listTrekPackagesService("t1", query({ tag: "retired" })))).toEqual([]);
   });
 });

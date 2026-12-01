@@ -1,3 +1,10 @@
+import { getBookingCounts } from "./booking-stats.service.js";
+import {
+  mostPopularPackageIds,
+  resolvePackageTags,
+  tagFactsFor,
+  type StoredTag,
+} from "./package-tags.service.js";
 import { getGuideProfileService } from "./guide-profile.service.js";
 import { getLocationContextService } from "./location.service.js";
 import type { Difficulty } from "@mono/database";
@@ -1181,7 +1188,8 @@ export const publishPackageService = async (
     );
   }
 
-  return publishPackage(packageId);
+  // First publish starts the "New" badge window; re-publishing keeps it.
+  return publishPackage(packageId, !existingPackage.publishedAt);
 };
 
 export const deactivatePackageService = async (
@@ -1413,6 +1421,29 @@ export const getPublicPackageDetailService = async (
 
   const guideProfile = await getGuideProfileService(pkg.createdBy.id);
 
+  const { byPackage } = await getBookingCounts();
+  const packageReviews = (pkg as { reviews?: { rating: number }[] }).reviews ?? [];
+  const packageRating = packageReviews.length
+    ? Math.round((packageReviews.reduce((sum, r) => sum + r.rating, 0) / packageReviews.length) * 10) / 10
+    : null;
+  const tags = resolvePackageTags(
+    tagFactsFor(
+      {
+        route: pkg.route ?? null,
+        durationDays: pkg.durationDays ?? null,
+        publishedAt: pkg.publishedAt ?? null,
+        tags: pkg.tags as unknown as StoredTag[],
+      },
+      {
+        beginnerFriendly: pkg.masterTrek?.beginnerFriendly ?? false,
+        nextDepartureSeats: pkg.schedules[0]?.availableSeats ?? null,
+        rating: packageRating,
+        reviewCount: packageReviews.length,
+        isMostPopular: mostPopularPackageIds(byPackage).has(pkg.id),
+      },
+    ),
+  );
+
   const locationContext = await getLocationContextService(
     pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
   );
@@ -1520,6 +1551,7 @@ export const getPublicPackageDetailService = async (
     itineraryDays: pkg.itineraryDays,
 
     highlights: pkg.highlights,
+    tags,
     ascentDistanceKm: pkg.ascentDistanceKm ?? null,
     ascentTime: pkg.ascentTime ?? null,
     descentDistanceKm: pkg.descentDistanceKm ?? null,

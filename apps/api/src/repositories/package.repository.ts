@@ -827,6 +827,7 @@ export const findPackageForPublish = async (
 
 export const publishPackage = async (
   packageId: string,
+  stampPublishedAt: boolean = false,
 ) => {
   return prisma.package.update({
     where: {
@@ -834,6 +835,7 @@ export const publishPackage = async (
     },
     data: {
       status: "PUBLISHED",
+      ...(stampPublishedAt && { publishedAt: new Date() }),
     },
     select: {
       id: true,
@@ -1170,6 +1172,10 @@ export const findPublicPackageDetail = async (
     select: {
       id: true,
       highlights: true,
+      publishedAt: true,
+      route: { select: { name: true } },
+      tags: { select: { slug: true, label: true, kind: true, isActive: true } },
+      reviews: { select: { rating: true } },
       ascentDistanceKm: true,
       ascentTime: true,
       descentDistanceKm: true,

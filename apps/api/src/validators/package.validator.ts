@@ -725,6 +725,14 @@ export const TrekPackagesQuerySchema = z.object({
     description: "Minimum average review rating (1-5). Packages without reviews are excluded when set.",
     example: 4,
   }),
+  tag: z
+    .union([z.string(), z.array(z.string())])
+    .transform((value) => (Array.isArray(value) ? value : [value]))
+    .optional()
+    .openapi({
+      description: "Vendor or platform tag slug; repeat to match any of several (?tag=camping&tag=snow).",
+      example: "camping",
+    }),
   sort: z
     .enum(["bookings_desc", "price_asc", "price_desc", "rating_desc", "newest"])
     .default("bookings_desc")

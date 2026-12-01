@@ -9,6 +9,10 @@ vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/location.repository.js");
 vi.mock("../repositories/master-trek.repository.js");
 vi.mock("../repositories/package.repository.js");
+vi.mock("./booking-stats.service.js", async (orig) => ({
+  ...(await orig<object>()),
+  getBookingCounts: async () => ({ byPackage: new Map(), byTrek: new Map() }),
+}));
 vi.mock("../repositories/guide-profile.repository.js", () => ({
   findGuideProfileData: async () => ({ certifications: [], badges: [], vendorProfile: null, reviews: [] }),
 }));

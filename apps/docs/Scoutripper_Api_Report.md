@@ -1,6 +1,6 @@
 # **SCOUTRIPPER Backend API Documentation** 
 
-Complete Technical Reference • 96 Active Endpoints 
+Complete Technical Reference • 101 Active Endpoints
 
 _Includes final route reconciliation audit and audited corrections_ 
 
@@ -2984,6 +2984,8 @@ Query Parameters: None
 
 **Ascent/descent (added):** `ascentDistanceKm`, `ascentTime`, `descentDistanceKm`, `descentTime` (null hides the card).
 
+**Resolved tags (added):** `tags` is an ordered array of `{ key, label, source }`, where `source` is `platform`, `computed`, `vendor` or `derived`; capped at 8. Computed badges: Most Popular (top 10% of packages with 3+ bookings in 90 days), Top Rated (4.5+ with 5+ reviews), New (within 30 days of first publish), Almost Full (next open departure has 1–5 seats). Derived labels include route, beginner-friendly and duration.
+
 **Trek leader (extended):** `trekLeader` now also has `badges` (verified certificate titles and awarded platform badges), `experienceYears` (only when the vendor profile is approved, else null), `rating` and `reviewCount` (guide level: all reviews of the guide's published packages; rating null without reviews) and `quote` (the highest-rated, most recent review comment of at least 40 characters, or null). Example: `"trekLeader": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Asha Rao", "avatarUrl": "https://example.com/profile.jpg", "badges": ["Basic Mountaineering Course", "Wilderness First Aid"], "experienceYears": 6, "rating": 4.8, "reviewCount": 37, "quote": "Asha knew every bend of the trail and kept the group safe in the snow." }`. No contact details are returned.
 
 ### **62. GET /api/package/location/{locationId}** 
@@ -3072,6 +3074,7 @@ Query Parameters: None
 |minDuration|integer|No|≥ 1|Days|
 |maxDuration|integer|No|≥ 1|Days|
 |minRating|number|No|1–5|Average rating at least this (packages without reviews are excluded when set)|
+|tag|string (repeatable)|No|Active vendor or platform tag slug|Match a package if it has any of the given tags|
 |sort|enum|No|bookings_desc (default), price_asc, price_desc, rating_desc, newest|Missing values sort last; ties go to the newest package|
 |page|integer|No|≥ 1, default 1|Page number|
 |limit|integer|No|1–50, default 12|Items per page|
@@ -3080,7 +3083,9 @@ Query Parameters: None
 
 { "statusCode": 200, "success": true, "message": "Trek packages fetched successfully", "data": { "packages": [ { "id": "01a0f163-73b4-7490-b67f-5482c74b94f3", "title": "Hampta Pass with Chandratal", "image": "https://images.scoutripper.com/packages/hampta-chandratal.jpg", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitudeFt": 14009, "startingPrice": 9500, "currency": "INR", "rating": 4.6, "reviewCount": 18, "bookingCount": 22, "nextDepartureDate": "2027-01-10T00:00:00.000Z", "guide": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Asha Rao", "avatarUrl": "https://example.com/profile.jpg" } } ], "total": 4, "page": 1, "limit": 12, "hasNextPage": false } } 
 
-**Field notes:** `startingPrice` is the lowest price across open upcoming schedules; `rating` is the package's average review rating (one decimal, null without reviews); `bookingCount` is CONFIRMED + COMPLETED bookings in the last 90 days; `image` falls back to the trek cover. 
+**Field notes:** `startingPrice` is the lowest price across open upcoming schedules; `rating` is the package's average review rating (one decimal, null without reviews); `bookingCount` is CONFIRMED + COMPLETED bookings in the last 90 days; `image` falls back to the trek cover.
+
+**Resolved tags (added):** each card also includes `tags` (`{ key, label, source }[]`, at most 3), ordered platform → computed → vendor → derived.
 
 #### **Error Responses** 
 
@@ -3126,6 +3131,61 @@ Query Parameters: None
 |400|Invalid enquiry (email, phone, lengths, date format)|Zod Validator|
 |404|Package not found (missing, unpublished or private)|package-enquiry.service.ts|
 |500|Failed to send enquiry|package.controller.ts|
+
+### **97. GET /api/tag**
+
+**Purpose:** Lists the active managed tag vocabulary, ordered by `sortOrder` then label. **Authentication:** Not Required. **Authorization / Role:** Public.
+
+#### **Query Parameters**
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|kind|enum|No|VENDOR, PLATFORM|Only that kind of tag|
+|assignable|enum|No|true, false|`true` returns only tags vendors may pick|
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Tags fetched successfully", "data": [ { "id": "01a...", "slug": "camping", "label": "Camping", "kind": "VENDOR", "vendorAssignable": true, "isActive": true, "sortOrder": 10 } ] }`
+
+### **98. POST /api/tag**
+
+**Purpose:** Creates a vocabulary entry. PLATFORM badges are always forced to `vendorAssignable: false`. **Authentication:** Required. **Authorization / Role:** ADMIN. **Middleware:** authMiddleware, requireRole("ADMIN").
+
+**Request Body:** `{ "slug": "family-friendly", "label": "Family Friendly", "kind": "VENDOR", "vendorAssignable": true, "sortOrder": 10 }`
+
+**Success Response (Status Code 201):** `{ "statusCode": 201, "success": true, "message": "Tag created successfully", "data": { "id": "01a...", "slug": "family-friendly", "label": "Family Friendly", "kind": "VENDOR", "vendorAssignable": true, "isActive": true, "sortOrder": 10 } }`
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid slug, label, kind or sortOrder|Zod Validator|
+|401|Unauthorized|authMiddleware|
+|403|Forbidden — admin only|requireRole|
+|409|A tag with this slug already exists|tag.service|
+|500|Failed to create tag|tag.controller.ts|
+
+### **99. PATCH /api/tag/{id}**
+
+**Purpose:** Renames, reorders or deactivates a tag. Inactive tags disappear from lists and package responses but stay assigned in the database. PLATFORM badges stay non-assignable. **Authentication:** Required. **Authorization / Role:** ADMIN.
+
+**Path Parameters:** id (string, required). **Request Body:** `{ "label": "Family Friendly", "vendorAssignable": true, "isActive": true, "sortOrder": 10 }` (all fields optional).
+
+**Success Response (Status Code 200):** message "Tag updated successfully", data as in #98. **Errors:** 400 invalid body; 401 Unauthorized; 403 admin only; 404 Tag not found; 500 Failed to update tag.
+
+### **100. PUT /api/tag/package/{packageId}/platform**
+
+**Purpose:** Replaces a package's PLATFORM badges with the given slugs; vendor tags are kept. **Authentication:** Required. **Authorization / Role:** ADMIN.
+
+**Path Parameters:** packageId (string, required). **Request Body:** `{ "tags": ["verified", "editors-pick"] }` (at most 10 slugs).
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Platform badges updated successfully", "data": { "id": "p1", "tagIds": ["..."] } }`. **Errors:** 400 unknown/inactive/vendor tag; 401 Unauthorized; 403 admin only; 404 Package not found; 500 Failed to update platform badges.
+
+### **101. PUT /api/package/{id}/tags**
+
+**Purpose:** Replaces the calling vendor's tags on their own package; existing PLATFORM badges are kept. **Authentication:** Required. **Authorization / Role:** VENDOR and package owner.
+
+**Path Parameters:** id (string, required). **Request Body:** `{ "tags": ["camping", "snow"] }` (at most 10 slugs; unknown, inactive, platform or non-assignable tags are rejected).
+
+**Success Response (Status Code 200):** message "Package tags updated successfully", data `{ "id": "p1", "tagIds": ["..."] }`. **Errors:** 400 invalid tag; 401 Unauthorized; 403 not the package owner; 404 Package not found; 500 Failed to update package tags.
 
 ## **Section 8: Booking APIs (/api/booking)** 
 

@@ -11,6 +11,9 @@ import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSche
 import { optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
 import { CreatePackageEnquirySchema, PackageEnquiryParamSchema } from "../validators/package-enquiry.validator.js";
 
+import { setVendorPackageTagsController } from "../controllers/tag.controller.js";
+import { SetPackageTagsSchema } from "../validators/tag.validator.js";
+
 export const PackageRoutes = new OpenAPIHono();
 
 const ErrorSchema = z
@@ -2328,4 +2331,31 @@ PackageRoutes.openapi(
     middleware: [optionalAuthMiddleware],
   }),
   createPackageEnquiryController as any,
+);
+
+
+PackageRoutes.openapi(
+  createRoute({
+    method: "put",
+    path: "/{id}/tags",
+    tags: ["Package"],
+    summary: "Set the vendor's tags on a package",
+    description:
+      "Replaces the package's vendor tags with the given slugs (active, vendor-assignable tags only; see GET /api/tag?assignable=true). Platform badges are kept.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: z.object({ id: z.string().min(1).openapi({ param: { name: "id", in: "path" } }) }),
+      body: { required: true, content: { "application/json": { schema: SetPackageTagsSchema } } },
+    },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Package tags updated successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Unknown, inactive or platform tag, or more than 10" },
+      401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
+      403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not the package owner / not a vendor" },
+      404: { content: { "application/json": { schema: ErrorSchema } }, description: "Package not found" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to update package tags" },
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  setVendorPackageTagsController as any,
 );
