@@ -1,3 +1,5 @@
+import { getLocationContextService } from "./location.service.js";
+import type { LocationContext } from "../types/location.js";
 import {
   findLocationById,
   createActivity,
@@ -19,6 +21,7 @@ import {
   getMasterTrekByIdVendor,
   getAllMasterTreksUser,
   getMasterTrekByIdUser,
+  getMasterTrekBySlugUser,
 } from "../repositories/master-trek.repository.js";
 
 import type { CreateMasterTrekRequest, GetAllMasterTreksResponse, GetAllMasterTreksUserResponse, GetAllMasterTreksVendorResponse, MasterTrekByIdResponse, MasterTrekUserListItemResponse, MasterTrekUserResponse, MasterTrekVendorResponse, UpdateMasterTrekRequest } from "../types/index.js";
@@ -116,6 +119,8 @@ export const createMasterTrek = async (
             route.ascentTime,
           descentTime:
             route.descentTime,
+          ascentDistanceKm: route.ascentDistanceKm,
+          descentDistanceKm: route.descentDistanceKm,
           startPoint:
             route.startPoint,
           endPoint:
@@ -155,6 +160,11 @@ export const createMasterTrek = async (
         description:
           data.description,
         tagline: data.tagline,
+        summary: data.summary ?? null,
+        highlights: data.highlights ?? [],
+        isFeatured: data.isFeatured ?? false,
+        featuredRank: data.featuredRank ?? null,
+        featuredUpdatedAt: data.isFeatured ? new Date() : null,
 
         difficulty:
           data.difficulty,
@@ -406,6 +416,8 @@ export const updateMasterTrekService = async (
                   route.ascentTime,
                 descentTime:
                   route.descentTime,
+                ascentDistanceKm: route.ascentDistanceKm,
+                descentDistanceKm: route.descentDistanceKm,
                 startPoint:
                   route.startPoint,
                 endPoint:
@@ -430,6 +442,9 @@ export const updateMasterTrekService = async (
         trekId,
         {
           ...trekData,
+          ...(trekData.isFeatured !== undefined && {
+            featuredUpdatedAt: new Date(),
+          }),
 
            ...(data.name !== undefined &&
         data.name !== existing.name && {
@@ -686,17 +701,28 @@ export const getAllMasterTreksUserService = async (
 
     for (const pkg of trek.packages) {
       for (const schedule of pkg.schedules) {
-        if (startingPrice === null || schedule.price < startingPrice) {
-          startingPrice = schedule.price;
-          currency = schedule.currency;
+        const displayPrice =
+          schedule.price !== null
+            ? schedule.price
+            : schedule.adultPrice !== null &&
+                schedule.childPrice !== null
+              ? Math.min(
+                  schedule.adultPrice,
+                  schedule.childPrice,
+                )
+              : null;
+
+        if (displayPrice !== null) {
+          if (startingPrice === null || displayPrice < startingPrice) {
+            startingPrice = displayPrice;
+            currency = schedule.currency;
+          }
         }
       }
     }
 
-    const { packages, ...rest } = trek;
-
     return {
-      ...rest,
+      ...trek,
       startingPrice,
       currency,
     };
@@ -710,9 +736,56 @@ export const getAllMasterTreksUserService = async (
 };
 
 
+export const getMasterTrekBySlugUserService = async (
+  slug: string,
+): Promise<MasterTrekUserResponse & LocationContext> => {
+  const trek = await getMasterTrekBySlugUser(slug);
+
+  if (!trek || trek.status !== "ACTIVE") {
+    throw new CustomError(
+      "Trek not found",
+      404,
+    );
+  }
+
+  let startingPrice: number | null = null;
+  let currency: string | null = null;
+
+  for (const pkg of trek.packages) {
+    for (const schedule of pkg.schedules) {
+      const displayPrice =
+        schedule.price !== null
+          ? schedule.price
+          : schedule.adultPrice !== null &&
+              schedule.childPrice !== null
+            ? Math.min(
+                schedule.adultPrice,
+                schedule.childPrice,
+              )
+            : null;
+
+      if (displayPrice !== null) {
+        if (startingPrice === null || displayPrice < startingPrice) {
+          startingPrice = displayPrice;
+          currency = schedule.currency;
+        }
+      }
+    }
+  }
+
+  const locationContext = await getLocationContextService(trek.locationId);
+
+  return {
+    ...trek,
+    startingPrice,
+    currency,
+    ...locationContext,
+  };
+};
+
 export const getMasterTrekByIdUserService = async (
   trekId: string,
-): Promise<MasterTrekUserResponse> => {
+): Promise<MasterTrekUserResponse & LocationContext> => {
   const trek = await getMasterTrekByIdUser(trekId);
 
   if (!trek) {
@@ -727,18 +800,32 @@ export const getMasterTrekByIdUserService = async (
 
   for (const pkg of trek.packages) {
     for (const schedule of pkg.schedules) {
-      if (startingPrice === null || schedule.price < startingPrice) {
-        startingPrice = schedule.price;
-        currency = schedule.currency;
+      const displayPrice =
+        schedule.price !== null
+          ? schedule.price
+          : schedule.adultPrice !== null &&
+              schedule.childPrice !== null
+            ? Math.min(
+                schedule.adultPrice,
+                schedule.childPrice,
+              )
+            : null;
+
+      if (displayPrice !== null) {
+        if (startingPrice === null || displayPrice < startingPrice) {
+          startingPrice = displayPrice;
+          currency = schedule.currency;
+        }
       }
     }
   }
 
-  const { packages, ...rest } = trek;
+  const locationContext = await getLocationContextService(trek.locationId);
 
   return {
-    ...rest,
+    ...trek,
     startingPrice,
     currency,
+    ...locationContext,
   };
 };

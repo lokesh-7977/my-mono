@@ -1,7 +1,9 @@
+import * as TrekCardService from "../services/trek-card.service.js";
 import type { Context } from "hono";
 import ApiResponse from "../utils/api-response.js";
 import { CustomError } from "../utils/custom-error.js";
 import * as MasterTrekService from "../services/master-trek.service.js"
+import * as WeatherService from "../services/weather.service.js";
 import { logger } from "../utils/logger.js";
 import type { CreateMasterTrekRequest, UpdateMasterTrekRequest } from "../types/index.js";
 
@@ -410,6 +412,59 @@ export const getAllMasterTreksUser = async (
 };
 
 
+export const getMasterTrekBySlugUser = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const slug = c.req.param("slug");
+
+    if (!slug) {
+      logger.warn(
+        "User master trek fetch attempted without trek slug",
+      );
+
+      return ApiResponse.error(
+        "Trek slug is required",
+        400,
+      ).send(c);
+    }
+
+    const result =
+      await MasterTrekService.getMasterTrekBySlugUserService(
+        slug,
+      );
+
+    logger.info(
+      { slug },
+      "Master trek fetched successfully for user",
+    );
+
+    return ApiResponse.success(
+      "Trek fetched successfully",
+      result,
+      200,
+    ).send(c);
+  } catch (error) {
+    logger.error(
+      { error },
+      "Failed to fetch master trek for user",
+    );
+
+    if (error instanceof CustomError) {
+      return ApiResponse.error(
+        error.message,
+        error.statusCode,
+      ).send(c);
+    }
+
+    return ApiResponse.error(
+      "Failed to fetch trek",
+      500,
+    ).send(c);
+  }
+};
+
+
 export const getMasterTrekByIdUser = async (
   c: Context,
 ): Promise<Response> => {
@@ -466,3 +521,85 @@ export const getMasterTrekByIdUser = async (
 
 
 
+
+
+// --- Public trek lists (featured-treks / popular-treks checklists) ----------
+
+export const getFeaturedTreksController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const { limit } = c.req.valid("query" as never) as { limit: number };
+    const result = await TrekCardService.getFeaturedTreksService(limit);
+
+    return ApiResponse.success("Featured treks fetched successfully", result).send(c);
+  } catch (error) {
+    logger.error({ error }, "Featured treks fetch failed");
+
+    return ApiResponse.error("Failed to fetch featured treks", 500).send(c);
+  }
+};
+
+export const getPopularTreksController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const { limit } = c.req.valid("query" as never) as { limit: number };
+    const result = await TrekCardService.getPopularTreksService(limit);
+
+    return ApiResponse.success("Popular treks fetched successfully", result).send(c);
+  } catch (error) {
+    logger.error({ error }, "Popular treks fetch failed");
+
+    return ApiResponse.error("Failed to fetch popular treks", 500).send(c);
+  }
+};
+
+export const getTrekWeatherController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const slug = c.req.param("slug");
+
+    if (!slug) {
+      return ApiResponse.error("Trek slug is required", 400).send(c);
+    }
+
+    const result = await WeatherService.getTrekWeatherService(slug);
+
+    return ApiResponse.success("Weather fetched successfully", result).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error }, "Trek weather fetch rejected");
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error }, "Trek weather fetch failed");
+    return ApiResponse.error("Failed to fetch weather", 500).send(c);
+  }
+};
+
+export const recomputeClimateProfileController = async (
+  c: Context,
+): Promise<Response> => {
+  try {
+    const trekId = c.req.param("id");
+
+    if (!trekId) {
+      return ApiResponse.error("Trek ID is required", 400).send(c);
+    }
+
+    const result = await WeatherService.recomputeClimateProfileService(trekId);
+    logger.info({ trekId }, "Climate profile recomputed successfully");
+
+    return ApiResponse.success("Climate profile recomputed successfully", result).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error }, "Climate profile recomputation rejected");
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error }, "Climate profile recomputation failed");
+    return ApiResponse.error("Failed to recompute climate profile", 500).send(c);
+  }
+};

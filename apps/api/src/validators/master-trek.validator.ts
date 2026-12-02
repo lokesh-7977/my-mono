@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { Difficulty } from "@mono/database";
 
 
 export const ActivityInputSchema = z.object({
@@ -88,12 +89,12 @@ export const TrekRouteInputSchema = z.object({
   }),
 
   difficulty: z
-    .enum(["EASY", "MEDIUM", "HARD"])
-    .optional()
-    .openapi({
-      example: "MEDIUM",
-    }),
-
+  .nativeEnum(Difficulty)
+  .optional()
+  .openapi({
+    example: Difficulty.MODERATE,
+  }),
+  
   elevationGain: z.number().optional().openapi({
     example: 1200,
   }),
@@ -104,6 +105,14 @@ export const TrekRouteInputSchema = z.object({
 
   descentTime: z.string().optional().openapi({
     example: "5 hours",
+  }),
+
+  ascentDistanceKm: z.number().min(0).optional().openapi({
+    example: 6.5,
+  }),
+
+  descentDistanceKm: z.number().min(0).optional().openapi({
+    example: 4,
   }),
 
   startPoint: z.string().optional().openapi({
@@ -209,7 +218,7 @@ export const CreateMasterTrekSchema = z.object({
     example: "Kedarkantha Trek",
   }),
 
-  shortDescription: z.string().optional().openapi({
+  shortDescription: z.string().openapi({
     example: "A popular winter trek in Uttarakhand.",
   }),
 
@@ -218,25 +227,60 @@ export const CreateMasterTrekSchema = z.object({
       "A complete description of the Kedarkantha trek.",
   }),
 
+  summary: z
+    .string()
+    .trim()
+    .max(300, "Summary must be at most 300 characters")
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Short callout shown in the trek overview. Plain text.",
+      example: "A crossover trek from the green Kullu valley to the barren Spiti desert.",
+    }),
+
+  highlights: z
+    .array(z.string().trim().min(1, "Highlight cannot be empty").max(160, "Each highlight must be at most 160 characters"))
+    .max(6, "At most 6 highlights")
+    .optional()
+    .openapi({
+      example: ["Camp beside Chandratal lake", "Cross Hampta Pass at 4,270 m"],
+    }),
+
+  isFeatured: z.boolean().optional().openapi({
+    description: "Show in the Featured Treks sections (homepage and trek page).",
+    example: true,
+  }),
+
+  featuredRank: z
+    .number()
+    .int()
+    .min(1, "Featured rank starts at 1")
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Order among featured treks; 1 shows first. Null = after ranked treks, most recently featured first.",
+      example: 1,
+    }),
+
   tagline: z.string().optional().openapi({
     example: "Walk through the snow.",
   }),
 
   difficulty: z
-    .enum(["EASY", "MEDIUM", "HARD"])
-    .openapi({
-      example: "MEDIUM",
-    }),
+  .nativeEnum(Difficulty)
+  .openapi({
+    example: Difficulty.MODERATE,
+  }),
 
   durationDays: z.number().int().positive().openapi({
     example: 6,
   }),
 
-  maxAltitude: z.number().positive().optional().openapi({
+  maxAltitude: z.number().positive().openapi({
     example: 3810,
   }),
 
-  distanceKm: z.number().positive().optional().openapi({
+  distanceKm: z.number().positive().openapi({
     example: 20,
   }),
 
@@ -244,7 +288,6 @@ export const CreateMasterTrekSchema = z.object({
     .number()
     .int()
     .positive()
-    .default(1)
     .openapi({
       example: 2,
     }),
@@ -253,52 +296,64 @@ export const CreateMasterTrekSchema = z.object({
     example: "ULB:248211",
   }),
 
-  latitude: z.number().optional().openapi({
+  latitude: z.number().openapi({
     example: 31.022,
   }),
 
-  longitude: z.number().optional().openapi({
+  longitude: z.number().openapi({
     example: 78.17,
   }),
 
-  bestSeason: z.string().optional().openapi({
+  bestSeason: z.string().openapi({
     example: "December to April",
   }),
 
-  beginnerFriendly: z.boolean().default(false).openapi({
+  beginnerFriendly: z.boolean().openapi({
     example: true,
   }),
 
-  overview: z.string().optional().openapi({
+  overview: z.string().openapi({
     example:
       "A scenic winter trek suitable for beginners.",
   }),
 
-  howToReach: z.string().optional().openapi({
-    example:
-      "Reach Dehradun and travel by road to Sankri.",
-  }),
+  howToReach: z
+    .array(
+      z.object({
+        mode: z.string().trim().min(1, "Transport mode is required").max(60),
+        description: z.string().trim().min(1, "Description is required").max(2000),
+      }),
+    )
+    .min(1, "Add at least one way to reach the trek")
+    .max(10)
+    .openapi({
+      description: "Ordered list; array order is display order. Save the whole list at once.",
+      example: [
+        { mode: "By Train", description: "Dehradun is the nearest railway station." },
+        { mode: "By Road", description: "Drive from Dehradun to Sankri (about 8 hours)." },
+      ],
+    }),
 
-  fitnessInfo: z.string().optional().openapi({
+  fitnessInfo: z.string().openapi({
     example:
       "Basic cardiovascular fitness is recommended.",
   }),
 
-  safetyInfo: z.string().optional().openapi({
+  safetyInfo: z.string().openapi({
     example:
       "Carry proper winter gear and follow your guide.",
   }),
 
-  permitInfo: z.string().optional().openapi({
+  permitInfo: z.string().openapi({
     example: "Forest permits may be required.",
   }),
 
-  sustainabilityInfo: z.string().optional().openapi({
+  sustainabilityInfo: z.string().openapi({
     example:
       "Avoid single-use plastics and follow leave-no-trace practices.",
   }),
 
-  coverImageUrl: z.string().url().optional().openapi({
+  coverImageUrl: z.string().url().openapi({
     example:
       "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg",
   }),
@@ -310,7 +365,6 @@ export const CreateMasterTrekSchema = z.object({
 
   galleryImages: z
     .array(z.string().url())
-    .default([])
     .openapi({
       example: [
         "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg",
@@ -325,14 +379,12 @@ export const CreateMasterTrekSchema = z.object({
       "INACTIVE",
       "ARCHIVED",
     ])
-    .default("DRAFT")
     .openapi({
       example: "DRAFT",
     }),
 
   activities: z
     .array(ActivityInputSchema)
-    .default([])
     .openapi({
       example: [
         {
@@ -346,7 +398,6 @@ export const CreateMasterTrekSchema = z.object({
 
   routes: z
     .array(TrekRouteInputSchema)
-    .default([])
     .openapi({
       example: [
         {
@@ -354,7 +405,7 @@ export const CreateMasterTrekSchema = z.object({
           description:
             "Most commonly used route for this trek.",
           distanceKm: 20,
-          difficulty: "MEDIUM",
+          difficulty: Difficulty.MODERATE,
           elevationGain: 1200,
           ascentTime: "7 hours",
           descentTime: "5 hours",
@@ -398,7 +449,6 @@ export const CreateMasterTrekSchema = z.object({
 
   nearbyPlaces: z
     .array(NearbyPlaceInputSchema)
-    .default([])
     .openapi({
       example: [
         {
@@ -418,7 +468,6 @@ export const CreateMasterTrekSchema = z.object({
 
   faqs: z
     .array(MasterTrekFaqInputSchema)
-    .default([])
     .openapi({
       example: [
         {
@@ -432,3 +481,13 @@ export const CreateMasterTrekSchema = z.object({
 
 export const UpdateMasterTrekSchema =
   CreateMasterTrekSchema.partial();
+
+export const TrekCardListQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24)
+    .default(8)
+    .openapi({ example: 8 }),
+});

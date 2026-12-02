@@ -110,8 +110,7 @@ BookingRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("USER"),
+      authMiddleware
     ],
   }),
 
@@ -183,8 +182,7 @@ BookingRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("USER"),
+      authMiddleware
     ],
   }),
 
@@ -277,8 +275,7 @@ BookingRoutes.openapi(
     },
 
     middleware: [
-      authMiddleware,
-      requireRole("USER"),
+      authMiddleware
     ],
   }),
 

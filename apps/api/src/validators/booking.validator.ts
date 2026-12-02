@@ -21,7 +21,6 @@ export const CreateBookingSchema = z.object({
     .number()
     .int()
     .min(0)
-    .default(0)
     .openapi({
       example: 1,
     }),

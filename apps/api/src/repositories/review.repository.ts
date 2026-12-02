@@ -25,17 +25,16 @@ const reviewSelect = {
 const findReviews = async (
   where: any,
   limit: number,
-  cursor?: string,
+  page: number,
+  rating?: number,
 ) => {
   return prisma.review.findMany({
-    where,
+    where: {
+      ...where,
+      ...(rating && { rating }),
+    },
     take: limit + 1,
-    ...(cursor
-      ? {
-          cursor: { id: cursor },
-          skip: 1,
-        }
-      : {}),
+    skip: (page - 1) * limit,
     orderBy: { createdAt: "desc" },
     select: reviewSelect,
   });
@@ -226,16 +225,15 @@ export const createReview = async (
 
 export const findBookingForReview = async (
   bookingId: string,
-  userId: string,
 ) => {
   return prisma.packageBooking.findFirst({
     where: {
       id: bookingId,
-      userId,
     },
 
     select: {
       id: true,
+      userId: true,
       status: true,
 
       review: {
@@ -264,20 +262,18 @@ export const findReviewSummaryByPackageId = (packageId: string) =>
 export const findReviewsByPackageId = (
   packageId: string,
   limit: number,
-  cursor?: string,
+  page: number,
+  rating?: number,
 ) =>{
-     console.log(
-    "REPOSITORY PACKAGE ID:",
-    packageId,
-  );
-  return findReviews({ packageId }, limit, cursor);
+  return findReviews({ packageId }, limit, page, rating);
 } 
 
 export const findReviewsByVendorId = (
   vendorId: string,
   limit: number,
-  cursor?: string,
-) => findReviews({ package: { createdByUserId: vendorId } }, limit, cursor);
+  page: number,
+  rating?: number,
+) => findReviews({ package: { createdByUserId: vendorId } }, limit, page, rating);
 
 
 export const findReviewSummaryByVendorId = (vendorId: string) =>
@@ -287,8 +283,9 @@ export const findReviewSummaryByVendorId = (vendorId: string) =>
 export const findReviewsByTeamId = (
   teamId: string,
   limit: number,
-  cursor?: string,
-) => findReviews({ package: { teamId } }, limit, cursor);
+  page: number,
+  rating?: number,
+) => findReviews({ package: { teamId } }, limit, page, rating);
 
 export const findReviewSummaryByTeamId = (teamId: string) =>
   getSummary({ package: { teamId } });

@@ -22,18 +22,20 @@ export type OnboardingProfileResponse = {
   pinCode: string | null;
   languages: string[];
   avatarUrl: string | null;
+  bio: string | null;
 };
 
 export type UpdateUserProfileData = {
   name: string;
-  phone: string;
-  address: string;
-  city: string;
-  state: string;
-  country: string;
-  pinCode: string;
-  languages: string[];
+  phone?: string;
+  address?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  pinCode?: string;
+  languages?: string[];
   avatarUrl?: string;
+  bio?: string;
 };
 
 export type CreateVendorProfileInput =
@@ -42,6 +44,10 @@ export type CreateVendorProfileInput =
 export type VendorProfileResponse = {
   id: string;
   userId: string;
+  experienceYears: number | null;
+  companyName: string | null;
+  website: string | null;
+  bio: string | null;
   vendorType:
     | "TREK_LEADER"
     | "LOCAL_TRAIL_GUIDE"

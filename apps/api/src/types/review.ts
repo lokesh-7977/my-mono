@@ -132,8 +132,9 @@ export type ReviewSummary = {
 };
 
 export type ReviewPaginationQuery = {
+  page: number;
   limit: number;
-  cursor?: string;
+  rating?: number;
 };
 
 export type GetReviewsResponse = {

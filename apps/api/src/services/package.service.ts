@@ -1,8 +1,18 @@
+import { getBookingCounts } from "./booking-stats.service.js";
+import {
+  mostPopularPackageIds,
+  resolvePackageTags,
+  tagFactsFor,
+  type StoredTag,
+} from "./package-tags.service.js";
+import { getGuideProfileService } from "./guide-profile.service.js";
+import { getLocationContextService } from "./location.service.js";
 import type { Difficulty } from "@mono/database";
 import {
   addPackageItineraryDay,
   bulkCancelPackageSchedules,
   cancelPackageSchedule,
+  completePackageScheduleAndBookings,
   countPackageItineraryDays,
   createPackage,
   createPackageItinerary,
@@ -18,6 +28,7 @@ import {
   findPackageItineraryDay,
   findPackageItineraryDayByNumber,
   findPackageScheduleById,
+  findPackageScheduleForCompletion,
   findPackageSchedules,
   findPackageSchedulesByIds,
   findPublicPackageDetail,
@@ -36,11 +47,12 @@ import {
   updatePackageSchedule,
   updatePackageScheduleType,
 } from "../repositories/package.repository.js";
-import type { AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
+import type { AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
 import { DIFFICULTY_RANK, VENDOR_CAPABILITY } from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
+import { findTeamMember } from "../repositories/team.repository.js";
 
 export const createPackageService = async (
   userId: string,
@@ -315,11 +327,24 @@ export const createPackageItineraryService = async (
     );
   }
 
+  // Prefill ascent/descent from the route template; keep anything the vendor
+  // already set (package-ascent-descent-stats-checklist.md §4.2).
+  const stats: Record<string, number | string> = {};
+  for (const key of ["ascentDistanceKm", "ascentTime", "descentDistanceKm", "descentTime"] as const) {
+    const fromRoute = (route as Record<string, unknown>)[key];
+    const current = (existingPackage as Record<string, unknown>)[key];
+    if ((current === null || current === undefined) && fromRoute !== null && fromRoute !== undefined) {
+      stats[key] = fromRoute as number | string;
+    }
+  }
+
+
   const result =
     await createPackageItinerary(
       packageId,
       input.routeId,
       input.days,
+      stats,
     );
 
   if (!result) {
@@ -527,6 +552,13 @@ if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
     400,
   );
 }
+
+  if (new Date(input.startDate) < new Date()) {
+    throw new CustomError(
+      "Start date cannot be in the past",
+      400,
+    );
+  }
 
   if (input.endDate <= input.startDate) {
     throw new CustomError(
@@ -752,6 +784,17 @@ if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
     );
   }
 
+  const bookedSeats =
+    existingSchedule.maxParticipants -
+    existingSchedule.availableSeats;
+
+  if (maxParticipants < bookedSeats) {
+    throw new CustomError(
+      "Capacity cannot be lower than existing booked seats",
+      400,
+    );
+  }
+
   const bookingStartDate =
     input.bookingStartDate ??
     existingSchedule.bookingStartDate;
@@ -919,7 +962,7 @@ export const cancelPackageScheduleService = async (
 
   return cancelPackageSchedule(
     scheduleId,
-    input.cancellationReason,
+    input.reason,
   );
 };
 
@@ -990,7 +1033,7 @@ export const bulkCancelPackageSchedulesService = async (
     await bulkCancelPackageSchedules(
       packageId,
       uniqueScheduleIds,
-      input.cancellationReason,
+      input.reason,
     );
 
   return {
@@ -1057,6 +1100,13 @@ export const openPackageScheduleService = async (
   if (existingSchedule.status !== "DRAFT") {
     throw new CustomError(
       "Only draft schedules can be opened",
+      400,
+    );
+  }
+
+  if (existingSchedule.startDate <= new Date()) {
+    throw new CustomError(
+      "Cannot open schedule in the past",
       400,
     );
   }
@@ -1138,7 +1188,8 @@ export const publishPackageService = async (
     );
   }
 
-  return publishPackage(packageId);
+  // First publish starts the "New" badge window; re-publishing keeps it.
+  return publishPackage(packageId, !existingPackage.publishedAt);
 };
 
 export const deactivatePackageService = async (
@@ -1268,35 +1319,57 @@ export const searchPublicPackagesService = async (
     );
   }
 
+  if (schedule.adultPrice !== null) {
+    return schedule.adultPrice;
+  }
+
+  if (schedule.childPrice !== null) {
+    return schedule.childPrice;
+  }
+
   return null;
 };
 
-    const getStartingPrice = (
+    const getStartingPriceAndCurrency = (
   schedules: Array<{
     price: number | null;
     adultPrice: number | null;
     childPrice: number | null;
+    currency: string;
   }>,
-): number | null => {
-  const prices = schedules
-    .map(getScheduleDisplayPrice)
-    .filter(
-      (price): price is number =>
-        price !== null,
-    );
+): { startingPrice: number | null; currency: string | null } => {
+  let startingPrice: number | null = null;
+  let currency: string | null = null;
 
-  return prices.length > 0
-    ? Math.min(...prices)
-    : null;
+  for (const schedule of schedules) {
+    const displayPrice = getScheduleDisplayPrice(schedule);
+    if (displayPrice === null) continue;
+
+    if (startingPrice === null || displayPrice < startingPrice) {
+      startingPrice = displayPrice;
+      currency = schedule.currency;
+    }
+  }
+
+  return { startingPrice, currency };
 };
 
 
   const items: PublicPackageSearchItem[] = packages.map(
     (pkg) => {
-      const startingPrice = getStartingPrice(
+      const { startingPrice, currency } = getStartingPriceAndCurrency(
         pkg.schedules,
       );
-      const firstSchedule = pkg.schedules[0] ?? null;
+
+      let rating: number | null = null;
+      if (pkg.reviews.length > 0) {
+        const totalRating = pkg.reviews.reduce(
+          (acc, review) => acc + review.rating,
+          0,
+        );
+        rating =
+          Math.round((totalRating / pkg.reviews.length) * 10) / 10;
+      }
 
       return {
         id: pkg.id,
@@ -1314,11 +1387,11 @@ export const searchPublicPackagesService = async (
             }
           : null,
 
-        rating: null,
+        rating,
 
         startingPrice,
         originalPrice: null,
-        currency: firstSchedule?.currency ?? null,
+        currency,
       };
     },
   );
@@ -1345,6 +1418,35 @@ export const getPublicPackageDetailService = async (
   if (!pkg) {
     throw new CustomError("Package not found", 404);
   }
+
+  const guideProfile = await getGuideProfileService(pkg.createdBy.id);
+
+  const { byPackage } = await getBookingCounts();
+  const packageReviews = (pkg as { reviews?: { rating: number }[] }).reviews ?? [];
+  const packageRating = packageReviews.length
+    ? Math.round((packageReviews.reduce((sum, r) => sum + r.rating, 0) / packageReviews.length) * 10) / 10
+    : null;
+  const tags = resolvePackageTags(
+    tagFactsFor(
+      {
+        route: pkg.route ?? null,
+        durationDays: pkg.durationDays ?? null,
+        publishedAt: pkg.publishedAt ?? null,
+        tags: pkg.tags as unknown as StoredTag[],
+      },
+      {
+        beginnerFriendly: pkg.masterTrek?.beginnerFriendly ?? false,
+        nextDepartureSeats: pkg.schedules[0]?.availableSeats ?? null,
+        rating: packageRating,
+        reviewCount: packageReviews.length,
+        isMostPopular: mostPopularPackageIds(byPackage).has(pkg.id),
+      },
+    ),
+  );
+
+  const locationContext = await getLocationContextService(
+    pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
+  );
 
 
    const getScheduleDisplayPrice = (schedule: {
@@ -1438,14 +1540,22 @@ export const getPublicPackageDetailService = async (
     durationDays: pkg.durationDays,
     distanceKm: pkg.distanceKm,
 
+    // For team packages the guide is the member who created the package.
     trekLeader: {
       id: pkg.createdBy.id,
       name: pkg.createdBy.name,
       avatarUrl: pkg.createdBy.avatarUrl,
+      ...guideProfile,
     },
 
     itineraryDays: pkg.itineraryDays,
 
+    highlights: pkg.highlights,
+    tags,
+    ascentDistanceKm: pkg.ascentDistanceKm ?? null,
+    ascentTime: pkg.ascentTime ?? null,
+    descentDistanceKm: pkg.descentDistanceKm ?? null,
+    descentTime: pkg.descentTime ?? null,
     inclusions: pkg.inclusions,
     exclusions: pkg.exclusions,
     packingList: pkg.packingList,
@@ -1476,6 +1586,8 @@ export const getPublicPackageDetailService = async (
     },
 
     nearbyPlaces,
+
+    ...locationContext,
 
     startingPrice,
     currency: firstSchedule?.currency ?? null,
@@ -1611,6 +1723,7 @@ export const getUpcomingDeparturesService = async (
     scheduleId: schedule.id,
 
     packageId: schedule.package.id,
+      packageTitle: schedule.package.title,
 
     masterTrekId:
       schedule.package.masterTrek.id,
@@ -1769,3 +1882,94 @@ export const getPackageCreationContextsService = async (
 
   return contexts;
 }
+
+export const completePackageScheduleService = async (
+  userId: string,
+  packageId: string,
+  scheduleId: string,
+): Promise<CompletePackageScheduleResponse> => {
+  const schedule =
+    await findPackageScheduleForCompletion(
+      packageId,
+      scheduleId,
+    );
+
+  if (!schedule) {
+    throw new CustomError(
+      "Package schedule not found",
+      404,
+    );
+  }
+
+  const isDirectOwner =
+    schedule.package.createdByUserId === userId;
+
+  const isTeamMember = schedule.package.teamId
+    ? Boolean(
+        (
+          await findTeamMember(
+          schedule.package.teamId,
+          userId,
+          )
+        )?.status === "ACTIVE",
+      )
+    : false;
+
+  if (!isDirectOwner && !isTeamMember) {
+    throw new CustomError(
+      "You are not authorized to complete this trek",
+      403,
+    );
+  }
+
+  if (schedule.status === "COMPLETED") {
+    return {
+      schedule: {
+        id: schedule.id,
+        packageId: schedule.packageId,
+        status: "COMPLETED",
+        startDate: schedule.startDate,
+        endDate: schedule.endDate,
+        updatedAt: schedule.updatedAt,
+      },
+      completedBookings: 0,
+      alreadyCompleted: true,
+    };
+  }
+
+  if (
+    schedule.status !== "OPEN" &&
+    schedule.status !== "CLOSED"
+  ) {
+    throw new CustomError(
+      "Only open or closed schedules can be completed",
+      400,
+    );
+  }
+
+  if (schedule.endDate > new Date()) {
+    throw new CustomError(
+      "Trek has not ended yet",
+      400,
+    );
+  }
+
+  const result =
+    await completePackageScheduleAndBookings(
+      packageId,
+      scheduleId,
+    );
+
+  return {
+    schedule: {
+      id: result.id,
+      packageId: result.packageId,
+      status: "COMPLETED",
+      startDate: result.startDate,
+      endDate: result.endDate,
+      updatedAt: result.updatedAt,
+    },
+    completedBookings: result.completedBookings,
+    alreadyCompleted: false,
+  };
+};

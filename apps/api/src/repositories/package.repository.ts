@@ -1,6 +1,6 @@
 import type { MasterTrek, ScheduleType } from "@mono/database";
 import { uuidv7 } from "uuidv7";
-import type { AddPackageItineraryDayInput, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
+import type { AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
 import { prisma } from "../utils/prisma.js";
 
 export const createPackage = async (
@@ -226,10 +226,18 @@ export const findMasterTrekRoutes = async (
   });
 };
 
+export type PackageTrailStats = {
+  ascentDistanceKm?: number | null;
+  ascentTime?: string | null;
+  descentDistanceKm?: number | null;
+  descentTime?: string | null;
+};
+
 export const createPackageItinerary = async (
   packageId: string,
   routeId: string,
   days: CreatePackageItineraryInput["days"],
+  stats: PackageTrailStats = {},
 ) => {
   return prisma.$transaction(async (tx) => {
 
@@ -244,6 +252,7 @@ export const createPackageItinerary = async (
         id: routeId,
       },
     },
+    ...stats,
   },
 });
 
@@ -489,6 +498,10 @@ export const findRouteForMasterTrek = async (
     },
     select: {
       id: true,
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
     },
   });
 };
@@ -504,6 +517,9 @@ export const updatePackageInclusions = async (
     },
 
     data: {
+      ...(data.highlights !== undefined && {
+        highlights: data.highlights,
+      }),
       ...(data.inclusions !== undefined && {
         inclusions: data.inclusions,
       }),
@@ -524,6 +540,7 @@ export const updatePackageInclusions = async (
 
     select: {
       id: true,
+      highlights: true,
 
       inclusions: true,
       exclusions: true,
@@ -810,6 +827,7 @@ export const findPackageForPublish = async (
 
 export const publishPackage = async (
   packageId: string,
+  stampPublishedAt: boolean = false,
 ) => {
   return prisma.package.update({
     where: {
@@ -817,6 +835,7 @@ export const publishPackage = async (
     },
     data: {
       status: "PUBLISHED",
+      ...(stampPublishedAt && { publishedAt: new Date() }),
     },
     select: {
       id: true,
@@ -1071,6 +1090,12 @@ export const searchPublicPackages = async (
           },
         },
 
+        reviews: {
+          select: {
+            rating: true,
+          },
+        },
+
         schedules: {
           where: scheduleWhere,
 
@@ -1106,7 +1131,7 @@ export const searchPublicPackages = async (
 
   return {
     packages,
-    total,
+    total
   };
 };
 
@@ -1146,6 +1171,15 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
+      highlights: true,
+      publishedAt: true,
+      route: { select: { name: true } },
+      tags: { select: { slug: true, label: true, kind: true, isActive: true } },
+      reviews: { select: { rating: true } },
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
 
       title: true,
       description: true,
@@ -1245,6 +1279,7 @@ export const findPublicPackageDetail = async (
       masterTrek: {
         select: {
           name: true,
+          locationId: true,
 
           overview: true,
           howToReach: true,
@@ -1483,3 +1518,197 @@ currency: true,
 };
 
 
+
+export const completePackageScheduleAndBookings = async (
+  packageId: string,
+  scheduleId: string,
+): Promise<
+  CompletePackageScheduleResponse["schedule"] & {
+    completedBookings: number;
+  }
+> => {
+  return prisma.$transaction(async (tx) => {
+  
+    const packageData = await tx.package.findUnique({
+      where: {
+        id: packageId,
+      },
+
+      select: {
+        id: true,
+        createdByUserId: true,
+        teamId: true,
+
+        title: true,
+        difficulty: true,
+        durationDays: true,
+        galleryImages: true,
+
+        masterTrek: {
+          select: {
+            maxAltitude: true,
+          },
+        },
+      },
+    });
+
+    if (!packageData) {
+      throw new Error("PACKAGE_NOT_FOUND");
+    }
+
+    // Complete the schedule
+    const schedule = await tx.packageSchedule.update({
+      where: {
+        id: scheduleId,
+      },
+
+      data: {
+        status: "COMPLETED",
+      },
+
+      select: {
+        id: true,
+        packageId: true,
+        status: true,
+        startDate: true,
+        endDate: true,
+        updatedAt: true,
+      },
+    });
+
+    
+    const bookings = await tx.packageBooking.updateMany({
+      where: {
+        scheduleId,
+        status: "CONFIRMED",
+      },
+
+      data: {
+        status: "COMPLETED",
+      },
+    });
+
+    if (!packageData.title) {
+  throw new Error("PACKAGE_TITLE_REQUIRED");
+}
+
+    
+    if (packageData.teamId) {
+      await tx.teamExperience.create({
+        data: {
+          id: uuidv7(),
+
+          teamId: packageData.teamId,
+          packageId: packageData.id,
+          scheduleId: schedule.id,
+
+          trekName: packageData.title,
+          difficulty: packageData.difficulty,
+          completedAt: schedule.endDate,
+          duration: packageData.durationDays,
+          altitude:
+            packageData.masterTrek?.maxAltitude ?? null,
+
+          imageUrls:
+            packageData.galleryImages ?? [],
+        },
+      });
+    } else {
+      
+      const existingExperience =
+        await tx.userExperience.findFirst({
+          where: {
+            scheduleId: schedule.id,
+          },
+
+          select: {
+            id: true,
+          },
+        });
+
+      if (!existingExperience) {
+        await tx.userExperience.create({
+          data: {
+            id: uuidv7(),
+
+            userId:
+              packageData.createdByUserId,
+
+             description: `Completed ${packageData.title} trek through the platform.`,
+
+            trekName:
+              packageData.title,
+
+            difficulty:
+              packageData.difficulty,
+
+            roleDuringTrek:
+              "TREK_LEADER",
+
+            completedAt:
+              schedule.endDate,
+
+            duration:
+              packageData.durationDays,
+
+            altitude:
+              packageData.masterTrek?.maxAltitude ??
+              null,
+
+            proofUrl: null,
+
+            verificationStatus:
+              "APPROVED",
+
+            source:
+              "PLATFORM",
+
+            packageId:
+              packageData.id,
+
+            scheduleId:
+              schedule.id,
+          },
+        });
+      }
+    }
+
+    return {
+      id: schedule.id,
+      packageId: schedule.packageId,
+      status: "COMPLETED",
+      startDate: schedule.startDate,
+      endDate: schedule.endDate,
+      updatedAt: schedule.updatedAt,
+      completedBookings: bookings.count,
+    };
+  });
+};
+
+
+
+export const findPackageScheduleForCompletion = async (
+  packageId: string,
+  scheduleId: string,
+) => {
+  return prisma.packageSchedule.findFirst({
+    where: {
+      id: scheduleId,
+      packageId,
+    },
+    select: {
+      id: true,
+      packageId: true,
+      startDate: true,
+      endDate: true,
+      status: true,
+      updatedAt: true,
+      package: {
+        select: {
+          createdByUserId: true,
+          teamId: true,
+        },
+      },
+    },
+  });
+};

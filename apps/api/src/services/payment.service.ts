@@ -9,6 +9,10 @@ export const createPaymentOrderService = async (
   userId: string,
   input: CreatePaymentOrderInput,
 ): Promise<CreatePaymentOrderResponse> => {
+  // API report #70: clients send amountType FULL | PARTIAL; PARTIAL is a deposit payment.
+  const paymentType =
+    input.amountType === "PARTIAL" ? "DEPOSIT" : "FULL";
+
   const booking =
     await findBookingForPayment(input.bookingId);
 
@@ -100,7 +104,7 @@ export const createPaymentOrderService = async (
 
   // FULL PAYMENT
 
-  if (input.paymentType === "FULL") {
+  if (paymentType === "FULL") {
     payableAmount = booking.totalAmount;
   }
 
@@ -176,7 +180,7 @@ export const createPaymentOrderService = async (
   const existingPendingPayment =
     await findPendingPayment(
       booking.id,
-      input.paymentType,
+      paymentType,
     );
 
   
@@ -188,7 +192,7 @@ export const createPaymentOrderService = async (
       paymentId: existingPendingPayment.id,
       bookingId: booking.id,
 
-      paymentType: input.paymentType,
+      paymentType: paymentType,
 
       amount: existingPendingPayment.amount,
       currency: existingPendingPayment.currency,
@@ -206,7 +210,7 @@ export const createPaymentOrderService = async (
       booking.id,
       payableAmount,
       booking.currency,
-      input.paymentType,
+      paymentType,
     );
 
   try {
@@ -229,7 +233,7 @@ export const createPaymentOrderService = async (
         notes: {
           bookingId: booking.id,
           paymentId: payment.id,
-          paymentType: input.paymentType,
+          paymentType: paymentType,
         },
       });
       console.log("CREATED ORDER:", razorpayOrder);
@@ -249,7 +253,7 @@ console.log("FETCHED ORDER:", fetchedOrder);
       paymentId: payment.id,
       bookingId: booking.id,
 
-      paymentType: input.paymentType,
+      paymentType: paymentType,
 
       amount: payableAmount,
       currency: booking.currency,

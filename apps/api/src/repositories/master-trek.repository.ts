@@ -174,7 +174,13 @@ export const getCompleteMasterTrek = async (
 
     include: {
       location : true,
-      createdBy: true,
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
       activities: true,
 
       routes: {
@@ -217,7 +223,13 @@ export const getMasterTrekByIdAdmin = async (
 
     include: {
       location:true,
-      createdBy: true,
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
       activities: true,
 
       routes: {
@@ -321,7 +333,13 @@ export const getMasterTrekByIdVendor = async (
     include: {
       location: true,
 
-      createdBy: true,
+      createdBy: {
+        select: {
+          id: true,
+          name: true,
+          avatarUrl: true,
+        },
+      },
 
       activities: true,
 
@@ -358,6 +376,8 @@ export const getAllMasterTreksUser = async (
   limit: number,
   cursor?: string,
 ) => {
+  const now = new Date();
+
   return prisma.masterTrek.findMany({
     take: limit + 1,
 
@@ -382,10 +402,12 @@ export const getAllMasterTreksUser = async (
               availableSeats: {
                 gt: 0,
               },
+              startDate: {
+                gte: now,
+              },
             },
-            select: {
-              price: true,
-              currency: true,
+            orderBy: {
+              startDate: "asc",
             },
           },
         },
@@ -398,9 +420,77 @@ export const getAllMasterTreksUser = async (
   });
 };
 
+export const getMasterTrekBySlugUser = async (
+  slug: string,
+) => {
+  const now = new Date();
+
+  return prisma.masterTrek.findUnique({
+    where: {
+      slug,
+    },
+
+    include: {
+      location: true,
+      activities: true,
+
+      routes: {
+        include: {
+          itineraryDays: {
+            include: {
+              activities: true,
+            },
+          },
+        },
+      },
+
+      nearbyPlaces: {
+        include: {
+          nearbyPlace: {
+            include: {
+              location: true,
+            },
+          },
+        },
+      },
+
+      faqs: {
+        orderBy: {
+          order: "asc",
+        },
+      },
+
+      packages: {
+        where: {
+          visibility: "PUBLIC",
+          status: "PUBLISHED",
+        },
+        include: {
+          schedules: {
+            where: {
+              status: "OPEN",
+              availableSeats: {
+                gt: 0,
+              },
+              startDate: {
+                gte: now,
+              },
+            },
+            orderBy: {
+              startDate: "asc",
+            },
+          },
+        },
+      },
+    },
+  });
+};
+
 export const getMasterTrekByIdUser = async (
   trekId: string,
 ) => {
+  const now = new Date();
+
   return prisma.masterTrek.findUnique({
     where: {
       id: trekId,
@@ -448,10 +538,12 @@ export const getMasterTrekByIdUser = async (
               availableSeats: {
                 gt: 0,
               },
+              startDate: {
+                gte: now,
+              },
             },
-            select: {
-              price: true,
-              currency: true,
+            orderBy: {
+              startDate: "asc",
             },
           },
         },

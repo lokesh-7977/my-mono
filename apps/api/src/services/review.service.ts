@@ -1,6 +1,7 @@
 import { createReview, deleteReview, findBookingForReview, findReviewById, findReviewsByPackageId, findReviewsByTeamId, findReviewsByVendorId, findReviewSummaryByPackageId, findReviewSummaryByTeamId, findReviewSummaryByVendorId, updateReview } from "../repositories/review.repository.js";
 import type { CreateReviewInput, CreateReviewResponse, GetReviewsResponse, ReviewListItem, ReviewPaginationQuery, ReviewSummary, UpdateReviewInput, UpdateReviewResponse } from "../types/review.js";
 import { CustomError } from "../utils/custom-error.js";
+import type { UserRole } from "@mono/database";
 
 
 
@@ -11,13 +12,19 @@ export const createReviewService = async (
   const booking =
     await findBookingForReview(
       input.bookingId,
-      userId,
     );
 
   if (!booking) {
     throw new CustomError(
       "Booking not found",
       404,
+    );
+  }
+
+  if (booking.userId !== userId) {
+    throw new CustomError(
+      "You did not participate in this booking",
+      403,
     );
   }
 
@@ -87,6 +94,7 @@ export const updateReviewService = async (
 
 export const deleteReviewService = async (
   userId: string,
+  role: UserRole,
   reviewId: string,
 ): Promise<void> => {
   const review =
@@ -99,7 +107,7 @@ export const deleteReviewService = async (
     );
   }
 
-  if (review.userId !== userId) {
+  if (review.userId !== userId && role !== "ADMIN") {
     throw new CustomError(
       "You are not allowed to delete this review",
       403,
@@ -111,7 +119,8 @@ export const deleteReviewService = async (
 
 type FindReviewsFunction = (
   limit: number,
-  cursor?: string,
+  page: number,
+  rating?: number,
 ) => Promise<ReviewListItem[]>;
 
 type FindSummaryFunction =
@@ -125,7 +134,8 @@ const buildReviewsResponse = async (
 ): Promise<GetReviewsResponse> => {
   const reviews = await findReviews(
     query.limit,
-    query.cursor,
+    query.page,
+    query.rating,
   );
 
   const summary = await findSummary();
@@ -137,10 +147,8 @@ const buildReviewsResponse = async (
     ? reviews.slice(0, query.limit)
     : reviews;
 
-  const nextCursor =
-    hasNextPage && items.length > 0
-      ? items[items.length - 1].id
-      : null;
+  // Page-based pagination (API report #77); nextCursor kept for response shape.
+  const nextCursor = null;
 
   return {
     summary,
@@ -154,16 +162,15 @@ export const getPackageReviewsService = async (
   packageId: string,
   query: ReviewPaginationQuery,
 ): Promise<GetReviewsResponse> => {
-    console.log("PACKAGE ID RECEIVED:", packageId);
-  console.log("QUERY RECEIVED:", query);
   return buildReviewsResponse(
     query,
 
-    (limit, cursor) =>
+    (limit, page, rating) =>
       findReviewsByPackageId(
         packageId,
         limit,
-        cursor,
+        page,
+        rating,
       ),
 
     () =>
@@ -181,11 +188,12 @@ export const getVendorReviewsService = async (
   return buildReviewsResponse(
     query,
 
-    (limit, cursor) =>
+    (limit, page, rating) =>
       findReviewsByVendorId(
         vendorId,
         limit,
-        cursor,
+        page,
+        rating,
       ),
 
     () =>
@@ -203,11 +211,12 @@ export const getTeamReviewsService = async (
   return buildReviewsResponse(
     query,
 
-    (limit, cursor) =>
+    (limit, page, rating) =>
       findReviewsByTeamId(
         teamId,
         limit,
-        cursor,
+        page,
+        rating,
       ),
 
     () =>
