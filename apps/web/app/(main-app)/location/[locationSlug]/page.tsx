@@ -14,7 +14,7 @@ import { LocationGeneralInfoSection } from "@/components/location/location-gener
 import { NearbyPlaces } from "@/components/shared/nearby-places";
 import { getLocationPageBySlug } from "@/api/location/location.api";
 import { toLocationCrumbs, toLocationData, toNearbyPlaces } from "@/lib/location-content";
-import { MOCK_FEATURED_TREKS } from "@/lib/featured-treks-mock";
+
 import Divider from "@repo/ui/components/divider";
 
 interface LocationPageProps {
@@ -70,10 +70,10 @@ export default async function LocationPage({ params }: LocationPageProps) {
         <NearbyPlaces places={nearbyPlaces} />
 
         <CarouselSection title="Most Popular Treks" subtitle="Handpicked Treks for the Ultimate Experience">
-          {MOCK_FEATURED_TREKS.map((trek, index) => (
+          {page.popularTreks.map((trek, index) => (
             <TrekCard
               key={trek.id}
-              {...trek}
+              id={trek.id} slug={trek.slug} title={trek.name} image={trek.coverImageUrl ?? "/trek-category-bg.png"} location={trek.locationName ?? ""} durationDays={trek.durationDays ?? 0} distanceKm={null} maxAltitudeFt={null} rating={null} price={null}
               className="shrink-0 snap-start w-[calc(50%-12px)] md:w-[calc(33.333%-16px)] lg:w-[calc(25%-18px)]"
               priority={index < 2}
             />

@@ -59,6 +59,7 @@ export interface PackageTrekInfo {
 }
 
 export interface PackageDetail {
+  tags?: { key: string; label: string; source: string }[];
   id: string;
   title: string | null;
   description: string | null;
@@ -101,4 +102,17 @@ export interface PackageDetail {
   startingPrice: number | null;
   currency: string | null;
   schedules: PackageSchedule[];
+}
+
+export interface PackageEnquiryInput {
+  packageId: string;
+  firstName: string;
+  email: string;
+  phone: string;
+  message: string;
+}
+
+export interface TrekPackageListing {
+ packages: { id: string; title: string | null; image: string | null; durationDays: number | null; distanceKm: number | null; maxAltitudeFt: number | null; startingPrice: number | null; rating: number | null; guide: { name: string | null; avatarUrl: string | null }; tags: { key: string; label: string; source: string }[] }[];
+ total: number; page: number; limit: number; hasNextPage: boolean;
 }

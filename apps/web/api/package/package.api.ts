@@ -22,3 +22,11 @@ export async function getPackageById(id: string): Promise<PackageDetail | null> 
     throw error;
   }
 }
+
+export async function submitPackageEnquiry({ packageId, ...data }: import("./package.types").PackageEnquiryInput): Promise<void> {
+  await apiRequest({ url: packageEndpoints.enquiries(packageId).endpoint, method: "POST", data });
+}
+
+export async function getPackagesForTrek(id: string, params: Record<string, string | string[] | undefined> = {}) {
+ return apiRequest<import("./package.types").TrekPackageListing>({ url: packageEndpoints.forTrek(id).endpoint, params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== "" && value !== undefined)) });
+}

@@ -1,5 +1,4 @@
 import type { Trek, TrekPackage, TrekPackageSchedule } from "@/api/trek/trek.types";
-import { getMockVendor } from "@/lib/package-vendor-mock";
 
 export interface PackageCardData {
   id: string;
@@ -9,7 +8,8 @@ export interface PackageCardData {
   durationDays: number;
   distanceKm?: number;
   maxAltitudeFt?: number;
-  price: number;
+  price: number | null;
+  tags?: { key: string; label: string }[];
   rating?: number;
   guideName?: string;
   guideAvatarUrl?: string;
@@ -44,7 +44,7 @@ export function getTrekPackageCards(trek: Trek): PackageCardData[] {
     const image = pkg.galleryImages[0];
     if (price === null || !image) continue;
 
-    const mockVendor = getMockVendor(pkg.createdByUserId);
+
 
     cards.push({
       id: pkg.id,
@@ -56,8 +56,8 @@ export function getTrekPackageCards(trek: Trek): PackageCardData[] {
       maxAltitudeFt: trek.maxAltitude ? Math.round(trek.maxAltitude * METRES_TO_FEET) : undefined,
       price,
       rating: pkg.rating ?? undefined,
-      guideName: pkg.trekLeader?.name ?? mockVendor?.name,
-      guideAvatarUrl: pkg.trekLeader?.avatarUrl ?? mockVendor?.avatarUrl,
+      guideName: pkg.trekLeader?.name ?? undefined,
+      guideAvatarUrl: pkg.trekLeader?.avatarUrl ?? undefined,
     });
   }
 

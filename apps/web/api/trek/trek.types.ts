@@ -121,6 +121,7 @@ export interface Trek {
   overview: string | null;
   // Proposed in apps/docs/checklists/master-trek/trek-summary-checklist.md; not sent by the API yet.
   summary?: string | null;
+  highlights?: string[];
   /** Ordered list; array order is display order. */
   howToReach: { mode: string; description: string }[];
   fitnessInfo: string | null;
@@ -142,4 +143,10 @@ export interface Trek {
   startingPrice: number | null;
   currency: string | null;
   packages: TrekPackage[];
+}
+
+export interface PublicTrekCard {
+ id: string; slug: string; name: string; coverImageUrl: string | null;
+ locationName: string | null; durationDays: number; distanceKm: number | null;
+ maxAltitudeFt: number | null; rating: number | null; startingPrice: number | null;
 }

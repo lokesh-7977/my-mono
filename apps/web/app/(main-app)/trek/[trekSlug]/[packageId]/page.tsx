@@ -58,11 +58,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
     const guide = getGuideProfile(pkg);
     const galleryImages = Array.from(new Set(pkg.galleryImages.filter(Boolean)));
 
-    const headerBadges = [
-        pkg.trekInfo.beginnerFriendly ? "Beginner Friendly" : null,
-        pkg.durationDays ? `${pkg.durationDays} days` : null,
-        pkg.location?.name ?? null,
-    ].filter((badge): badge is string => badge !== null);
+    const headerBadges = (pkg.tags ?? []).map(tag => tag.label);
 
     return (
         <div className="bg-white min-h-screen">

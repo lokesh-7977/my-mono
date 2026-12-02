@@ -1,11 +1,14 @@
 import { CarouselSection } from "@/components/shared/carousel-section";
 import { TrekCard } from "@/components/shared/trek-card";
-import { MOCK_FEATURED_TREKS } from "@/lib/featured-treks-mock";
+import { getFeaturedTreks } from "@/api/trek/trek.api";
+import { toTrekCard } from "@/lib/trek-card";
 
-export function FeaturedTreks() {
+export async function FeaturedTreks() {
+  const treks = (await getFeaturedTreks()).map(toTrekCard);
+  if (!treks.length) return null;
   return (
     <CarouselSection title="Featured Treks" subtitle="Handpicked Treks for the Ultimate Experience">
-      {MOCK_FEATURED_TREKS.map((trek) => (
+      {treks.map((trek) => (
         <TrekCard
           key={trek.id}
           {...trek}

@@ -22,3 +22,14 @@ export async function getTrekBySlug(slug: string): Promise<Trek | null> {
     throw error;
   }
 }
+
+export async function getTrekWeather(slug: string) {
+ return apiRequest<import("@/lib/weather-mock").TrekWeatherData>({ url: trekEndpoints.weather(slug).endpoint });
+}
+
+export async function getFeaturedTreks() {
+ return apiRequest<import("./trek.types").PublicTrekCard[]>({ url: trekEndpoints.featured.endpoint });
+}
+export async function getPopularTreks() {
+ return apiRequest<import("./trek.types").PublicTrekCard[]>({ url: trekEndpoints.popular.endpoint });
+}
