@@ -7,6 +7,7 @@ import {
   PrismaClient,
   LocationType,
 } from "../src/generated/prisma/client.js";
+import { assignLocationSlugs } from "../../../apps/api/src/utils/location-slug.js";
 
 const prisma = new PrismaClient();
 
@@ -22,7 +23,7 @@ type LocationRow = {
 
 const BATCH_SIZE = 100;
 
-async function processBatch(rows: LocationRow[]) {
+async function processBatch(rows: LocationRow[], slugs: Map<string, string>) {
   await Promise.all(
     rows.map((row) =>
       prisma.location.upsert({
@@ -36,8 +37,11 @@ async function processBatch(rows: LocationRow[]) {
           localBodyType: row.local_body_type || null,
           parentId: row.parent_key || null,
         },
+        // Only new rows get a slug; existing ones keep theirs. The unique index
+        // on slug allows at most one location without one.
         create: {
           id: row.location_key,
+          slug: slugs.get(row.location_key),
           name: row.name,
           type: row.entity_type,
           sourceCode: row.source_code,
@@ -75,6 +79,23 @@ async function main() {
     return row.parent_status === "OK";
   });
 
+  const existing = await prisma.location.findMany({
+    select: { id: true, slug: true },
+  });
+  const existingIds = new Set(existing.map((location) => location.id));
+  const slugs = assignLocationSlugs(
+    validRows.map((row) => ({
+      id: row.location_key,
+      name: row.name,
+      parentId: row.parent_key || null,
+      type: row.entity_type,
+    })),
+    new Set(existing.flatMap((location) => (location.slug ? [location.slug] : []))),
+  );
+  console.log(
+    `New locations: ${validRows.filter((row) => !existingIds.has(row.location_key)).length}`,
+  );
+
   const order: LocationType[] = [
     "COUNTRY",
     "STATE",
@@ -95,7 +116,7 @@ async function main() {
     for (let i = 0; i < typeRows.length; i += BATCH_SIZE) {
       const batch = typeRows.slice(i, i + BATCH_SIZE);
 
-      await processBatch(batch);
+      await processBatch(batch, slugs);
 
       totalProcessed += batch.length;
 

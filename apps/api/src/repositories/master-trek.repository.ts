@@ -31,7 +31,6 @@ export const createActivity = async (
       name,
       description,
       iconUrl,
-      packageItineraryDayIds: [],
       trekIds: [],
       itineraryDayIds: [],
     },

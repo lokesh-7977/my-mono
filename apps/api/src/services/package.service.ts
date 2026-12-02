@@ -397,6 +397,20 @@ export const updatePackageItineraryDayService = async (
     );
   }
 
+  if (input.dayNumber !== undefined) {
+    const sameNumber = await findPackageItineraryDayByNumber(
+      packageId,
+      input.dayNumber,
+    );
+
+    if (sameNumber && sameNumber.id !== dayId) {
+      throw new CustomError(
+        `Day ${input.dayNumber} already exists`,
+        409,
+      );
+    }
+  }
+
   return updatePackageItineraryDay(
     dayId,
     input,

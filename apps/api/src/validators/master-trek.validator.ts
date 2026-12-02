@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
 import { Difficulty } from "@mono/database";
 
 
@@ -133,6 +134,7 @@ export const TrekRouteInputSchema = z.object({
 
   itineraryDays: z
     .array(TrekItineraryDayInputSchema)
+    .refine(hasUniqueDayNumbers, DUPLICATE_DAY_MESSAGE)
     .default([])
     .openapi({
       example: [

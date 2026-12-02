@@ -1,4 +1,5 @@
 import { sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
+import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
 
 import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
@@ -372,6 +373,13 @@ export const updateTeamService = async (
       "Only the team owner can update the team",
       403,
     );
+  }
+
+  if (
+    data.locationId !== undefined &&
+    !(await findLocationByIdRepo(data.locationId))
+  ) {
+    throw new CustomError("Location not found", 404);
   }
 
   return updateTeam(teamId, data);

@@ -232,6 +232,8 @@ model VendorProfile {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([verificationStatus])
 }
 
 model Team {
@@ -259,6 +261,9 @@ model Team {
   invitations TeamInvitation[]
   packages    Package[]
   experiences TeamExperience[]
+  location    Location?        @relation(fields: [locationId], references: [id])
+
+  @@index([locationId])
 }
 
 model TeamMember {
@@ -278,6 +283,7 @@ model TeamMember {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([teamId, userId])
+  @@index([userId, status])
 }
 
 model TeamInvitation {
@@ -298,6 +304,10 @@ model TeamInvitation {
   team       Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
   invitedBy  User  @relation("TeamInviter", fields: [invitedByUserId], references: [id])
   invitedUser User? @relation("TeamInvitedUser", fields: [invitedUserId], references: [id])
+
+  @@index([teamId, status])
+  @@index([invitedUserId, status])
+  @@index([email, status])
 }
 
 model TeamExperience {
@@ -318,6 +328,8 @@ model TeamExperience {
   updatedAt DateTime @updatedAt
 
   team Team @relation(fields: [teamId], references: [id])
+
+  @@index([teamId])
 }
 
 model Session {
@@ -330,6 +342,9 @@ model Session {
   isRevoked        Boolean  @default(false)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Expired rows are deleted by a TTL index created by db:post-push.
+  @@index([userId])
 }
 
 model UserExperience {
@@ -357,6 +372,9 @@ model UserExperience {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([scheduleId])
 }
 
 model UserCertification {
@@ -376,6 +394,8 @@ model UserCertification {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, verificationStatus])
 }
 
 model Badge {
@@ -455,9 +475,12 @@ model Location {
 
   masterTreks  MasterTrek[]
   packages     Package[]
+  teams        Team[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([parentId, name])
 }
 
 model Review {
@@ -483,6 +506,8 @@ model Review {
   user    User           @relation(fields: [userId], references: [id])
   package Package        @relation(fields: [packageId], references: [id])
   booking PackageBooking @relation(fields: [bookingId], references: [id])
+
+  @@index([packageId, createdAt])
 }
 
 type TransportOption {
@@ -566,6 +591,9 @@ model MasterTrek {
 
   packages Package[]
   faqs     MasterTrekFaq[]
+
+  @@index([locationId, status, createdAt])
+  @@index([status, createdAt])
 }
 
 model MasterTrekFaq {
@@ -580,6 +608,8 @@ model MasterTrekFaq {
   updatedAt DateTime @updatedAt
 
   masterTrek MasterTrek @relation(fields: [masterTrekId], references: [id], onDelete: Cascade)
+
+  @@index([masterTrekId, order])
 }
 
 model TrekRoute {
@@ -609,6 +639,8 @@ model TrekRoute {
   masterTrek    MasterTrek         @relation(fields: [masterTrekId], references: [id], onDelete: Cascade)
   itineraryDays TrekItineraryDay[]
   packages      Package[]
+
+  @@index([masterTrekId])
 }
 
 model TrekItineraryDay {
@@ -635,6 +667,8 @@ model TrekItineraryDay {
 
   activityIds String[]
   activities  Activity[] @relation(fields: [activityIds], references: [id])
+
+  @@unique([routeId, dayNumber])
 }
 
 model Activity {
@@ -711,6 +745,12 @@ model Package {
   location Location? @relation(fields: [locationId], references: [id])
   reviews  Review[]
   enquiries PackageEnquiry[]
+
+  @@index([createdByUserId, status])
+  @@index([teamId])
+  @@index([masterTrekId])
+  @@index([locationId])
+  @@index([status, visibility, createdAt])
 }
 
 model PackageItineraryDay {
@@ -733,6 +773,8 @@ model PackageItineraryDay {
   updatedAt DateTime @updatedAt
 
   package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@unique([packageId, dayNumber])
 }
 
 model PackageSchedule {
@@ -774,6 +816,9 @@ model PackageSchedule {
 
   package  Package          @relation(fields: [packageId], references: [id], onDelete: Cascade)
   bookings PackageBooking[]
+
+  @@index([packageId, startDate])
+  @@index([status, startDate])
 }
 
 model PackageBooking {
@@ -821,6 +866,7 @@ model PackageBooking {
 
   @@index([userId])
   @@index([scheduleId])
+  @@index([status, bookedAt])
 }
 
 model Payment {
@@ -846,6 +892,10 @@ model Payment {
   updatedAt DateTime @updatedAt
 
   booking PackageBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+  // Also unique when set: a partial index created by db:post-push.
+  @@index([gatewayOrderId])
 }
 
 model Media {

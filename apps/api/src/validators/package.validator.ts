@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
 import {Difficulty, PackageStatus} from "@mono/database";
 
 export const CreatePackageSchema = z.object({
@@ -177,7 +178,8 @@ export const CreatePackageItinerarySchema = z.object({
 
   days: z
     .array(PackageItineraryDaySchema)
-    .min(1, "At least one itinerary day is required"),
+    .min(1, "At least one itinerary day is required")
+    .refine(hasUniqueDayNumbers, DUPLICATE_DAY_MESSAGE),
 });
 
 export const UpdatePackageItineraryDaySchema = z.object({
