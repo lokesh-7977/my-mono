@@ -74,26 +74,35 @@ export const findLocationById = async (
   });
 };
 
-export const deleteRoutesByTrekId = async (
-  trekId: string,
-) => {
-  return prisma.trekRoute.deleteMany({
-    where: {
-      masterTrekId: trekId,
-    },
-  });
-};
-
+/**
+ * With replaceRoutes, the old routes are deleted and the new ones (nested in
+ * data) created in one transaction, so a failure keeps the old routes.
+ */
 export const updateMasterTrekRepo = async (
   trekId: string,
   data: any,
+  { replaceRoutes }: { replaceRoutes: boolean },
 ) => {
-  return prisma.masterTrek.update({
-    where: {
-      id: trekId,
+  return prisma.$transaction(
+    async (tx) => {
+      if (replaceRoutes) {
+        await tx.trekRoute.deleteMany({
+          where: {
+            masterTrekId: trekId,
+          },
+        });
+      }
+
+      return tx.masterTrek.update({
+        where: {
+          id: trekId,
+        },
+        data,
+      });
     },
-    data,
-  });
+    // Long itineraries are many writes; the 5 s default is tight on a remote DB.
+    { timeout: 20_000 },
+  );
 };
 
 export const getCompleteMasterTrek = async (

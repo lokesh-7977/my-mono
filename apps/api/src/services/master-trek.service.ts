@@ -5,7 +5,6 @@ import {
   createActivity,
   createMasterTrekRepo,
   addTrekToActivities,
-  deleteRoutesByTrekId,
   updateMasterTrekRepo,
   getCompleteMasterTrek,
   findMasterTrekById,
@@ -310,12 +309,6 @@ export const updateMasterTrekService = async (
       );
     }
 
-    if (routes !== undefined) {
-      await deleteRoutesByTrekId(
-        trekId,
-      );
-    }
-
     const builtRoutes =
       routes !== undefined
         ? await Promise.all(
@@ -443,6 +436,7 @@ export const updateMasterTrekService = async (
             },
           }),
         },
+        { replaceRoutes: builtRoutes !== undefined },
       );
 
 
