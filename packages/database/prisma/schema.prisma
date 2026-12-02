@@ -888,3 +888,55 @@ model Media {
 
   @@index([ownerId])
 }
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+// Send Enquiry form on the package page (package-enquiry-checklist.md)
+model PackageEnquiry {
+  id            String        @id @map("_id")
+  packageId     String
+  userId        String? // set when the visitor is logged in
+  firstName     String
+  email         String
+  phone         String
+  message       String?
+  preferredDate String? // YYYY-MM-DD, optional
+  groupSize     Int?
+  status        EnquiryStatus @default(NEW)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([packageId])
+  @@index([status])
+}
+
+enum TagKind {
+  VENDOR
+  PLATFORM
+}
+
+// Managed tag vocabulary (package-tagging-checklist.md). Computed badges and
+// derived facts are not stored.
+model Tag {
+  id               String  @id @map("_id")
+  slug             String  @unique
+  label            String
+  kind             TagKind
+  vendorAssignable Boolean @default(true)
+  isActive         Boolean @default(true)
+  sortOrder        Int     @default(0)
+
+  packageIds String[]
+  packages   Package[] @relation(fields: [packageIds], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
