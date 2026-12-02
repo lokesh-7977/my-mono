@@ -1,3 +1,4 @@
+import { checkEnquiryRateLimit } from "../utils/enquiry-rate-limit.js";
 import * as PackageEnquiryService from "../services/package-enquiry.service.js";
 import type { CreatePackageEnquiryInput } from "../types/package-enquiry.js";
 import * as TrekPackageService from "../services/trek-package.service.js";
@@ -1416,6 +1417,7 @@ export const createPackageEnquiryController = async (
     const body = c.req.valid("json" as never) as CreatePackageEnquiryInput;
     const userId = (c.get("userId") as string | undefined) ?? null;
 
+    checkEnquiryRateLimit(body.email, c.env?.incoming?.socket?.remoteAddress);
     const result = await PackageEnquiryService.createPackageEnquiryService(packageId, body, userId);
 
     logger.info({ packageId, enquiryId: result.id, userId }, "Package enquiry created");

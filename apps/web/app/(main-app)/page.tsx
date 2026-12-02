@@ -12,7 +12,7 @@ import { Testimonials } from "@/components/home/testimonials";
 import { BlogInspiration } from "@/components/home/blog-inspiration";
 import { FaqMission } from "@/components/home/faq-mission";
 import { Footer } from "@/components/shared/footer";
-import { CuratedExperiences } from "@/components/home/curated-experiences";
+import { PopularTreks } from "@/components/home/popular-treks";
 
 const slideitems = [
   {
@@ -65,7 +65,7 @@ export default function Home() {
         <Destinations />
         <DifficultySelector />
         <PromoBanners />
-        <CuratedExperiences />
+        <PopularTreks />
         <Testimonials />
         <BlogInspiration />
         <FaqMission />

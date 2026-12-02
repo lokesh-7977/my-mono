@@ -19,31 +19,25 @@ import { readdirSync, readFileSync } from "node:fs";
 import { PrismaClient } from "@mono/database";
 import { fromLegacyString, fromRawTrekData, type TransportOption } from "../utils/how-to-reach.js";
 
+import { readMigrationTreks, migrationUpdateFilter, type RawTrekDoc } from "../utils/how-to-reach-migration.js";
+
 const dryRun = process.argv.includes("--dry-run");
 const RAW_DIR = new URL("../../../../packages/database/trek-raw-data/", import.meta.url);
 
 const prisma = new PrismaClient();
 
-type RawTrekDoc = { _id: string; name?: string; slug?: string; howToReach?: unknown };
 
-const setHowToReach = async (id: string, value: TransportOption[]) => {
-  if (dryRun) return;
+const setHowToReach = async (trek: RawTrekDoc, value: TransportOption[]) => {
+  if (dryRun || Array.isArray(trek.howToReach)) return;
 
   await prisma.$runCommandRaw({
     update: "MasterTrek",
-    updates: [{ q: { _id: id }, u: { $set: { howToReach: value } } }],
+    updates: [{ q: migrationUpdateFilter(trek), u: { $set: { howToReach: value } } }],
   });
 };
 
 const main = async () => {
-  const found = (await prisma.$runCommandRaw({
-    find: "MasterTrek",
-    filter: {},
-    projection: { _id: 1, name: 1, slug: 1, howToReach: 1 },
-    batchSize: 10000,
-  })) as { cursor: { firstBatch: RawTrekDoc[] } };
-
-  const treks = found.cursor.firstBatch;
+  const treks = await readMigrationTreks(prisma);
   const done = new Set<string>();
 
   // 1. Seeded treks from the raw source data.
@@ -65,12 +59,17 @@ const main = async () => {
       continue;
     }
 
+    if (Array.isArray(trek.howToReach)) {
+      done.add(trek._id);
+      continue;
+    }
+
     if (!options.length) {
       console.warn(`${file}: no how_to_reach entries; left for step 2.`);
       continue;
     }
 
-    await setHowToReach(trek._id, options);
+    await setHowToReach(trek, options);
     done.add(trek._id);
     console.log(`${trek.name}: ${options.length} options from ${file}`);
   }
@@ -82,7 +81,7 @@ const main = async () => {
     const options =
       typeof trek.howToReach === "string" ? fromLegacyString(trek.howToReach) : [];
 
-    await setHowToReach(trek._id, options);
+    await setHowToReach(trek, options);
     console.log(`${trek.name}: wrapped old text as ${options.length} option(s)`);
   }
 

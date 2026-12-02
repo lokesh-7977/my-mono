@@ -5,9 +5,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { Button } from "@repo/ui/components/button";
 import { ThingsToCarryModal } from "@/components/trek/things-to-carry-modal";
 import { HowToReachModal } from "@/components/trek/how-to-reach-modal";
-import { MOCK_HOW_TO_REACH } from "@/lib/how-to-reach-mock";
 import { WeatherModal } from "@/components/trek/weather-modal";
-import { MOCK_TREK_WEATHER } from "@/lib/weather-mock";
 import type { TrekDifficulty } from "@/api/trek/trek.types";
 
 interface InfoCardProps {
@@ -49,6 +47,8 @@ const InfoCard = ({ heading, title, description, buttonText, onClick, trigger, c
 
 interface TrekInfoSectionsProps {
   trekName?: string;
+  trekSlug: string;
+  transportOptions: { mode: string; description: string }[];
   howToReach?: string | null;
   permitInfo?: string | null;
   difficulty?: TrekDifficulty;
@@ -56,6 +56,8 @@ interface TrekInfoSectionsProps {
 
 export function TrekInfoSections({
   trekName = "Kashmir Great Lakes Trek",
+  trekSlug,
+  transportOptions,
   howToReach = null,
   permitInfo = null,
   difficulty = "MODERATE",
@@ -68,14 +70,14 @@ export function TrekInfoSections({
           title={`for ${trekName}`}
           description="Check seasonal weather patterns before you set out, since conditions in the Himalayas can shift quickly."
           buttonText="Check Weather"
-          trigger={<WeatherModal trekName={trekName} weather={MOCK_TREK_WEATHER} />}
+          trigger={<WeatherModal trekName={trekName} trekSlug={trekSlug} />}
         />
         <InfoCard
           heading="How to Reach"
           title={trekName}
           description={howToReach ?? "Reach-route details for this trek haven't been published yet."}
           buttonText="View Routes"
-          trigger={<HowToReachModal trekName={trekName} options={MOCK_HOW_TO_REACH} />}
+          trigger={<HowToReachModal trekName={trekName} options={transportOptions} />}
         />
         <InfoCard
           heading="Things to Carry"

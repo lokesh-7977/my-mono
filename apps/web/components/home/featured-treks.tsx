@@ -1,8 +1,11 @@
 import { SectionHeader } from "@/components/shared/section-header";
 import { TrekCard } from "@/components/shared/trek-card";
-import { MOCK_FEATURED_TREKS } from "@/lib/featured-treks-mock";
+import { getFeaturedTreks } from "@/api/trek/trek.api";
+import { toTrekCard } from "@/lib/trek-card";
 
-export function FeaturedTreks() {
+export async function FeaturedTreks() {
+  const treks = (await getFeaturedTreks()).map(toTrekCard);
+  if (!treks.length) return null;
   return (
     <section className="w-full max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-16 bg-white">
       <SectionHeader
@@ -14,7 +17,7 @@ export function FeaturedTreks() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {MOCK_FEATURED_TREKS.map((trek, index) => (
+        {treks.map((trek, index) => (
           <TrekCard key={trek.id} {...trek} priority={index < 2} />
         ))}
       </div>

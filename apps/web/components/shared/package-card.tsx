@@ -12,7 +12,8 @@ interface PackageCardProps {
   distanceKm?: number;
   maxAltitudeFt?: number;
   rating?: number;
-  price: number;
+  price: number | null;
+  tags?: { key: string; label: string }[];
   guideName?: string;
   guideAvatarUrl?: string;
   masterTrekName?: string;
@@ -21,6 +22,7 @@ interface PackageCardProps {
 }
 
 export function PackageCard({
+  tags = [],
   slug,
   href,
   title,
@@ -63,6 +65,7 @@ export function PackageCard({
         )}
       </div>
 
+      <div className="flex flex-wrap gap-2">{tags.map(tag => <span key={tag.key} className="text-xs bg-secondary rounded px-2 py-1">{tag.label}</span>)}</div>
       <div className="text-sm font-medium text-neutral-400 mb-1">
         {[
           distanceKm ? `${distanceKm} km` : null,
@@ -102,7 +105,7 @@ export function PackageCard({
         <div className="flex flex-col items-end shrink-0 ml-auto">
           <span className="text-caption font-semibold text-zinc-400">Starting from</span>
           <span className="text-body font-bold text-foreground">
-            ₹{price.toLocaleString()}/trekker
+            ₹{price?.toLocaleString() ?? "?"}/trekker
           </span>
         </div>
       </div>

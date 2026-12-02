@@ -11,7 +11,7 @@ import {
     DialogTrigger,
 } from "@repo/ui/components/dialog";
 import WhatsApp from "@/components/icons/whatsapp";
-import { submitPackageEnquiry } from "@/lib/package-enquiry-mock";
+import { submitPackageEnquiry } from "@/api/package/package.api";
 import { cn } from "@repo/ui/lib/utils";
 import Divider from "@repo/ui/components/divider";
 
@@ -100,8 +100,8 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
         try {
             await submitPackageEnquiry({ packageId, firstName, email, phone, message });
             setSubmitted({ firstName, email });
-        } catch {
-            setError("Something went wrong. Please try again.");
+        } catch (error) {
+            setError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
         } finally {
             setIsSubmitting(false);
         }

@@ -2,13 +2,6 @@
 
 import { CircleCheck } from "lucide-react";
 
-const fallbackHighlights = [
-    "Witness the hauntingly beautiful mystery of Skeleton Lake.",
-    "360-degree views of Trishul and Nanda Ghunti peaks.",
-    "Walk through the twin alpine meadows: Ali and Bedni Bugyal.",
-    "Challenge yourself with high-altitude glacial terrain."
-];
-
 interface TrekHighlightsProps {
     trekName?: string;
     highlights?: string[];
@@ -16,8 +9,9 @@ interface TrekHighlightsProps {
 
 export default function TrekHighlights({
     trekName = "Kashmir Great Lakes Trek",
-    highlights = fallbackHighlights,
+    highlights = [],
 }: TrekHighlightsProps) {
+    if (!highlights.length) return null;
     return (
         <section className="border-t border-zinc-200 pt-6">
             <h2 className="text-heading font-bold text-foreground mb-4 font-bricolage-grotesque">

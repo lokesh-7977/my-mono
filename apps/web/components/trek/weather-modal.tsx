@@ -1,5 +1,6 @@
 "use client";
 
+import { getTrekWeather } from "@/api/trek/trek.api";
 import { useState } from "react";
 import { ArrowRight, Sun } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
@@ -15,7 +16,7 @@ import { monthLabel, type TrekWeatherData, type WeatherRiskLevel } from "@/lib/w
 
 interface WeatherModalProps {
   trekName: string;
-  weather: TrekWeatherData;
+  trekSlug: string;
 }
 
 const RISK_STYLES: Record<WeatherRiskLevel, string> = {
@@ -35,8 +36,20 @@ const RISK_LABEL: Record<WeatherRiskLevel, string> = {
 // temporary mock (see apps/web/lib/weather-mock.ts) until that backend
 // work ships. `climate` and `current` are both nullable in the real
 // contract (unpublished trek / provider outage), handled below.
-export function WeatherModal({ trekName, weather }: WeatherModalProps) {
+export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [weather, setWeather] = useState<TrekWeatherData>({ climate: null, current: null });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  async function changeOpen(open: boolean) {
+    setIsOpen(open);
+    if (!open || loading) return;
+    setLoading(true);
+    setError(false);
+    try { setWeather(await getTrekWeather(trekSlug)); }
+    catch { setError(true); }
+    finally { setLoading(false); }
+  }
   const { climate, current } = weather;
 
   const highs = climate?.monthly.map((m) => m.avgHighC) ?? [];
@@ -45,7 +58,7 @@ export function WeatherModal({ trekName, weather }: WeatherModalProps) {
   const range = maxHigh - minHigh || 1;
 
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button className="mt-1 h-10 flex items-center gap-2 bg-secondary text-foreground font-bold px-5 py-2.5 rounded-xl w-fit transition-all hover:bg-primary hover:text-primary-foreground group cursor-pointer text-sm">
           Check Weather
@@ -59,6 +72,8 @@ export function WeatherModal({ trekName, weather }: WeatherModalProps) {
         </VisuallyHidden>
 
         <div className="min-w-0">
+          {loading && <p role="status">Loading weather?</p>}
+          {error && <p role="alert">Weather could not be loaded. Close and reopen to retry.</p>}
           <h2 className="text-heading font-bold text-foreground mb-1">
             <span className="text-primary">Weather Conditions</span> for {trekName}
           </h2>
