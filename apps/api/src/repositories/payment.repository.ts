@@ -15,7 +15,7 @@ export const findBookingForPayment = async (
       userId: true,
       status: true,
 
-      totalAmount: true,
+      totalAmountPaise: true,
       currency: true,
 
       firstName: true,
@@ -67,7 +67,7 @@ export const updateBookingBalanceDueDate = async (
 
 export const createPendingPayment = async (
   bookingId: string,
-  amount: number,
+  amountPaise: number,
   currency: string,
   paymentType: "FULL" | "DEPOSIT",
 ) => {
@@ -77,7 +77,7 @@ export const createPendingPayment = async (
 
       bookingId,
 
-      amount,
+      amountPaise,
       currency,
       paymentType,
 
@@ -117,6 +117,13 @@ export const findPendingPayment = async (
 
     orderBy: {
       createdAt: "desc",
+    },
+
+    select: {
+      id: true,
+      amountPaise: true,
+      currency: true,
+      gatewayOrderId: true,
     },
   });
 };
@@ -360,7 +367,7 @@ export const findBookingForBalancePayment = async (
       id: true,
       status: true,
 
-      totalAmount: true,
+      totalAmountPaise: true,
       currency: true,
       balanceDueDate: true,
 
@@ -375,7 +382,7 @@ export const findBookingForBalancePayment = async (
       payments: {
         select: {
           id: true,
-          amount: true,
+          amountPaise: true,
           paymentType: true,
           status: true,
           gatewayOrderId: true,
@@ -390,7 +397,7 @@ export const findBookingForBalancePayment = async (
 
 export const createBalancePayment = async (data: {
   bookingId: string;
-  amount: number;
+  amountPaise: number;
   currency: string;
   gatewayOrderId: string;
 }) => {
@@ -398,7 +405,7 @@ export const createBalancePayment = async (data: {
     data: {
       id: uuidv7(),
       bookingId: data.bookingId,
-      amount: data.amount,
+      amountPaise: data.amountPaise,
       currency: data.currency,
       paymentType: "BALANCE",
       paymentGateway: "RAZORPAY",
@@ -420,7 +427,7 @@ export const findPaymentByGatewayOrderId = async (
       id: true,
       bookingId: true,
 
-      amount: true,
+      amountPaise: true,
       currency: true,
 
       paymentType: true,

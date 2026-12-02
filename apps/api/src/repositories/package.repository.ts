@@ -1,6 +1,7 @@
 import type { MasterTrek, ScheduleType } from "@mono/database";
 import { uuidv7 } from "uuidv7";
 import type { AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
+import { toPaise } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 
 export const createPackage = async (
@@ -568,9 +569,9 @@ export const createPackageSchedule = async (
       bookingStartDate: input.bookingStartDate,
       bookingEndDate: input.bookingEndDate,
 
-      price: input.price ?? null,
-adultPrice: input.adultPrice ?? null,
-childPrice: input.childPrice ?? null,
+      pricePaise: toPaise(input.price ?? null),
+adultPricePaise: toPaise(input.adultPrice ?? null),
+childPricePaise: toPaise(input.childPrice ?? null),
 
             allowPartialPayment:
               input.allowPartialPayment ?? false,
@@ -673,15 +674,15 @@ export const updatePackageSchedule = async (
       }),
 
      ...(input.price !== undefined && {
-  price: input.price,
+  pricePaise: toPaise(input.price),
 }),
 
 ...(input.adultPrice !== undefined && {
-  adultPrice: input.adultPrice,
+  adultPricePaise: toPaise(input.adultPrice),
 }),
 
 ...(input.childPrice !== undefined && {
-  childPrice: input.childPrice,
+  childPricePaise: toPaise(input.childPrice),
 }),
 
       ...(input.currency !== undefined && {
@@ -967,12 +968,12 @@ export const searchPublicPackages = async (
       ? {
           OR: [
             {
-              price: {
+              pricePaise: {
                 ...(minPrice !== undefined && {
-                  gte: minPrice,
+                  gte: toPaise(minPrice),
                 }),
                 ...(maxPrice !== undefined && {
-                  lte: maxPrice,
+                  lte: toPaise(maxPrice),
                 }),
               },
             },
@@ -980,16 +981,16 @@ export const searchPublicPackages = async (
               AND: [
                 ...(minPrice !== undefined
                   ? [
-                      { adultPrice: { gte: minPrice } },
-                      { childPrice: { gte: minPrice } },
+                      { adultPricePaise: { gte: toPaise(minPrice) } },
+                      { childPricePaise: { gte: toPaise(minPrice) } },
                     ]
                   : []),
                 ...(maxPrice !== undefined
                   ? [
                       {
                         OR: [
-                          { adultPrice: { lte: maxPrice } },
-                          { childPrice: { lte: maxPrice } },
+                          { adultPricePaise: { lte: toPaise(maxPrice) } },
+                          { childPricePaise: { lte: toPaise(maxPrice) } },
                         ],
                       },
                     ]

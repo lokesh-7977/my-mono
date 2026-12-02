@@ -165,7 +165,7 @@ export type VendorBookingsResponse = {
 
 export type VendorDashboardRepositoryData = {
   successfulPayments: {
-    amount: number;
+    amountPaise: number;
     paidAt: Date | null;
   }[];
   confirmedBookingParticipants: {

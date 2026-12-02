@@ -5,6 +5,7 @@ import { findVendorProfileByUserId } from "../repositories/onboarding.repository
 import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
 import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
+import { toRupees } from "../utils/money.js";
 
 export const createTeamService = async (
   userId: string,
@@ -443,10 +444,10 @@ export const getTeamDashboardService = async (
       now,
     );
 
-  const totalEarnings =
+  const totalEarningsPaise =
     data.successfulPayments.reduce(
       (total, payment) =>
-        total + payment.amount,
+        total + payment.amountPaise,
       0,
     );
 
@@ -460,9 +461,9 @@ export const getTeamDashboardService = async (
     );
 
   // Last 6 months including current month
-  const revenueTrend: {
+  const monthlyPaise: {
     period: string;
-    revenue: number;
+    paise: number;
   }[] = [];
 
   for (let i = 5; i >= 0; i--) {
@@ -478,9 +479,9 @@ export const getTeamDashboardService = async (
       date.getMonth() + 1,
     ).padStart(2, "0");
 
-    revenueTrend.push({
+    monthlyPaise.push({
       period: `${year}-${month}`,
-      revenue: 0,
+      paise: 0,
     });
   }
 
@@ -498,19 +499,19 @@ export const getTeamDashboardService = async (
     const period = `${year}-${month}`;
 
     const item =
-      revenueTrend.find(
+      monthlyPaise.find(
         (entry) =>
           entry.period === period,
       );
 
     if (item) {
-      item.revenue += payment.amount;
+      item.paise += payment.amountPaise;
     }
   }
 
   return {
     stats: {
-      totalEarnings,
+      totalEarnings: toRupees(totalEarningsPaise),
 
       activeTreks:
         data.activeTreksCount,
@@ -521,7 +522,10 @@ export const getTeamDashboardService = async (
       totalTrekkers,
     },
 
-    revenueTrend,
+    revenueTrend: monthlyPaise.map(({ period, paise }) => ({
+      period,
+      revenue: toRupees(paise),
+    })),
 
     pendingBookings:
       data.pendingBookings,

@@ -10,6 +10,7 @@
     "seed:location-content": "tsx src/scripts/seed-location-content.ts",
     "migrate:how-to-reach": "tsx src/scripts/migrate-how-to-reach.ts",
     "db:audit": "tsx src/scripts/db-audit.ts",
+    "db:migrate-money": "tsx src/scripts/migrate-money.ts",
     "db:post-push": "tsx src/scripts/db-post-push.ts"
   },
   "dependencies": {

@@ -3,6 +3,7 @@ import { completePaymentAndConfirmBooking, createBalancePayment, createPendingPa
 import type { CreateBalanceOrderResponse, RazorpayWebhookPayload } from "../types/booking.js";
 import type { CreatePaymentOrderInput, CreatePaymentOrderResponse, VerifyPaymentInput, VerifyPaymentResponse } from "../types/payment.js";
 import { CustomError } from "../utils/custom-error.js";
+import { depositPaise, toRupees } from "../utils/money.js";
 import crypto from "node:crypto";
 
 export const createPaymentOrderService = async (
@@ -100,12 +101,12 @@ export const createPaymentOrderService = async (
     );
   }
 
-  let payableAmount: number;
+  let payablePaise: number;
 
   // FULL PAYMENT
 
   if (paymentType === "FULL") {
-    payableAmount = booking.totalAmount;
+    payablePaise = booking.totalAmountPaise;
   }
 
  
@@ -128,22 +129,14 @@ export const createPaymentOrderService = async (
       );
     }
 
-    if (schedule.depositType === "PERCENTAGE") {
-      payableAmount =
-        (booking.totalAmount *
-          schedule.depositValue) /
-        100;
-    } else {
-      payableAmount =
-        schedule.depositValue;
-    }
-
-    payableAmount =
-      Math.round(payableAmount * 100) / 100;
+    payablePaise = depositPaise(booking.totalAmountPaise, {
+      depositType: schedule.depositType,
+      depositValue: schedule.depositValue,
+    });
 
     if (
-      payableAmount <= 0 ||
-      payableAmount >= booking.totalAmount
+      payablePaise <= 0 ||
+      payablePaise >= booking.totalAmountPaise
     ) {
       throw new CustomError(
         "Invalid deposit amount for this booking",
@@ -186,7 +179,7 @@ export const createPaymentOrderService = async (
   
   if (
     existingPendingPayment?.gatewayOrderId &&
-    existingPendingPayment.amount === payableAmount
+    existingPendingPayment.amountPaise === payablePaise
   ) {
     return {
       paymentId: existingPendingPayment.id,
@@ -194,7 +187,7 @@ export const createPaymentOrderService = async (
 
       paymentType: paymentType,
 
-      amount: existingPendingPayment.amount,
+      amount: toRupees(existingPendingPayment.amountPaise),
       currency: existingPendingPayment.currency,
 
       razorpayOrderId:
@@ -208,23 +201,15 @@ export const createPaymentOrderService = async (
   const payment =
     await createPendingPayment(
       booking.id,
-      payableAmount,
+      payablePaise,
       booking.currency,
       paymentType,
     );
 
   try {
-    /*
-     * Razorpay expects INR in paise.
-     *
-     * ₹9900 -> 990000
-     */
-    const amountInSubunits =
-      Math.round(payableAmount * 100);
-
     const razorpayOrder =
       await razorpay.orders.create({
-        amount: amountInSubunits,
+        amount: payablePaise,
 
         currency: booking.currency,
 
@@ -255,7 +240,7 @@ console.log("FETCHED ORDER:", fetchedOrder);
 
       paymentType: paymentType,
 
-      amount: payableAmount,
+      amount: toRupees(payablePaise),
       currency: booking.currency,
 
       razorpayOrderId: razorpayOrder.id,
@@ -616,8 +601,7 @@ export const handleRazorpayWebhookService = async (
   }
 
   if (
-    razorpayPayment.amount !==
-    Math.round(payment.amount * 100)
+    razorpayPayment.amount !== payment.amountPaise
   ) {
     throw new CustomError(
       "Webhook payment amount mismatch",
@@ -722,17 +706,17 @@ export const createBalanceOrderService = async (
       (payment) => payment.status === "SUCCESS",
     );
 
-  const amountPaid = successfulPayments.reduce(
-    (total, payment) => total + payment.amount,
+  const amountPaidPaise = successfulPayments.reduce(
+    (total, payment) => total + payment.amountPaise,
     0,
   );
 
-  const remainingAmount = Math.max(
-    booking.totalAmount - amountPaid,
+  const remainingPaise = Math.max(
+    booking.totalAmountPaise - amountPaidPaise,
     0,
   );
 
-  if (remainingAmount <= 0) {
+  if (remainingPaise <= 0) {
     throw new CustomError(
       "Booking is already fully paid",
       400,
@@ -766,22 +750,20 @@ export const createBalanceOrderService = async (
   if (pendingBalancePayment) {
     if (
       pendingBalancePayment.gatewayOrderId &&
-      pendingBalancePayment.amount === remainingAmount
+      pendingBalancePayment.amountPaise === remainingPaise
     ) {
       return {
         paymentId: pendingBalancePayment.id,
         bookingId: booking.id,
         razorpayOrderId:
           pendingBalancePayment.gatewayOrderId,
-        amount: remainingAmount,
-        amountInPaise: Math.round(
-          remainingAmount * 100,
-        ),
+        amount: toRupees(remainingPaise),
+        amountInPaise: remainingPaise,
         currency: booking.currency,
         paymentType: "BALANCE",
-        totalAmount: booking.totalAmount,
-        amountPaid,
-        remainingAmount,
+        totalAmount: toRupees(booking.totalAmountPaise),
+        amountPaid: toRupees(amountPaidPaise),
+        remainingAmount: toRupees(remainingPaise),
         balanceDueDate: booking.balanceDueDate,
       };
     }
@@ -792,17 +774,14 @@ export const createBalanceOrderService = async (
     );
   }
 
-  const amountInPaise = Math.round(
-    remainingAmount * 100,
-  );
-
   let razorpayOrder;
 
   try {
     razorpayOrder = await razorpay.orders.create({
-      amount: amountInPaise,
+      amount: remainingPaise,
       currency: booking.currency,
-      receipt: `balance_${booking.id}`,
+      // Razorpay allows 40 characters; a booking id is 36.
+      receipt: `bal_${booking.id}`,
       notes: {
         bookingId: booking.id,
         paymentType: "BALANCE",
@@ -817,7 +796,7 @@ export const createBalanceOrderService = async (
 
   const payment = await createBalancePayment({
     bookingId: booking.id,
-    amount: remainingAmount,
+    amountPaise: remainingPaise,
     currency: booking.currency,
     gatewayOrderId: razorpayOrder.id,
   });
@@ -826,13 +805,13 @@ export const createBalanceOrderService = async (
     paymentId: payment.id,
     bookingId: booking.id,
     razorpayOrderId: razorpayOrder.id,
-    amount: remainingAmount,
-    amountInPaise,
+    amount: toRupees(remainingPaise),
+    amountInPaise: remainingPaise,
     currency: booking.currency,
     paymentType: "BALANCE",
-    totalAmount: booking.totalAmount,
-    amountPaid,
-    remainingAmount,
+    totalAmount: toRupees(booking.totalAmountPaise),
+    amountPaid: toRupees(amountPaidPaise),
+    remainingAmount: toRupees(remainingPaise),
     balanceDueDate: booking.balanceDueDate,
   };
 };

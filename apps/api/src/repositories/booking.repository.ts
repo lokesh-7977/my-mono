@@ -21,9 +21,9 @@ export const findScheduleForBooking = async (
       allowPartialPayment: true,
       balanceDueDaysBeforeStart: true,
 
-      price: true,
-      adultPrice: true,
-      childPrice: true,
+      pricePaise: true,
+      adultPricePaise: true,
+      childPricePaise: true,
       currency: true,
 
       minParticipants: true,
@@ -56,10 +56,10 @@ export const createBooking = async (
       adultCount: data.input.adultCount,
       childCount: data.input.childCount,
 
-      subtotal: data.subtotal,
-      discountAmount: data.discountAmount,
-      bookingFee: data.bookingFee,
-      totalAmount: data.totalAmount,
+      subtotalPaise: data.subtotalPaise,
+      discountAmountPaise: data.discountAmountPaise,
+      bookingFeePaise: data.bookingFeePaise,
+      totalAmountPaise: data.totalAmountPaise,
 
       currency: data.currency,
 
@@ -230,7 +230,7 @@ export const findBookingForPaymentOptions = async (
       userId: true,
       status: true,
 
-      totalAmount: true,
+      totalAmountPaise: true,
       currency: true,
 
       // Contact info bhi lao because payment se pehle
@@ -299,6 +299,7 @@ export const findBookingSummaryById = async (
       discountAmount: true,
       bookingFee: true,
       totalAmount: true,
+      totalAmountPaise: true,
       currency: true,
 
       balanceDueDate: true,
@@ -314,7 +315,7 @@ export const findBookingSummaryById = async (
 
         select: {
           id: true,
-          amount: true,
+          amountPaise: true,
           paymentType: true,
           paymentGateway: true,
           status: true,

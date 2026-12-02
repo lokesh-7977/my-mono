@@ -2,6 +2,7 @@ import { createBooking, findBookingDetailById, findBookingForPaymentOptions, fin
 import type { BookingPaymentDisplayStatus, BookingSummary, CreateBookingInput, CreateBookingResponse, GetBookingDetailResponse, GetBookingPaymentOptionsResponse, UpdateBookingContactInfoInput, UpdateBookingContactInfoResponse } from "../types/booking.js";
 import { findTeamMember } from "../repositories/team.repository.js";
 import { CustomError } from "../utils/custom-error.js";
+import { depositPaise, toRupees } from "../utils/money.js";
 import type { UserRole } from "@mono/database";
 
 const canViewBooking = async (
@@ -116,22 +117,22 @@ export const createBookingService = async (
     );
   }
 
-  let subtotal: number;
+  let subtotalPaise: number;
 
  
-  if (schedule.price !== null) {
-    subtotal =
-      totalParticipants * schedule.price;
+  if (schedule.pricePaise !== null) {
+    subtotalPaise =
+      totalParticipants * schedule.pricePaise;
   }
 
  
   else if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
+    schedule.adultPricePaise !== null &&
+    schedule.childPricePaise !== null
   ) {
-    subtotal =
-      input.adultCount * schedule.adultPrice +
-      input.childCount * schedule.childPrice;
+    subtotalPaise =
+      input.adultCount * schedule.adultPricePaise +
+      input.childCount * schedule.childPricePaise;
   } else {
     throw new CustomError(
       "Valid pricing is not configured for this schedule",
@@ -140,21 +141,21 @@ export const createBookingService = async (
   }
 
  
-  const discountAmount = 0;
-  const bookingFee = 0;
+  const discountAmountPaise = 0;
+  const bookingFeePaise = 0;
 
-  const totalAmount =
-    subtotal - discountAmount + bookingFee;
+  const totalAmountPaise =
+    subtotalPaise - discountAmountPaise + bookingFeePaise;
 
   const balanceDueDate: Date | null = null;
 
   return createBooking({
     userId,
     input,
-    subtotal,
-    discountAmount,
-    bookingFee,
-    totalAmount,
+    subtotalPaise,
+    discountAmountPaise,
+    bookingFeePaise,
+    totalAmountPaise,
     currency: schedule.currency,
     balanceDueDate,
   });
@@ -434,7 +435,7 @@ export const getBookingPaymentOptionsService = async (
     );
   }
 
-  const totalAmount = booking.totalAmount;
+  const totalPaise = booking.totalAmountPaise;
 
   let depositAvailable = false;
   let depositAmount: number | null = null;
@@ -447,37 +448,23 @@ export const getBookingPaymentOptionsService = async (
     schedule.depositValue !== null &&
     schedule.balanceDueDaysBeforeStart !== null
   ) {
-    if (schedule.depositType === "PERCENTAGE") {
-      depositAmount =
-        (totalAmount * schedule.depositValue) / 100;
-    }
-
-    if (schedule.depositType === "FIXED") {
-      depositAmount =
-        schedule.depositValue;
-    }
-
-  
-    if (depositAmount !== null) {
-      depositAmount =
-        Math.round(depositAmount * 100) / 100;
-    }
+    const deposit = depositPaise(totalPaise, {
+      depositType: schedule.depositType,
+      depositValue: schedule.depositValue,
+    });
 
     /*
      * A deposit only makes sense when it is
      * greater than zero AND less than the total.
      */
     if (
-      depositAmount !== null &&
-      depositAmount > 0 &&
-      depositAmount < totalAmount
+      deposit > 0 &&
+      deposit < totalPaise
     ) {
       depositAvailable = true;
 
-      remainingAmount =
-        Math.round(
-          (totalAmount - depositAmount) * 100,
-        ) / 100;
+      depositAmount = toRupees(deposit);
+      remainingAmount = toRupees(totalPaise - deposit);
 
       balanceDueDate =
         new Date(schedule.startDate);
@@ -492,13 +479,13 @@ export const getBookingPaymentOptionsService = async (
   return {
     bookingId: booking.id,
 
-    totalAmount,
+    totalAmount: toRupees(totalPaise),
     currency: booking.currency,
 
     paymentOptions: {
       full: {
         available: true,
-        amount: totalAmount,
+        amount: toRupees(totalPaise),
       },
 
       deposit: {
@@ -537,13 +524,13 @@ export const getBookingSummaryService = async (
     );
   }
 
-  const amountPaid = booking.payments.reduce(
-    (total, payment) => total + payment.amount,
+  const amountPaidPaise = booking.payments.reduce(
+    (total, payment) => total + payment.amountPaise,
     0,
   );
 
-  const remainingAmount = Math.max(
-    booking.totalAmount - amountPaid,
+  const remainingPaise = Math.max(
+    booking.totalAmountPaise - amountPaidPaise,
     0,
   );
 
@@ -551,9 +538,9 @@ export const getBookingSummaryService = async (
     booking.payments[0] ?? null;
 
   const paymentStatus: BookingPaymentDisplayStatus =
-    amountPaid <= 0
+    amountPaidPaise <= 0
       ? "UNPAID"
-      : remainingAmount > 0
+      : remainingPaise > 0
         ? "PARTIALLY_PAID"
         : "PAID";
 
@@ -604,8 +591,8 @@ export const getBookingSummaryService = async (
       paymentStatus,
       paymentType:
         latestSuccessfulPayment?.paymentType ?? null,
-      amountPaid,
-      remainingAmount,
+      amountPaid: toRupees(amountPaidPaise),
+      remainingAmount: toRupees(remainingPaise),
       balanceDueDate: booking.balanceDueDate,
       paymentGateway:
         latestSuccessfulPayment?.paymentGateway ?? null,

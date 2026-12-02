@@ -1,3 +1,4 @@
+import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 import { uuidv7 } from "uuidv7";
 import type { CreateTeamInput, CreateTeamResponse, MyTeamInvitation, TeamBookingsQuery, TeamBookingsRepositoryData, TeamDashboardRepositoryData, TeamDetailsResponse, TeamInvitationActionResponse, TeamMemberResponse, TeamPublicProfileResponse, UpdateTeamInput, UpdateTeamResponse } from "../types/index.js";
@@ -618,7 +619,7 @@ export const getTeamDashboardData = async (
       },
 
       select: {
-        amount: true,
+        amountPaise: true,
         paidAt: true,
       },
     }),
@@ -915,7 +916,7 @@ export const getTeamBookingsData = async (
       },
 
       _sum: {
-        amount: true,
+        amountPaise: true,
       },
     }),
 
@@ -983,7 +984,7 @@ export const getTeamBookingsData = async (
     pendingBookings,
 
     confirmedRevenue:
-      revenue._sum.amount ?? 0,
+      toRupees(revenue._sum.amountPaise ?? 0),
 
     upcomingTreks,
   };

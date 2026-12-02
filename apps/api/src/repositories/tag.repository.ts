@@ -1,5 +1,5 @@
 import { uuidv7 } from "uuidv7";
-import type { TagKind } from "@mono/database";
+import type { Tag, TagKind } from "@mono/database";
 import { prisma } from "../utils/prisma.js";
 
 const tagSelect = {
@@ -30,7 +30,9 @@ export const findTagBySlug = async (slug: string) =>
 export const findTagById = async (id: string) =>
   prisma.tag.findUnique({ where: { id }, select: tagSelect });
 
-export const findTagsBySlugs = async (slugs: string[]) =>
+export const findTagsBySlugs = async (
+  slugs: string[],
+): Promise<Pick<Tag, keyof typeof tagSelect>[]> =>
   prisma.tag.findMany({ where: { slug: { in: slugs } }, select: tagSelect });
 
 export const findTagsByIds = async (ids: string[]) =>

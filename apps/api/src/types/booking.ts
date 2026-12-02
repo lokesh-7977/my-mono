@@ -27,10 +27,10 @@ export type CreateBookingInput =
 export type CreateBookingRepoInput = {
   userId: string;
   input: CreateBookingInput;
-  subtotal: number;
-  discountAmount: number;
-  bookingFee: number;
-  totalAmount: number;
+  subtotalPaise: number;
+  discountAmountPaise: number;
+  bookingFeePaise: number;
+  totalAmountPaise: number;
   currency: string;
   balanceDueDate: Date | null;
 };

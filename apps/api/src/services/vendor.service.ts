@@ -1,3 +1,4 @@
+import { toRupees } from "../utils/money.js";
 import { findVendorPublicProfileById, getVendorBookingsData, getVendorDashboardData } from "../repositories/vendor.repository.js";
 import type { VendorBookingsQuery, VendorBookingsResponse, VendorDashboardResponse, VendorPublicProfileResponse } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
@@ -51,7 +52,7 @@ export const getVendorDashboardService = async (
 		revenueByPeriod.set(
 			period,
 			(revenueByPeriod.get(period) ?? 0) +
-				payment.amount,
+				payment.amountPaise,
 		);
 	}
 
@@ -61,16 +62,16 @@ export const getVendorDashboardService = async (
 		).padStart(2, "0")}`;
 		return {
 			period: key,
-			revenue: revenueByPeriod.get(key) ?? 0,
+			revenue: toRupees(revenueByPeriod.get(key) ?? 0),
 		};
 	});
 
 	return {
 		stats: {
-			totalEarnings: data.successfulPayments.reduce(
-				(total, payment) => total + payment.amount,
+			totalEarnings: toRupees(data.successfulPayments.reduce(
+				(total, payment) => total + payment.amountPaise,
 				0,
-			),
+			)),
 			activeTreks: data.activeTreksCount,
 			pendingBookings: data.pendingBookingsCount,
 			totalTrekkers: data.confirmedBookingParticipants.reduce(

@@ -2791,9 +2791,9 @@ Query Parameters: None
 |endDate|string|No|Valid ISO date-time|Updated trek end date|
 |bookingStartDate|string|No|Valid ISO date-time|Updated booking<br>opening date|
 |bookingEndDate|string|No|Valid ISO date-time|Updated booking<br>closing date|
-|price|number|No|> 0|Updated base price|
-|adultPrice|number|No|> 0|Updated adult price|
-|childPrice|number|No|>= 0|Updated child price|
+|price|number|No|> 0, at most 2 decimals|Updated base price, in rupees|
+|adultPrice|number|No|> 0, at most 2 decimals|Updated adult price, in rupees|
+|childPrice|number|No|> 0, at most 2 decimals|Updated child price, in rupees|
 |allowPartialPayment|boolean|No|Boolean|Whether partial<br>payment is allowed|
 |depositType|string|No|String|Deposit calculation<br>type|
 |depositValue|number|No|>= 0|Deposit amount or<br>percentage value|

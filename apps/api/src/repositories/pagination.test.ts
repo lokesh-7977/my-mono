@@ -7,7 +7,7 @@ vi.mock("../utils/prisma.js", () => ({
   prisma: {
     review: { findMany },
     packageBooking: { findMany, count: passthrough, aggregate: vi.fn(async () => ({ _sum: {} })) },
-    payment: { aggregate: vi.fn(async () => ({ _sum: { amount: 0 } })) },
+    payment: { aggregate: vi.fn(async () => ({ _sum: { amountPaise: 0 } })) },
     packageSchedule: { count: passthrough },
   },
 }));

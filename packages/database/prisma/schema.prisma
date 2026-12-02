@@ -801,15 +801,16 @@ model PackageSchedule {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  price Float?
-
-  adultPrice Float?
-  childPrice Float?
+  // Money is stored in whole paise; the API reads and writes rupees
+  // (apps/api/src/utils/money.ts).
+  pricePaise      Int? @db.Long
+  adultPricePaise Int? @db.Long
+  childPricePaise Int? @db.Long
 
   allowPartialPayment Boolean @default(false)
 
   depositType  DepositType?
-  depositValue Float?
+  depositValue Float? // percentage, or rupees when depositType is FIXED
 
   balanceDueDaysBeforeStart Int?
   cancellationPolicy        String?
@@ -841,10 +842,10 @@ model PackageBooking {
   pinCode   String?
   message   String?
 
-  subtotal       Float
-  discountAmount Float @default(0)
-  bookingFee     Float @default(0)
-  totalAmount    Float
+  subtotalPaise       Int @db.Long
+  discountAmountPaise Int @default(0) @db.Long
+  bookingFeePaise     Int @default(0) @db.Long
+  totalAmountPaise    Int @db.Long
 
   currency       String    @default("INR")
   balanceDueDate DateTime?
@@ -873,7 +874,7 @@ model Payment {
   id        String @id @map("_id")
   bookingId String
 
-  amount      Float
+  amountPaise Int         @db.Long
   currency    String      @default("INR")
   paymentType PaymentType
 
@@ -886,7 +887,7 @@ model Payment {
   paidAt       DateTime?
   failedAt     DateTime?
   refundedAt   DateTime?
-  refundAmount Float?
+  refundAmountPaise Int? @db.Long
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

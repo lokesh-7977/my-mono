@@ -1,4 +1,5 @@
 import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData, VendorPublicProfileResponse } from "../types/index.js";
+import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 
 
@@ -216,7 +217,7 @@ export const getVendorDashboardData = async (
         },
       },
       select: {
-        amount: true,
+        amountPaise: true,
         paidAt: true,
       },
     }),
@@ -483,7 +484,7 @@ export const getVendorBookingsData = async (
           },
         },
         _sum: {
-          amount: true,
+          amountPaise: true,
         },
       }),
       prisma.packageSchedule.count({
@@ -522,7 +523,7 @@ export const getVendorBookingsData = async (
     })),
     totalBookings,
     pendingBookings,
-    confirmedRevenue: revenue._sum.amount ?? 0,
+    confirmedRevenue: toRupees(revenue._sum.amountPaise ?? 0),
     upcomingTreks,
   };
 };

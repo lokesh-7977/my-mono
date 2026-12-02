@@ -10,6 +10,7 @@ import "dotenv/config";
 import { PrismaClient } from "@mono/database";
 import { auditDatabase } from "../utils/db-integrity.js";
 import { migrateLocationGeo } from "../utils/location-geo.js";
+import { migrateMoney } from "../utils/money-migration.js";
 
 const prisma = new PrismaClient();
 
@@ -25,6 +26,15 @@ const main = async () => {
 
   if (geo.invalid) {
     warnings.push(`${geo.invalid} location(s) have out-of-range coordinates`);
+  }
+
+  const money = Object.values(await migrateMoney(prisma, { dryRun: true }));
+  const unconverted = money.reduce((total, count) => total + count, 0);
+
+  if (unconverted) {
+    blockers.push(
+      `${unconverted} amount(s) have no paise value yet: run \`pnpm --filter api db:migrate-money\``,
+    );
   }
 
   for (const warning of warnings) console.warn(`WARNING  ${warning}`);

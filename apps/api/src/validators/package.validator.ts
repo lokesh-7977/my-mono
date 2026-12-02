@@ -1,6 +1,12 @@
 import { z } from "@hono/zod-openapi";
+import { isWholePaise } from "../utils/money.js";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
 import {Difficulty, PackageStatus} from "@mono/database";
+
+const RupeeAmountSchema = z
+  .number()
+  .positive()
+  .refine(isWholePaise, "Use at most 2 decimal places");
 
 export const CreatePackageSchema = z.object({
   masterTrekId: z
@@ -331,15 +337,15 @@ export const CreatePackageScheduleSchema = z.object({
     example: "2026-05-01T00:00:00.000Z",
   }),
 
-  price: z.number().positive().optional().openapi({
+  price: RupeeAmountSchema.optional().openapi({
     example: 16500,
   }),
 
-  adultPrice: z.number().positive().optional().openapi({
+  adultPrice: RupeeAmountSchema.optional().openapi({
     example: 16500,
   }),
 
-  childPrice: z.number().positive().optional().openapi({
+  childPrice: RupeeAmountSchema.optional().openapi({
     example: 12000,
   }),
 
@@ -393,15 +399,15 @@ export const UpdatePackageScheduleSchema = z.object({
     example: "2026-05-08T00:00:00.000Z",
   }),
 
-  price: z.number().positive().nullable().optional().openapi({
+  price: RupeeAmountSchema.nullable().optional().openapi({
   example: 18000,
 }),
 
-adultPrice: z.number().positive().nullable().optional().openapi({
+adultPrice: RupeeAmountSchema.nullable().optional().openapi({
   example: 18000,
 }),
 
-childPrice: z.number().positive().nullable().optional().openapi({
+childPrice: RupeeAmountSchema.nullable().optional().openapi({
   example: 13000,
 }),
 

@@ -1,5 +1,6 @@
 import {CreateMasterTrekSchema,UpdateMasterTrekSchema} from "../validators/master-trek.validator.js";
 import {Prisma} from "@mono/database";
+import type { Package, PackageSchedule } from "@mono/database";
 import z from "zod";
 
 export type CreateMasterTrekRequest = z.infer<
@@ -101,17 +102,25 @@ export type MasterTrekVendorResponse =
     };
   }>;
 
+/** A schedule as utils/prisma.ts returns it: rupees, without the stored paise. */
+type ScheduleInRupees = Omit<
+  PackageSchedule,
+  "pricePaise" | "adultPricePaise" | "childPricePaise"
+> & {
+  price: number | null;
+  adultPrice: number | null;
+  childPrice: number | null;
+};
+
+type PackageWithSchedules = Package & { schedules: ScheduleInRupees[] };
+
 export type MasterTrekUserListItemResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
       location: { omit: { geoPoint: true } };
-      packages: {
-        include: {
-          schedules: true;
-        };
-      };
     };
   }> & {
+    packages: PackageWithSchedules[];
     startingPrice: number | null;
     currency: string | null;
   };
@@ -141,13 +150,9 @@ export type MasterTrekUserResponse =
           };
         };
       };
-      packages: {
-        include: {
-          schedules: true;
-        };
-      };
     };
   }> & {
+    packages: PackageWithSchedules[];
     startingPrice: number | null;
     currency: string | null;
   };

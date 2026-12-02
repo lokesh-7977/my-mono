@@ -234,7 +234,7 @@ export type TeamBookingsQuery = {
 
 export type TeamDashboardRepositoryData = {
   successfulPayments: {
-    amount: number;
+    amountPaise: number;
     paidAt: Date | null;
   }[];
 
