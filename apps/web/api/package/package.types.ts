@@ -33,17 +33,7 @@ export interface PackageItineraryDay {
   imageUrls: string[];
 }
 
-export interface PackageNearbyPlace {
-  id: string;
-  name: string;
-  description: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  imageUrl: string | null;
-  distanceFromTrek: number | null;
-  travelTime: string | null;
-  location: { id: string; name: string } | null;
-}
+
 
 export interface PackageTrekInfo {
   name: string;
@@ -98,7 +88,6 @@ export interface PackageDetail {
   meetingPoint: string | null;
   instructions: string | null;
   trekInfo: PackageTrekInfo;
-  nearbyPlaces: PackageNearbyPlace[];
   startingPrice: number | null;
   currency: string | null;
   schedules: PackageSchedule[];

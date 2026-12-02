@@ -482,23 +482,7 @@ export type PublicPackageItineraryDay = {
   imageUrls: string[];
 };
 
-export type PublicPackageNearbyPlace = {
-  id: string;
-  name: string;
-  description: string | null;
 
-  latitude: number | null;
-  longitude: number | null;
-  imageUrl: string | null;
-
-  distanceFromTrek: number | null;
-  travelTime: string | null;
-
-  location: {
-    id: string;
-    name: string;
-  } | null;
-};
 
 export type PublicPackageDetail = {
   id: string;
@@ -561,7 +545,6 @@ export type PublicPackageDetail = {
     maxAltitude: number | null;
   };
 
-  nearbyPlaces: PublicPackageNearbyPlace[];
 
   /** Location chain from the top level down (location-ancestor-chain-checklist.md). */
   locationAncestors: import("./location.js").LocationAncestor[];

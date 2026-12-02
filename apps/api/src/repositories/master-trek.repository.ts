@@ -44,36 +44,6 @@ export const createMasterTrekRepo = async (data: any) => {
   });
 };
 
-export const createNearbyPlace = async (
-  data: {
-    id: string;
-    name: string;
-    description?: string;
-    locationId?: string;
-    latitude?: number;
-    longitude?: number;
-    imageUrl?: string;
-  },
-) => {
-  return prisma.nearbyPlace.create({
-    data,
-  });
-};
-
-export const createTrekNearbyPlace = async (
-  data: {
-    id: string;
-    trekId: string;
-    nearbyPlaceId: string;
-    distanceFromTrek?: number;
-    travelTime?: string;
-  },
-) => {
-  return prisma.trekNearbyPlace.create({
-    data,
-  });
-};
-
 export const addTrekToActivities = async (
   activityIds: string[],
   trekId: string,
@@ -127,43 +97,6 @@ export const updateMasterTrekRepo = async (
   });
 };
 
-export const findNearbyLinks = async (
-  trekId: string,
-) => {
-  return prisma.trekNearbyPlace.findMany({
-    where: {
-      trekId,
-    },
-  });
-};
-
-
-export const deleteNearbyLinks = async (
-  trekId: string,
-) => {
-  return prisma.trekNearbyPlace.deleteMany({
-    where: {
-      trekId,
-    },
-  });
-};
-
-export const deleteNearbyPlacesByIds = async (
-  ids: string[],
-) => {
-  if (!ids.length) return;
-
-  return prisma.nearbyPlace.deleteMany({
-    where: {
-      id: {
-        in: ids,
-      },
-    },
-  });
-};
-
-
-
 export const getCompleteMasterTrek = async (
   trekId: string,
 ) => {
@@ -190,16 +123,6 @@ export const getCompleteMasterTrek = async (
               activities: true,
             },
           },
-        },
-      },
-
-      nearbyPlaces: {
-        include: {
-          nearbyPlace: {
-            include :{
-              location: true,
-            }
-          }
         },
       },
       faqs: {
@@ -239,17 +162,6 @@ export const getMasterTrekByIdAdmin = async (
               activities: true,
             },
           },
-        },
-      },
-
-      nearbyPlaces: {
-        include: {
-          nearbyPlace:{
-            include:{
-              location:true,
-            }
-          }
-
         },
       },
       faqs: {
@@ -353,16 +265,6 @@ export const getMasterTrekByIdVendor = async (
         },
       },
 
-      nearbyPlaces: {
-        include: {
-          nearbyPlace: {
-            include: {
-              location: true,
-            },
-          },
-        },
-      },
-
       faqs: {
         orderBy: {
           order: "asc",
@@ -444,16 +346,6 @@ export const getMasterTrekBySlugUser = async (
         },
       },
 
-      nearbyPlaces: {
-        include: {
-          nearbyPlace: {
-            include: {
-              location: true,
-            },
-          },
-        },
-      },
-
       faqs: {
         orderBy: {
           order: "asc",
@@ -505,16 +397,6 @@ export const getMasterTrekByIdUser = async (
           itineraryDays: {
             include: {
               activities: true,
-            },
-          },
-        },
-      },
-
-      nearbyPlaces: {
-        include: {
-          nearbyPlace: {
-            include: {
-              location: true,
             },
           },
         },

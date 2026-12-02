@@ -442,7 +442,6 @@ model Location {
   children Location[] @relation("LocationHierarchy")
 
   masterTreks  MasterTrek[]
-  nearbyPlaces NearbyPlace[]
   packages     Package[]
 
   createdAt DateTime @default(now())
@@ -549,7 +548,6 @@ model MasterTrek {
   createdBy User @relation(fields: [createdById], references: [id])
 
   routes       TrekRoute[]
-  nearbyPlaces TrekNearbyPlace[]
 
   activityIds String[]
   activities  Activity[] @relation(fields: [activityIds], references: [id])
@@ -641,38 +639,6 @@ model Activity {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
-
-model NearbyPlace {
-  id String @id @map("_id")
-
-  name        String
-  description String?
-  locationId  String?
-  location    Location? @relation(fields: [locationId], references: [id])
-  latitude    Float?
-  longitude   Float?
-  imageUrl    String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  trekLinks TrekNearbyPlace[]
-}
-
-model TrekNearbyPlace {
-  id String @id @map("_id")
-
-  trekId        String
-  nearbyPlaceId String
-
-  distanceFromTrek Float?
-  travelTime       String?
-
-  trek        MasterTrek  @relation(fields: [trekId], references: [id], onDelete: Cascade)
-  nearbyPlace NearbyPlace @relation(fields: [nearbyPlaceId], references: [id], onDelete: Cascade)
-
-  @@unique([trekId, nearbyPlaceId])
 }
 
 model Package {
@@ -888,6 +854,7 @@ model Media {
 
   @@index([ownerId])
 }
+
 
 enum EnquiryStatus {
   NEW

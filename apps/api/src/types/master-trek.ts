@@ -27,15 +27,6 @@ export const masterTrekAdminInclude = {
     },
   },
 
-  nearbyPlaces: {
-    include: {
-      nearbyPlace: {
-        include: {
-          location: true,
-        },
-      },
-    },
-  },
 
   faqs: {
     orderBy: {
@@ -107,15 +98,6 @@ export type MasterTrekVendorResponse =
           };
         };
       };
-      nearbyPlaces: {
-        include: {
-          nearbyPlace: {
-            include: {
-              location: true;
-            };
-          };
-        };
-      };
     };
   }>;
 
@@ -159,15 +141,6 @@ export type MasterTrekUserResponse =
           };
         };
       };
-      nearbyPlaces: {
-        include: {
-          nearbyPlace: {
-            include: {
-              location: true;
-            };
-          };
-        };
-      };
       packages: {
         include: {
           schedules: true;
@@ -178,3 +151,4 @@ export type MasterTrekUserResponse =
     startingPrice: number | null;
     currency: string | null;
   };
+

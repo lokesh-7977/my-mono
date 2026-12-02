@@ -4,14 +4,9 @@ import {
   findLocationById,
   createActivity,
   createMasterTrekRepo,
-  createNearbyPlace,
-  createTrekNearbyPlace,
   addTrekToActivities,
   deleteRoutesByTrekId,
   updateMasterTrekRepo,
-  findNearbyLinks,
-  deleteNearbyLinks,
-  deleteNearbyPlacesByIds,
   getCompleteMasterTrek,
   findMasterTrekById,
   getMasterTrekByIdAdmin,
@@ -238,34 +233,6 @@ export const createMasterTrek = async (
       trek.id,
     );
 
-    for (const place of data.nearbyPlaces) {
-      const nearbyPlace =
-        await createNearbyPlace({
-          id: uuidv7(),
-          name: place.name,
-          description:
-            place.description,
-          locationId:
-            place.locationId,
-          latitude:
-            place.latitude,
-          longitude:
-            place.longitude,
-          imageUrl:
-            place.imageUrl,
-        });
-
-      await createTrekNearbyPlace({
-        id: uuidv7(),
-        trekId: trek.id,
-        nearbyPlaceId:
-          nearbyPlace.id,
-        distanceFromTrek:
-          place.distanceFromTrek,
-        travelTime:
-          place.travelTime,
-      });
-    }
 
     return trek;
   } catch (error) {
@@ -317,7 +284,6 @@ export const updateMasterTrekService = async (
     const {
       activities,
       routes,
-      nearbyPlaces,
       faqs,
       ...trekData
     } = data;
@@ -479,52 +445,6 @@ export const updateMasterTrekService = async (
         },
       );
 
-    if (nearbyPlaces !== undefined) {
-      const links =
-        await findNearbyLinks(
-          trekId,
-        );
-
-      await deleteNearbyLinks(
-        trekId,
-      );
-
-      await deleteNearbyPlacesByIds(
-        links.map(
-          (link) =>
-            link.nearbyPlaceId,
-        ),
-      );
-
-      for (const place of nearbyPlaces) {
-        const nearby =
-          await createNearbyPlace({
-            id: uuidv7(),
-            name: place.name,
-            description:
-              place.description,
-            locationId:
-              place.locationId,
-            latitude:
-              place.latitude,
-            longitude:
-              place.longitude,
-            imageUrl:
-              place.imageUrl,
-          });
-
-        await createTrekNearbyPlace({
-          id: uuidv7(),
-          trekId,
-          nearbyPlaceId:
-            nearby.id,
-          distanceFromTrek:
-            place.distanceFromTrek,
-          travelTime:
-            place.travelTime,
-        });
-      }
-    }
 
     const updatedTrek =
       await getCompleteMasterTrek(

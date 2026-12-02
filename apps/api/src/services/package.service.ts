@@ -1496,31 +1496,7 @@ export const getPublicPackageDetailService = async (
   );
   const firstSchedule = pkg.schedules[0] ?? null;
 
-  const nearbyPlaces = pkg.masterTrek.nearbyPlaces.map(
-  (link) => {
-    const place = link.nearbyPlace;
 
-    return {
-      id: place.id,
-      name: place.name,
-      description: place.description,
-
-      latitude: place.latitude,
-      longitude: place.longitude,
-      imageUrl: place.imageUrl,
-
-      distanceFromTrek: link.distanceFromTrek,
-      travelTime: link.travelTime,
-
-      location: place.location
-        ? {
-            id: place.location.id,
-            name: place.location.name,
-          }
-        : null,
-    };
-  },
-);
   return {
     id: pkg.id,
 
@@ -1585,7 +1561,6 @@ export const getPublicPackageDetailService = async (
       maxAltitude: pkg.masterTrek.maxAltitude,
     },
 
-    nearbyPlaces,
 
     ...locationContext,
 

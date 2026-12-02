@@ -164,41 +164,6 @@ export const TrekRouteInputSchema = z.object({
     }),
 });
 
-export const NearbyPlaceInputSchema = z.object({
-  name: z.string().min(1).openapi({
-    example: "Mori Village",
-  }),
-
-  description: z.string().optional().openapi({
-    example: "A nearby Himalayan village.",
-  }),
-
-  locationId: z.string().optional().openapi({
-    example: "DISTRICT:56",
-  }),
-
-  latitude: z.number().optional().openapi({
-    example: 31.05,
-  }),
-
-  longitude: z.number().optional().openapi({
-    example: 78.12,
-  }),
-
-  imageUrl: z.string().url().optional().openapi({
-    example:
-      "https://res.cloudinary.com/demo/image/upload/mori.jpg",
-  }),
-
-  distanceFromTrek: z.number().positive().optional().openapi({
-    example: 15,
-  }),
-
-  travelTime: z.string().optional().openapi({
-    example: "30 minutes",
-  }),
-});
-
 export const MasterTrekFaqInputSchema = z.object({
   question: z.string().min(1).openapi({
     example: "What is the best time to visit?",
@@ -443,25 +408,6 @@ export const CreateMasterTrekSchema = z.object({
               ],
             },
           ],
-        },
-      ],
-    }),
-
-  nearbyPlaces: z
-    .array(NearbyPlaceInputSchema)
-    .openapi({
-      example: [
-        {
-          name: "Mori Village",
-          description:
-            "A nearby Himalayan village.",
-          locationId: "DISTRICT:56",
-          latitude: 31.05,
-          longitude: 78.12,
-          imageUrl:
-            "https://res.cloudinary.com/demo/image/upload/mori.jpg",
-          distanceFromTrek: 15,
-          travelTime: "30 minutes",
         },
       ],
     }),

@@ -1294,30 +1294,7 @@ export const findPublicPackageDetail = async (
 
           maxAltitude: true,
 
-         nearbyPlaces: {
-  select: {
-    distanceFromTrek: true,
-    travelTime: true,
 
-    nearbyPlace: {
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        latitude: true,
-        longitude: true,
-        imageUrl: true,
-
-        location: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-    },
-  },
-},
         },
       },
     },

@@ -37,7 +37,7 @@ describe("public package detail tags", () => {
       highlights: [],
       schedules: [{ availableSeats: 4, price: 9000, adultPrice: null, childPrice: null, currency: "INR", startDate: new Date(), endDate: new Date() }],
       createdBy: { id: "v1", name: "V", avatarUrl: null },
-      masterTrek: { locationId: null, nearbyPlaces: [], activities: [], faqs: [], beginnerFriendly: true, howToReach: [] },
+      masterTrek: { locationId: null, activities: [], faqs: [], beginnerFriendly: true, howToReach: [] },
     } as never);
 
     const detail = await getPublicPackageDetailService("p1");

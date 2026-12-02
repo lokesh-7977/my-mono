@@ -46,19 +46,6 @@ export interface TrekRoute {
   itineraryDays: TrekItineraryDay[];
 }
 
-export interface TrekNearbyPlace {
-  id: string;
-  distanceFromTrek: number | null;
-  travelTime: string | null;
-  nearbyPlace: {
-    id: string;
-    name: string;
-    description: string | null;
-    imageUrl: string | null;
-    location: TrekLocation | null;
-  };
-}
-
 export interface TrekFaq {
   id: string;
   question: string;
@@ -137,7 +124,6 @@ export interface Trek {
 
   activities: TrekActivity[];
   routes: TrekRoute[];
-  nearbyPlaces: TrekNearbyPlace[];
   faqs: TrekFaq[];
 
   startingPrice: number | null;

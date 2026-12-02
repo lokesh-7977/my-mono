@@ -86,7 +86,7 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
         "distanceKm", "distinctRoutes", "locationId", "latitude", "longitude", "bestSeason",
         "beginnerFriendly", "overview", "howToReach", "fitnessInfo", "safetyInfo", "permitInfo",
         "sustainabilityInfo", "coverImageUrl", "galleryImages", "status", "activities", "routes",
-        "faqs", "nearbyPlaces",
+        "faqs",
       ),
       ...opt("tagline", "videoUrl"),
     ],
