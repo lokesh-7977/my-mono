@@ -85,7 +85,6 @@ describe("package detail", () => {
         id: "t1",
         locationId: "KULLU",
         location: { id: "KULLU", name: "Kullu" },
-        nearbyPlaces: [],
         activities: [],
         faqs: [],
       },

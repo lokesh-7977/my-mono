@@ -62,11 +62,21 @@ Today's UI mock shows a name, an image, a rating, and a region label per place. 
 
 | Open question | Decision |
 |---|---|
-| 1. Query `Location` directly | Yes. `findNearbyLocations()` in `apps/api/src/services/location.service.ts`. `NearbyPlace`/`TrekNearbyPlace` are kept for now (admin trek create still writes them); deprecating them is a separate change. |
-| 2. Hierarchy, distance, or both | Both: siblings under the same parent, ordered by distance when both sides have coordinates (haversine), otherwise locations with written content first, then by name. If there are fewer than the limit, the parent's siblings fill in. |
+| 1. Query `Location` directly | Yes. `findNearbyLocations()` in `apps/api/src/services/location.service.ts`. `NearbyPlace`/`TrekNearbyPlace` and their admin fields are removed. |
+| 2. Hierarchy, distance, or both | Distance first: MongoDB `$geoNear` over `Location.geoPoint` within 500 km, closest first, whatever the parent; the location and its ancestors are left out. Hierarchy is the fallback: siblings, then the parent's siblings (written content first, then name) fill spare slots when their position is unknown, and are the whole answer when the location has no coordinates or the geo query fails. |
 | 3. Slug and image | `slug` and `heroImageUrl` added to `Location`. Cards without a slug are skipped on the web; a missing image uses a default. |
 | 4. Where it lives | A service function any feature calls with a `locationId`; rides along as `nearbyLocations` on trek and package detail, and `nearbyPlaces` on the location page. |
 | 5. Count | Up to 8. |
 | 6. Rating | Not shipped. The web card hides the rating badge when there is no rating. |
+
+**Geo data:** `latitude`/`longitude` are the source of truth. `geoPoint` (GeoJSON, `[longitude, latitude]`) is derived from them on every `PATCH /api/location/{id}` and is never returned by the API. Prisma cannot declare a 2dsphere index, so every schema push is:
+
+```sh
+pnpm --filter api db:audit                          # read-only; fix any blocker first
+pnpm --filter @mono/database exec prisma db push
+pnpm --filter api db:post-push                      # rebuilds points, creates the extra indexes
+```
+
+`db:post-push` is safe to re-run. The LGD seed has no coordinates, so distance results only appear once locations have been given some.
 
 **Frontend:** `lib/nearby-places-mock.ts` is gone; pages pass `toNearbyPlaces(...)` from `lib/location-content.ts` to the shared `NearbyPlaces` carousel.

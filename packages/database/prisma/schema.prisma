@@ -414,6 +414,12 @@ type LocationGeneralInfo {
   description String
 }
 
+// GeoJSON Point. coordinates are [longitude, latitude], in that order.
+type GeoPoint {
+  type        String
+  coordinates Float[]
+}
+
 model Location {
   id   String       @id @map("_id")
   name String
@@ -436,6 +442,12 @@ model Location {
   generalInfo   LocationGeneralInfo[]
   latitude      Float?
   longitude     Float?
+
+  // Derived from latitude/longitude, which stay the source of truth. Write all
+  // three together (apps/api/src/utils/location-geo.ts). Its 2dsphere index
+  // cannot be declared here: run `pnpm --filter api db:post-push` after every
+  // `prisma db push`.
+  geoPoint GeoPoint?
 
   parent Location? @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 

@@ -7,7 +7,7 @@ export type CreateMasterTrekRequest = z.infer<
 >;
 
 export const masterTrekAdminInclude = {
-  location: true,
+  location: { omit: { geoPoint: true } },
   createdBy: {
     select: {
       id: true,
@@ -49,7 +49,7 @@ export type MasterTrekByIdResponse =
 export type MasterTrekListItemResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
-      location: true;
+      location: { omit: { geoPoint: true } };
     };
   }>;
 
@@ -62,7 +62,7 @@ export type GetAllMasterTreksResponse = {
 export type MasterTrekVendorListItemResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
-      location: true;
+      location: { omit: { geoPoint: true } };
     };
   }>;
 
@@ -75,7 +75,7 @@ export type GetAllMasterTreksVendorResponse = {
 export type MasterTrekVendorResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
-      location: true;
+      location: { omit: { geoPoint: true } };
       createdBy: {
         select: {
           id: true;
@@ -104,7 +104,7 @@ export type MasterTrekVendorResponse =
 export type MasterTrekUserListItemResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
-      location: true;
+      location: { omit: { geoPoint: true } };
       packages: {
         include: {
           schedules: true;
@@ -125,7 +125,7 @@ export type GetAllMasterTreksUserResponse = {
 export type MasterTrekUserResponse =
   Prisma.MasterTrekGetPayload<{
     include: {
-      location: true;
+      location: { omit: { geoPoint: true } };
       activities: true;
       faqs: {
         orderBy: {

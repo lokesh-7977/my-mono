@@ -4,11 +4,14 @@ import {
   getLocationChildren,
   findLocationBySlug,
   findLocationsByParentId,
+  findLocationsWithinRadius,
   findActiveTreksByLocationIds,
   updateLocationContent,
 } from "../repositories/location.repository.js";
 import type { Location } from "@mono/database";
 import { CustomError } from "../utils/custom-error.js";
+import { toGeoPoint } from "../utils/location-geo.js";
+import { logger } from "../utils/logger.js";
 import type {
   LocationByIdResponse,
   LocationHierarchyItem,
@@ -24,7 +27,7 @@ import type {
 
 export const searchLocationsService = async (
   search: string,
-): Promise<Location[]> => {
+): Promise<Omit<Location, "geoPoint">[]> => {
   const locations =
     await searchLocations(search, 10);
 
@@ -109,6 +112,9 @@ export const getLocationChildrenService = async (
 
 const MAX_ANCESTOR_DEPTH = 10;
 const NEARBY_LIMIT = 8;
+// Wide because logged locations are sparse: Kolkata must still show up for
+// Darjeeling (~497 km). Results are closest first, so dense areas stay local.
+const NEARBY_RADIUS_KM = 500;
 const POPULAR_TREKS_LIMIT = 8;
 
 type LocationNode = {
@@ -179,91 +185,104 @@ const hasCoordinates = (
   typeof location.latitude === "number" &&
   typeof location.longitude === "number";
 
-/** Great-circle distance in kilometres. */
-const distanceKm = (
-  a: { latitude: number; longitude: number },
-  b: { latitude: number; longitude: number },
-): number => {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLon = toRad(b.longitude - a.longitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.latitude)) *
-      Math.cos(toRad(b.latitude)) *
-      Math.sin(dLon / 2) ** 2;
+const byContentThenName = (a: LocationNode, b: LocationNode) =>
+  Number(isLocationCurated(b)) - Number(isLocationCurated(a)) ||
+  a.name.localeCompare(b.name);
 
-  return 6371 * 2 * Math.asin(Math.sqrt(h));
-};
+/**
+ * Siblings under the same parent, then the parent's siblings. Used when
+ * distance can't answer: coordinates are optional and most rows have none.
+ */
+const findHierarchyNeighbours = async (
+  location: LocationNode,
+  limit: number,
+  accept: (node: LocationNode) => boolean,
+): Promise<NearbyLocation[]> => {
+  const result: NearbyLocation[] = [];
+  let node: LocationNode | null = location;
 
-const rankCandidates = (
-  origin: LocationNode,
-  candidates: LocationNode[],
-): LocationNode[] => {
-  const byContentThenName = (a: LocationNode, b: LocationNode) =>
-    Number(isLocationCurated(b)) - Number(isLocationCurated(a)) ||
-    a.name.localeCompare(b.name);
+  for (let level = 0; level < 2 && node?.parentId && result.length < limit; level++) {
+    const current: LocationNode = node;
+    const [parent, siblings] = (await Promise.all([
+      findLocationByIdRepo(node.parentId),
+      findLocationsByParentId(node.parentId),
+    ])) as [LocationNode | null, LocationNode[]];
 
-  if (!hasCoordinates(origin)) {
-    return [...candidates].sort(byContentThenName);
+    result.push(
+      ...siblings
+        .filter((s) => s.id !== current.id && s.id !== location.id && accept(s))
+        .sort(byContentThenName)
+        .slice(0, limit - result.length)
+        .map((s) => ({
+          id: s.id,
+          name: s.name,
+          slug: s.slug ?? null,
+          type: s.type,
+          heroImageUrl: s.heroImageUrl ?? null,
+          parentName: parent?.name ?? null,
+        })),
+    );
+
+    node = parent;
   }
 
-  const located = candidates
-    .filter(hasCoordinates)
-    .sort((a, b) => distanceKm(origin, a) - distanceKm(origin, b));
-  const unlocated = candidates
-    .filter((c) => !hasCoordinates(c))
-    .sort(byContentThenName);
-
-  return [...located, ...unlocated];
+  return result;
 };
 
 /**
- * Other logged locations near this one: siblings under the same parent first
- * (by distance when coordinates exist), then the parent's siblings.
+ * Other logged locations near this one: everything within NEARBY_RADIUS_KM,
+ * closest first, regardless of hierarchy. Spare slots go to relatives whose
+ * position is unknown. Without coordinates, or if the geo query fails, the
+ * hierarchy alone decides. Pass the ancestor ids as excludeIds so a page does
+ * not list the state it is in as a nearby place.
  * nearby-places-dynamic-lookup-checklist.md §3a.
  */
 export const findNearbyLocations = async (
   location: LocationNode,
   limit: number = NEARBY_LIMIT,
+  excludeIds: string[] = [],
 ): Promise<NearbyLocation[]> => {
-  if (!location.parentId || limit <= 0) {
+  if (limit <= 0) {
     return [];
   }
 
-  const parent = (await findLocationByIdRepo(location.parentId)) as LocationNode | null;
+  const excluded = [...new Set([location.id, ...excludeIds])];
+  let byDistance: NearbyLocation[] | null = null;
 
-  const toCard = (node: LocationNode, parentName: string | null): NearbyLocation => ({
-    id: node.id,
-    name: node.name,
-    slug: node.slug ?? null,
-    type: node.type,
-    heroImageUrl: node.heroImageUrl ?? null,
-    parentName,
-  });
-
-  const siblings = (
-    (await findLocationsByParentId(location.parentId)) as LocationNode[]
-  ).filter((node) => node.id !== location.id);
-
-  const result = rankCandidates(location, siblings)
-    .slice(0, limit)
-    .map((node) => toCard(node, parent?.name ?? null));
-
-  if (result.length < limit && parent?.parentId) {
-    const grandparent = (await findLocationByIdRepo(parent.parentId)) as LocationNode | null;
-    const parentSiblings = (
-      (await findLocationsByParentId(parent.parentId)) as LocationNode[]
-    ).filter((node) => node.id !== parent.id && node.id !== location.id);
-
-    result.push(
-      ...rankCandidates(parent, parentSiblings)
-        .slice(0, limit - result.length)
-        .map((node) => toCard(node, grandparent?.name ?? null)),
-    );
+  if (hasCoordinates(location)) {
+    try {
+      byDistance = await findLocationsWithinRadius({
+        latitude: location.latitude,
+        longitude: location.longitude,
+        radiusKm: NEARBY_RADIUS_KM,
+        excludeIds: excluded,
+        limit,
+      });
+    } catch (err) {
+      // Most likely the 2dsphere index is missing (db:post-push not run). Public pages should still render.
+      logger.error(
+        { err, locationId: location.id },
+        "Nearby location geo query failed; using hierarchy",
+      );
+    }
   }
 
-  return result;
+  const found = byDistance ?? [];
+
+  if (found.length >= limit) {
+    return found;
+  }
+
+  const taken = new Set([...excluded, ...found.map((place) => place.id)]);
+  const relatives = await findHierarchyNeighbours(
+    location,
+    limit - found.length,
+    // After a successful geo query, a relative with coordinates that was not
+    // returned is known to be too far away.
+    (node) => !taken.has(node.id) && (byDistance === null || !hasCoordinates(node)),
+  );
+
+  return [...found, ...relatives];
 };
 
 export const getLocationPageService = async (
@@ -275,9 +294,10 @@ export const getLocationPageService = async (
     throw new CustomError("Location not found", 404);
   }
 
-  const [ancestors, nearbyPlaces, children] = await Promise.all([
-    resolveLocationAncestors(location.id),
-    findNearbyLocations(location, NEARBY_LIMIT),
+  const ancestors = await resolveLocationAncestors(location.id);
+
+  const [nearbyPlaces, children] = await Promise.all([
+    findNearbyLocations(location, NEARBY_LIMIT, ancestors.map((a) => a.id)),
     findLocationsByParentId(location.id) as Promise<LocationNode[]>,
   ]);
 
@@ -344,7 +364,19 @@ export const updateLocationContentService = async (
     }
   }
 
-  return updateLocationContent(locationId, input);
+  const movesPoint =
+    input.latitude !== undefined || input.longitude !== undefined;
+
+  return updateLocationContent(locationId, {
+    ...input,
+    // A partial update keeps the stored value of the other coordinate.
+    ...(movesPoint && {
+      geoPoint: toGeoPoint(
+        input.latitude === undefined ? location.latitude : input.latitude,
+        input.longitude === undefined ? location.longitude : input.longitude,
+      ),
+    }),
+  });
 };
 
 
@@ -365,10 +397,12 @@ export const getLocationContextService = async (
     return { locationAncestors: [], nearbyLocations: [] };
   }
 
-  const [locationAncestors, nearbyLocations] = await Promise.all([
-    resolveLocationAncestors(location.id),
-    findNearbyLocations(location, NEARBY_LIMIT),
-  ]);
+  const locationAncestors = await resolveLocationAncestors(location.id);
+  const nearbyLocations = await findNearbyLocations(
+    location,
+    NEARBY_LIMIT,
+    locationAncestors.map((ancestor) => ancestor.id),
+  );
 
   return { locationAncestors, nearbyLocations };
 };

@@ -51,6 +51,7 @@ beforeEach(() => {
     async (parentId: string) => rows.filter((r) => r.parentId === parentId) as never,
   );
   vi.mocked(Repo.findActiveTreksByLocationIds).mockResolvedValue([] as never);
+  vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue([]);
 });
 
 describe("resolveLocationAncestors", () => {
@@ -76,10 +77,53 @@ describe("resolveLocationAncestors", () => {
 });
 
 describe("findNearbyLocations", () => {
-  it("orders siblings by distance when coordinates exist, excluding the location itself", async () => {
+  const near = (...ids: string[]) =>
+    ids.map((id) => ({ ...byId.get(id)!, parentName: "Himachal Pradesh" })) as never;
+
+  it("returns locations within the radius in distance order, whatever their parent", async () => {
+    vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue(near("MANDI", "UK", "KINNAUR"));
+    const nearby = await findNearbyLocations(byId.get("KULLU") as never, 3);
+    expect(nearby.map((n) => n.id)).toEqual(["MANDI", "UK", "KINNAUR"]);
+  });
+
+  it("searches around the location and excludes it plus the ids it is given", async () => {
+    await findNearbyLocations(byId.get("KULLU") as never, 8, ["IN", "HP"]);
+    expect(Repo.findLocationsWithinRadius).toHaveBeenCalledWith({
+      latitude: 31.96,
+      longitude: 77.11,
+      radiusKm: 500,
+      excludeIds: ["KULLU", "IN", "HP"],
+      limit: 8,
+    });
+  });
+
+  it("fills spare slots only with relatives that have no coordinates", async () => {
+    vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue(near("MANDI"));
     const nearby = await findNearbyLocations(byId.get("KULLU") as never, 8);
-    expect(nearby.map((n) => n.name).slice(0, 2)).toEqual(["Mandi", "Kinnaur"]);
-    expect(nearby.find((n) => n.id === "KULLU")).toBeUndefined();
+    // KINNAUR has coordinates but was not within the radius, so it stays out.
+    expect(nearby.map((n) => n.id)).toEqual(["MANDI", "CHAMBA", "UK"]);
+  });
+
+  it("falls back to the hierarchy when the geo query fails (e.g. index not created yet)", async () => {
+    vi.mocked(Repo.findLocationsWithinRadius).mockRejectedValue(
+      new Error("unable to find index for $geoNear query"),
+    );
+    const nearby = await findNearbyLocations(byId.get("KULLU") as never, 8);
+    expect(nearby.map((n) => n.id)).toEqual(["CHAMBA", "KINNAUR", "MANDI", "UK"]);
+  });
+
+  it("does not run a geo query when the location has no coordinates", async () => {
+    await findNearbyLocations(byId.get("CHAMBA") as never, 8);
+    expect(Repo.findLocationsWithinRadius).not.toHaveBeenCalled();
+  });
+
+  it("works for a top-level location that has coordinates but no parent", async () => {
+    vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue(near("MANDI"));
+    const nearby = await findNearbyLocations(
+      { id: "X", name: "X", type: "COUNTRY", parentId: null, latitude: 1, longitude: 2 },
+      8,
+    );
+    expect(nearby.map((n) => n.id)).toEqual(["MANDI"]);
   });
 
   it("puts siblings with content first when there are no coordinates", async () => {
@@ -144,6 +188,20 @@ describe("getLocationPageService", () => {
     expect(new Set(ids)).toEqual(new Set(["HP", "KULLU", "MANDI", "KINNAUR", "CHAMBA", "UK"]));
   });
 
+  it("includes treks of locations found by distance, and never lists an ancestor as nearby", async () => {
+    vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue([
+      { ...byId.get("MANDI"), parentName: "Himachal Pradesh" },
+    ] as never);
+
+    const page = await getLocationPageService("kullu");
+
+    expect(page.nearbyPlaces[0]!.id).toBe("MANDI");
+    expect(vi.mocked(Repo.findActiveTreksByLocationIds).mock.calls[0]![0]).toContain("MANDI");
+    expect(vi.mocked(Repo.findLocationsWithinRadius).mock.calls[0]![0].excludeIds).toEqual(
+      expect.arrayContaining(["KULLU", "HP", "IN"]),
+    );
+  });
+
   it("marks a location with no written content as not curated", async () => {
     const page = await getLocationPageService("uttarakhand");
     expect(page.isCurated).toBe(false);
@@ -157,6 +215,22 @@ describe("updateLocationContentService", () => {
 
   it("409s when the slug belongs to another location", async () => {
     await expect(updateLocationContentService("KULLU", { slug: "mandi" })).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it("moves the geo point when only one coordinate changes", async () => {
+    await updateLocationContentService("KULLU", { latitude: 32 });
+    expect(Repo.updateLocationContent).toHaveBeenCalledWith("KULLU", {
+      latitude: 32,
+      geoPoint: { type: "Point", coordinates: [77.11, 32] },
+    });
+  });
+
+  it("clears the geo point when a coordinate is cleared", async () => {
+    await updateLocationContentService("KULLU", { latitude: null });
+    expect(Repo.updateLocationContent).toHaveBeenCalledWith("KULLU", {
+      latitude: null,
+      geoPoint: null,
+    });
   });
 
   it("saves the content", async () => {

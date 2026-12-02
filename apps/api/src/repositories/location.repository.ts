@@ -1,3 +1,5 @@
+import type { NearbyLocation } from "../types/location.js";
+import { toGeoPoint } from "../utils/location-geo.js";
 import { prisma } from "../utils/prisma.js";
 
 
@@ -91,6 +93,61 @@ export const findLocationsByParentId = async (
     take,
     select: locationCardSelect,
   });
+};
+
+/**
+ * Locations within radiusKm of a point, closest first. Needs the 2dsphere
+ * index from scripts/db-post-push.ts; MongoDB errors without it.
+ */
+export const findLocationsWithinRadius = async ({
+  latitude,
+  longitude,
+  radiusKm,
+  excludeIds,
+  limit,
+}: {
+  latitude: number;
+  longitude: number;
+  radiusKm: number;
+  excludeIds: string[];
+  limit: number;
+}): Promise<NearbyLocation[]> => {
+  const rows = await prisma.location.aggregateRaw({
+    pipeline: [
+      {
+        $geoNear: {
+          near: toGeoPoint(latitude, longitude),
+          key: "geoPoint",
+          distanceField: "distanceMeters",
+          maxDistance: radiusKm * 1000,
+          spherical: true,
+          query: { _id: { $nin: excludeIds } },
+        },
+      },
+      { $limit: limit },
+      {
+        $lookup: {
+          from: "Location",
+          localField: "parentId",
+          foreignField: "_id",
+          as: "parent",
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          id: "$_id",
+          name: 1,
+          type: 1,
+          slug: { $ifNull: ["$slug", null] },
+          heroImageUrl: { $ifNull: ["$heroImageUrl", null] },
+          parentName: { $ifNull: [{ $arrayElemAt: ["$parent.name", 0] }, null] },
+        },
+      },
+    ],
+  });
+
+  return rows as unknown as NearbyLocation[];
 };
 
 export const findActiveTreksByLocationIds = async (

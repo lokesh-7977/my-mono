@@ -14,7 +14,7 @@
 
 An earlier version of this doc (and an earlier ask to seed the `Location` table from a full India LGD dataset) assumed `Location` should be a complete, pre-populated administrative-boundary tree, and treated "every trek only links to a DISTRICT row, not a city" as a gap to close by re-pointing treks deeper.
 
-**That's not the model.** `Location` is an admin-curated log, not a reference dataset: an admin adds a `Location` row only when they need one, and when they link a `MasterTrek`, `Package`, `NearbyPlace`, or (in future) an `Activity` to a location, they pick whatever row already exists at whatever depth makes sense to them — state, district, city, or anything else — not a depth decided by a schema rule. Bulk-preloading a full government dataset doesn't change this: an admin can still choose to link to the STATE row even if DISTRICT and city-level rows exist underneath it.
+**That's not the model.** `Location` is an admin-curated log, not a reference dataset: an admin adds a `Location` row only when they need one, and when they link a `MasterTrek`, `Package`, or (in future) an `Activity` to a location, they pick whatever row already exists at whatever depth makes sense to them — state, district, city, or anything else — not a depth decided by a schema rule. Bulk-preloading a full government dataset doesn't change this: an admin can still choose to link to the STATE row even if DISTRICT and city-level rows exist underneath it.
 
 **Consequence for any feature built on this:** there is no fixed shape. A breadcrumb is `Home > Treks > {Trek}` for one trek, `Home > Treks > {State} > {Trek}` for another, and `Home > Treks > {State} > {District} > {City} > {Trek}` for a third — all equally valid, all permanent, not a temporary seeding gap waiting to be filled in. Every consumer (frontend and backend) has to render/handle whatever depth actually exists, every time — never assume N levels.
 
@@ -22,7 +22,7 @@ An earlier version of this doc (and an earlier ask to seed the `Location` table 
 
 - **The hierarchy is structurally real.** `Location` (`packages/database/prisma/schema.prisma`) is a proper self-referencing tree — every row has a `parentId` pointing at its parent, with `LocationType` values `COUNTRY`, `STATE`, `DISTRICT`, `SUBDISTRICT`, `URBAN_LOCAL_BODY` (no literal `CITY`/`TOWN` — that level is `URBAN_LOCAL_BODY`).
 - **The ancestor walk is already written, once.** `apps/api/src/services/location.service.ts`'s `getLocationByIdService` walks `parentId` up to the root and returns a `breadcrumb: {id, name, type}[]` array — however deep that particular chain happens to go. It's exposed today only via the standalone `GET /location/{id}` ("get location by id with hierarchy").
-- **Every record that references a place already has a `locationId`.** `MasterTrek`, `Package`, and `NearbyPlace` each point at exactly one `Location` row (whatever depth the admin chose when creating that record).
+- **Every record that references a place already has a `locationId`.** `MasterTrek` and `Package` each point at exactly one `Location` row (whatever depth the admin chose when creating that record).
 
 ## 2. What's missing
 
@@ -42,7 +42,7 @@ One small, reusable capability, usable by any feature that has a `locationId`:
 Then, each consumer attaches it where it's actually needed:
 
 - **Trek/package breadcrumbs** — `master-trek`/`package` services call it with their own `locationId` and attach the result (e.g. a `locationAncestors` field) to their existing response. See §4 on why this should ride along rather than be a separate per-record call.
-- **Nearby places** — already has its own, larger set of open questions (geospatial radius, data source — see the linked doc), but whenever a `NearbyPlace`'s region needs labeling beyond its own `location.name`, it's the same walk, not a separate one.
+- **Nearby places** — already has its own, larger set of open questions (geospatial radius, data source — see the linked doc), but whenever a nearby location's region needs labeling beyond its own `location.name`, it's the same walk, not a separate one.
 - **Future: activities** — whatever shape an `Activity`'s location reference takes, it reuses the same lookup rather than a copy of it.
 
 ## 4. Where it should live

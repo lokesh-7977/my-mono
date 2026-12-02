@@ -38,7 +38,6 @@ const baseInput = {
   activities: [],
   routes: [],
   faqs: [],
-  nearbyPlaces: [],
 };
 
 beforeEach(() => {
