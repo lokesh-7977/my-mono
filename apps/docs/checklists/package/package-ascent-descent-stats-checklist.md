@@ -1,6 +1,6 @@
 # Package ascent / descent stats — backend checklist
 
-**Status:** Proposal, pending backend review. No frontend mock exists for this yet; the stat cards are designed (see §1) but not built, because the data doesn't exist at package level today.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before touching `Package`, `TrekRoute` or the public package-detail response.
 
@@ -82,3 +82,16 @@ Give each itinerary day ascent and descent fields and sum them for the package. 
 ## 6. Frontend workaround
 
 None yet. The package page shows Duration, Distance, Altitude and Grade and omits Ascent and Descent rather than showing placeholder values. Once §4.3 ships, the cards can be built from the four fields with no further backend work. The seed script can set the values directly on the demo packages so the cards can be checked.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Multi-day meaning | Whatever the vendor enters for the package; the API stores it, it does not compute it. |
+| 2. Stored or derived | Stored on `Package` (§4.1). Prefilled from the route when the itinerary is created; editing days afterwards does not change them. |
+| 3. Times | Free text (max 40 characters). |
+| 4. Where the vendor edits | Basics step: `PATCH /api/package/{id}/basics`. |
+| 5. Units | Distances in km. (`elevationGain`/day `altitude` units unchanged.) |
+| 6. Route template data | `TrekRoute.ascentDistanceKm`/`descentDistanceKm` added; admins fill them per route. Existing routes start empty. |
+
+Returned on the public package detail (API report #61). Prefill only fills fields the vendor has not set.

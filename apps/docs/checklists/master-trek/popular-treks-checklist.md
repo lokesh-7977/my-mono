@@ -1,6 +1,6 @@
 # "Popular Treks" data — backend checklist
 
-**Status:** Proposal, pending backend review. Frontend's "Popular Trek Options" carousel is already a self-contained hardcoded mock (see "Frontend workaround" below), so no new mock is needed — just a swap-out once this ships.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before building a "most booked" ranking for anything.
 
@@ -84,3 +84,15 @@ Returns treks sorted by `popularityScore` desc, with a documented fallback order
 ## 8. Frontend workaround (no change needed right now)
 
 `PopularPackages` is already a fully self-contained mock, independent of this doc — nothing new needs to be built on the frontend to stay unblocked. Once this endpoint exists, the swap is: replace the hardcoded `featuredTreksList` array with a real `getPopularTreks()` call. Note this one is **not** a click-triggered modal like Things to Carry/How to Reach/Weather — it's visible on initial page load, so it should be fetched server-side (SSR, same pattern as the main trek fetch) rather than lazily on click.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Statuses and window | `CONFIRMED` + `COMPLETED`, bookings made (`bookedAt`) in the last 90 days. |
+| 2. Minimum threshold | 3 qualifying bookings. |
+| 3. Cold start | Accepted: "Popular" means proven by bookings. New treks are surfaced through Featured Treks (admin flag). |
+| 4. Recompute cadence | Computed live per request for now (small booking volume). Move to a cached/scheduled rollup when volume grows. |
+| 5. Multi-vendor summing | Yes: all packages of the trek sum into one trek score. |
+
+The rollup (`services/booking-stats.service.ts`: per package and per trek) is shared with the trek packages listing. Endpoint `GET /api/master-trek/public/popular?limit=` (API report #94).

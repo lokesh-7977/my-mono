@@ -3,8 +3,8 @@ import FormLabel from "./form-label"
 
 type Props = {
     maxLength?: number,
-    value: string,
-    onChange: (value: string) => void,
+    value?: string,
+    onChange?: (value: string) => void,
     label?: React.ReactNode,
     className?: string,
     placeholder?: string,
@@ -28,14 +28,15 @@ export default function FormTextArea({ label,
     required = false,
     error,
 }: Props) {
+    const text = value ?? "";
     return (<div className={cn(className, "space-y-2")}>
         <div className="flex items-center justify-between">
             {label && <FormLabel label={label} className={labelClassName} required={required} />}
             {maxLength && <span className={cn(
                 "text-xs font-medium",
-                (value.length) >= maxLength ? "text-red-500" : "text-slate-400"
+                (text.length) >= maxLength ? "text-red-500" : "text-slate-400"
             )}>
-                {value.length} / {maxLength} characters
+                {text.length} / {maxLength} characters
             </span>}
         </div>
         <style>{`
@@ -47,8 +48,8 @@ export default function FormTextArea({ label,
             rows={rows}
             placeholder={placeholder}
             maxLength={maxLength}
-            value={value || ''}
-            onChange={(e) => onChange(e.target.value)}
+            value={text}
+            onChange={(e) => onChange?.(e.target.value)}
             className={cn(
                 inputClassName,
                 "w-full border border-slate-200 rounded-2xl px-5 py-3 text-foreground text-base leading-relaxed",

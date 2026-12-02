@@ -1,3 +1,7 @@
+import * as PackageEnquiryService from "../services/package-enquiry.service.js";
+import type { CreatePackageEnquiryInput } from "../types/package-enquiry.js";
+import * as TrekPackageService from "../services/trek-package.service.js";
+import type { TrekPackagesQuery } from "../types/trek-package.js";
 import { logger } from "../utils/logger.js";
 import { CustomError } from "../utils/custom-error.js";
 import type { Context } from "hono";
@@ -1371,5 +1375,61 @@ export const completePackageScheduleController = async (
       "Failed to complete package schedule",
       500,
     ).send(c);
+  }
+};
+
+
+// --- Packages for one trek (trek-packages-listing-checklist.md) ------------
+
+export const listTrekPackagesController = async (
+  c: Context,
+): Promise<Response> => {
+  const masterTrekId = c.req.param("masterTrekId") ?? "";
+
+  try {
+    const query = c.req.valid("query" as never) as TrekPackagesQuery;
+    const result = await TrekPackageService.listTrekPackagesService(masterTrekId, query);
+
+    return ApiResponse.success("Trek packages fetched successfully", result).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error, masterTrekId }, "Trek packages fetch failed");
+
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error, masterTrekId }, "Trek packages fetch failed");
+
+    return ApiResponse.error("Failed to fetch trek packages", 500).send(c);
+  }
+};
+
+
+// --- Send Enquiry (package-enquiry-checklist.md) -----------------------------
+
+export const createPackageEnquiryController = async (
+  c: Context,
+): Promise<Response> => {
+  const packageId = c.req.param("packageId") ?? "";
+
+  try {
+    const body = c.req.valid("json" as never) as CreatePackageEnquiryInput;
+    const userId = (c.get("userId") as string | undefined) ?? null;
+
+    const result = await PackageEnquiryService.createPackageEnquiryService(packageId, body, userId);
+
+    logger.info({ packageId, enquiryId: result.id, userId }, "Package enquiry created");
+
+    return ApiResponse.success("Enquiry sent successfully", result, 201).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ error, packageId }, "Package enquiry failed");
+
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ error, packageId }, "Package enquiry failed");
+
+    return ApiResponse.error("Failed to send enquiry", 500).send(c);
   }
 };

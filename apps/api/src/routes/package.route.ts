@@ -4,9 +4,15 @@ import {
   authMiddleware,
   requireRole,
 } from "../middlewares/auth.middleware.js";
-import { addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
-import { BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
+import { createPackageEnquiryController, listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
+import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 
+
+import { optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
+import { CreatePackageEnquirySchema, PackageEnquiryParamSchema } from "../validators/package-enquiry.validator.js";
+
+import { setVendorPackageTagsController } from "../controllers/tag.controller.js";
+import { SetPackageTagsSchema } from "../validators/tag.validator.js";
 
 export const PackageRoutes = new OpenAPIHono();
 
@@ -2275,4 +2281,81 @@ PackageRoutes.openapi(
   }),
 
   getPackageCreationContextsController as any,
+);
+
+PackageRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/master-trek/{masterTrekId}",
+    tags: ["Package"],
+    summary: "Packages for a trek (public)",
+    description:
+      "Published public packages of one active trek, with filters and sort. Default sort is most booked (CONFIRMED + COMPLETED bookings in the last 90 days). Packages without a price, rating or bookings sort last.",
+    request: {
+      params: TrekPackagesParamSchema,
+      query: TrekPackagesQuerySchema,
+    },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Trek packages fetched successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid filters" },
+      404: { content: { "application/json": { schema: ErrorSchema } }, description: "Trek not found" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to fetch trek packages" },
+    },
+  }),
+  listTrekPackagesController as any,
+);
+
+
+PackageRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/{packageId}/enquiries",
+    tags: ["Package"],
+    summary: "Send an enquiry about a package (public)",
+    description:
+      "Stores the enquiry, emails the visitor a confirmation and notifies the Scoutripper team. Login is optional: a valid Bearer token links the enquiry to the user. Email failures do not fail the request.",
+    security: [{ bearerAuth: [] }, {}],
+    request: {
+      params: PackageEnquiryParamSchema,
+      body: {
+        required: true,
+        content: { "application/json": { schema: CreatePackageEnquirySchema } },
+      },
+    },
+    responses: {
+      201: { content: { "application/json": { schema: SuccessSchema } }, description: "Enquiry sent successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid enquiry (email, phone, lengths)" },
+      404: { content: { "application/json": { schema: ErrorSchema } }, description: "Package not found (or not published and public)" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to send enquiry" },
+    },
+    middleware: [optionalAuthMiddleware],
+  }),
+  createPackageEnquiryController as any,
+);
+
+
+PackageRoutes.openapi(
+  createRoute({
+    method: "put",
+    path: "/{id}/tags",
+    tags: ["Package"],
+    summary: "Set the vendor's tags on a package",
+    description:
+      "Replaces the package's vendor tags with the given slugs (active, vendor-assignable tags only; see GET /api/tag?assignable=true). Platform badges are kept.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: z.object({ id: z.string().min(1).openapi({ param: { name: "id", in: "path" } }) }),
+      body: { required: true, content: { "application/json": { schema: SetPackageTagsSchema } } },
+    },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Package tags updated successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Unknown, inactive or platform tag, or more than 10" },
+      401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
+      403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not the package owner / not a vendor" },
+      404: { content: { "application/json": { schema: ErrorSchema } }, description: "Package not found" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to update package tags" },
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  setVendorPackageTagsController as any,
 );

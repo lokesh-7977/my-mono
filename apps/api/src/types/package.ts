@@ -191,6 +191,7 @@ export type UpdatePackageInclusionsResponse = {
   id: string;
 
   inclusions: string[];
+  highlights: string[];
   exclusions: string[];
   packingList: string[];
 
@@ -520,11 +521,21 @@ export type PublicPackageDetail = {
     id: string;
     name: string | null;
     avatarUrl: string | null;
-  };
+  } & GuideProfile;
 
   itineraryDays: PublicPackageItineraryDay[];
 
   inclusions: string[];
+  highlights: string[];
+
+  /** Resolved badges and labels, ordered, at most 8 (package-tagging-checklist.md). */
+  tags: import("../services/package-tags.service.js").ResolvedTag[];
+
+  /** Ascent/descent stat cards; null hides the card. */
+  ascentDistanceKm: number | null;
+  ascentTime: string | null;
+  descentDistanceKm: number | null;
+  descentTime: string | null;
   exclusions: string[];
   packingList: string[];
 
@@ -537,7 +548,7 @@ export type PublicPackageDetail = {
     name: string;
 
     overview: string | null;
-    howToReach: string | null;
+    howToReach: { mode: string; description: string }[];
 
     fitnessInfo: string | null;
     safetyInfo: string | null;
@@ -551,6 +562,12 @@ export type PublicPackageDetail = {
   };
 
   nearbyPlaces: PublicPackageNearbyPlace[];
+
+  /** Location chain from the top level down (location-ancestor-chain-checklist.md). */
+  locationAncestors: import("./location.js").LocationAncestor[];
+
+  /** Other logged locations near this package's location. */
+  nearbyLocations: import("./location.js").NearbyLocation[];
 
   startingPrice: number | null;
   currency: string | null;
@@ -600,4 +617,17 @@ export type PackageCreationContext =
   };
   completedBookings: number;
   alreadyCompleted: boolean;
+};
+
+/** Public trek-leader details (package-guide-profile-checklist.md). */
+export type GuideProfile = {
+  /** Verified certificate titles and awarded platform badges. */
+  badges: string[];
+  /** Shown only when the vendor profile is approved. */
+  experienceYears: number | null;
+  /** Average across all reviews of the guide's published packages; null without reviews. */
+  rating: number | null;
+  reviewCount: number;
+  /** Highest-rated recent review comment of at least 40 characters. */
+  quote: string | null;
 };

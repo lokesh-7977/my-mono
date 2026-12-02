@@ -12,9 +12,9 @@ import { LocationBackdrop } from "@/components/location/location-backdrop";
 import { LocationHighlights } from "@/components/location/location-highlights";
 import { LocationGeneralInfoSection } from "@/components/location/location-general-info";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
-import { getLocationBySlug } from "@/lib/location-mock";
+import { getLocationPageBySlug } from "@/api/location/location.api";
+import { toLocationCrumbs, toLocationData, toNearbyPlaces } from "@/lib/location-content";
 import { MOCK_FEATURED_TREKS } from "@/lib/featured-treks-mock";
-import { MOCK_NEARBY_PLACES } from "@/lib/nearby-places-mock";
 import Divider from "@repo/ui/components/divider";
 
 interface LocationPageProps {
@@ -23,34 +23,39 @@ interface LocationPageProps {
 
 export async function generateMetadata({ params }: LocationPageProps): Promise<Metadata> {
   const { locationSlug } = await params;
-  const location = getLocationBySlug(locationSlug);
+  const page = await getLocationPageBySlug(locationSlug);
 
-  if (!location) {
+  if (!page) {
     return { title: "Location not found | Scoutripper" };
   }
+
+  const location = toLocationData(page);
 
   return {
     title: `${location.name} | Scoutripper`,
     description: location.tagline,
+    alternates: { canonical: `/location/${page.slug}` },
   };
 }
 
 export default async function LocationPage({ params }: LocationPageProps) {
   const { locationSlug } = await params;
-  const location = getLocationBySlug(locationSlug);
+  const page = await getLocationPageBySlug(locationSlug);
 
-  if (!location) {
+  if (!page) {
     notFound();
   }
 
-  // A location can't be "nearby" to itself.
-  const nearbyPlaces = MOCK_NEARBY_PLACES.filter((place) => place.slug !== location.slug);
+  const location = toLocationData(page);
+  const nearbyPlaces = toNearbyPlaces(page.nearbyPlaces);
+  // Parent levels link to their own pages; the last crumb is this location.
+  const crumbs = toLocationCrumbs(page.ancestors.slice(0, -1));
 
   return (
     <div>
       <Navbar />
       <main>
-        <Breadcrumb items={[{ label: location.name }]} />
+        <Breadcrumb items={[...crumbs, { label: location.name }]} />
 
         <div className="max-w-360 pt-4 px-4 sm:px-6 lg:px-8 mx-auto">
           <LocationHero slug={location.slug} name={location.name} tagline={location.tagline} heroImage={location.heroImage} />

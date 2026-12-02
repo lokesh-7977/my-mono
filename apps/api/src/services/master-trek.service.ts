@@ -1,3 +1,5 @@
+import { getLocationContextService } from "./location.service.js";
+import type { LocationContext } from "../types/location.js";
 import {
   findLocationById,
   createActivity,
@@ -117,6 +119,8 @@ export const createMasterTrek = async (
             route.ascentTime,
           descentTime:
             route.descentTime,
+          ascentDistanceKm: route.ascentDistanceKm,
+          descentDistanceKm: route.descentDistanceKm,
           startPoint:
             route.startPoint,
           endPoint:
@@ -156,6 +160,11 @@ export const createMasterTrek = async (
         description:
           data.description,
         tagline: data.tagline,
+        summary: data.summary ?? null,
+        highlights: data.highlights ?? [],
+        isFeatured: data.isFeatured ?? false,
+        featuredRank: data.featuredRank ?? null,
+        featuredUpdatedAt: data.isFeatured ? new Date() : null,
 
         difficulty:
           data.difficulty,
@@ -407,6 +416,8 @@ export const updateMasterTrekService = async (
                   route.ascentTime,
                 descentTime:
                   route.descentTime,
+                ascentDistanceKm: route.ascentDistanceKm,
+                descentDistanceKm: route.descentDistanceKm,
                 startPoint:
                   route.startPoint,
                 endPoint:
@@ -431,6 +442,9 @@ export const updateMasterTrekService = async (
         trekId,
         {
           ...trekData,
+          ...(trekData.isFeatured !== undefined && {
+            featuredUpdatedAt: new Date(),
+          }),
 
            ...(data.name !== undefined &&
         data.name !== existing.name && {
@@ -724,7 +738,7 @@ export const getAllMasterTreksUserService = async (
 
 export const getMasterTrekBySlugUserService = async (
   slug: string,
-): Promise<MasterTrekUserResponse> => {
+): Promise<MasterTrekUserResponse & LocationContext> => {
   const trek = await getMasterTrekBySlugUser(slug);
 
   if (!trek || trek.status !== "ACTIVE") {
@@ -759,16 +773,19 @@ export const getMasterTrekBySlugUserService = async (
     }
   }
 
+  const locationContext = await getLocationContextService(trek.locationId);
+
   return {
     ...trek,
     startingPrice,
     currency,
+    ...locationContext,
   };
 };
 
 export const getMasterTrekByIdUserService = async (
   trekId: string,
-): Promise<MasterTrekUserResponse> => {
+): Promise<MasterTrekUserResponse & LocationContext> => {
   const trek = await getMasterTrekByIdUser(trekId);
 
   if (!trek) {
@@ -803,9 +820,12 @@ export const getMasterTrekByIdUserService = async (
     }
   }
 
+  const locationContext = await getLocationContextService(trek.locationId);
+
   return {
     ...trek,
     startingPrice,
     currency,
+    ...locationContext,
   };
 };

@@ -1,6 +1,6 @@
 # Packages for a master trek — list + filters, review checklist for backend
 
-**Status:** Proposal, pending backend review. Frontend is currently unblocked by a hardcoded mock (see "Frontend workaround" below) so UI work isn't waiting on this.
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before adding any master-trek-scoped package listing.
 
@@ -109,3 +109,16 @@ The trek page carousel now uses the `packages[]` array embedded in the trek resp
 The homepage "Popular Upcoming Departures" carousel still uses mock data, since that is a different cross-trek endpoint (`GET /package/upcoming-departures`).
 
 The "View All" button and `booking-cta.tsx`'s "Check All Options" button still have no destination. Once the endpoint in §3 exists: swap `getTrekPackageCards(trek)` for a call to it (server-side, in parallel with the trek fetch), and give both buttons a target, presumably a new `/trek/{trekSlug}/packages` listing route that calls the same endpoint with the filter UI from §3. That listing page does not exist yet and is not scoped here beyond needing to exist.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Which packages are "featured" on the trek page | No separate flag: the carousel calls the same endpoint with the default sort (most booked) and a small `limit`. |
+| 2. Route shape | New path `GET /api/package/master-trek/{masterTrekId}`, sibling of `/package/location/{locationId}`; `/package/search` is unchanged. |
+| 3. Sort values and default | `bookings_desc` (default), `price_asc`, `price_desc`, `rating_desc`, `newest`. |
+| 4. Rating rollup | Per-package average of review ratings, computed live. |
+| 5. Zero reviews / zero bookings | Ranked last (ties by newest). Excluded only when `minRating` or a price filter is set. |
+| 6. Carousel response | Same full card response (lists are small). |
+
+Booking counts reuse the rollup from popular-treks-checklist.md (`services/booking-stats.service.ts`). Card includes guide name/avatar and next departure date. API report #95.

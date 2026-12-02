@@ -1,3 +1,12 @@
+import { getBookingCounts } from "./booking-stats.service.js";
+import {
+  mostPopularPackageIds,
+  resolvePackageTags,
+  tagFactsFor,
+  type StoredTag,
+} from "./package-tags.service.js";
+import { getGuideProfileService } from "./guide-profile.service.js";
+import { getLocationContextService } from "./location.service.js";
 import type { Difficulty } from "@mono/database";
 import {
   addPackageItineraryDay,
@@ -318,11 +327,24 @@ export const createPackageItineraryService = async (
     );
   }
 
+  // Prefill ascent/descent from the route template; keep anything the vendor
+  // already set (package-ascent-descent-stats-checklist.md §4.2).
+  const stats: Record<string, number | string> = {};
+  for (const key of ["ascentDistanceKm", "ascentTime", "descentDistanceKm", "descentTime"] as const) {
+    const fromRoute = (route as Record<string, unknown>)[key];
+    const current = (existingPackage as Record<string, unknown>)[key];
+    if ((current === null || current === undefined) && fromRoute !== null && fromRoute !== undefined) {
+      stats[key] = fromRoute as number | string;
+    }
+  }
+
+
   const result =
     await createPackageItinerary(
       packageId,
       input.routeId,
       input.days,
+      stats,
     );
 
   if (!result) {
@@ -1166,7 +1188,8 @@ export const publishPackageService = async (
     );
   }
 
-  return publishPackage(packageId);
+  // First publish starts the "New" badge window; re-publishing keeps it.
+  return publishPackage(packageId, !existingPackage.publishedAt);
 };
 
 export const deactivatePackageService = async (
@@ -1396,6 +1419,35 @@ export const getPublicPackageDetailService = async (
     throw new CustomError("Package not found", 404);
   }
 
+  const guideProfile = await getGuideProfileService(pkg.createdBy.id);
+
+  const { byPackage } = await getBookingCounts();
+  const packageReviews = (pkg as { reviews?: { rating: number }[] }).reviews ?? [];
+  const packageRating = packageReviews.length
+    ? Math.round((packageReviews.reduce((sum, r) => sum + r.rating, 0) / packageReviews.length) * 10) / 10
+    : null;
+  const tags = resolvePackageTags(
+    tagFactsFor(
+      {
+        route: pkg.route ?? null,
+        durationDays: pkg.durationDays ?? null,
+        publishedAt: pkg.publishedAt ?? null,
+        tags: pkg.tags as unknown as StoredTag[],
+      },
+      {
+        beginnerFriendly: pkg.masterTrek?.beginnerFriendly ?? false,
+        nextDepartureSeats: pkg.schedules[0]?.availableSeats ?? null,
+        rating: packageRating,
+        reviewCount: packageReviews.length,
+        isMostPopular: mostPopularPackageIds(byPackage).has(pkg.id),
+      },
+    ),
+  );
+
+  const locationContext = await getLocationContextService(
+    pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
+  );
+
 
    const getScheduleDisplayPrice = (schedule: {
   price: number | null;
@@ -1488,14 +1540,22 @@ export const getPublicPackageDetailService = async (
     durationDays: pkg.durationDays,
     distanceKm: pkg.distanceKm,
 
+    // For team packages the guide is the member who created the package.
     trekLeader: {
       id: pkg.createdBy.id,
       name: pkg.createdBy.name,
       avatarUrl: pkg.createdBy.avatarUrl,
+      ...guideProfile,
     },
 
     itineraryDays: pkg.itineraryDays,
 
+    highlights: pkg.highlights,
+    tags,
+    ascentDistanceKm: pkg.ascentDistanceKm ?? null,
+    ascentTime: pkg.ascentTime ?? null,
+    descentDistanceKm: pkg.descentDistanceKm ?? null,
+    descentTime: pkg.descentTime ?? null,
     inclusions: pkg.inclusions,
     exclusions: pkg.exclusions,
     packingList: pkg.packingList,
@@ -1526,6 +1586,8 @@ export const getPublicPackageDetailService = async (
     },
 
     nearbyPlaces,
+
+    ...locationContext,
 
     startingPrice,
     currency: firstSchedule?.currency ?? null,

@@ -55,3 +55,73 @@ export const getLocationChildren = async (
     },
   });
 };
+
+// --- Location pages (apps/docs/checklists/location) -------------------------
+
+const locationCardSelect = {
+  id: true,
+  name: true,
+  type: true,
+  parentId: true,
+  slug: true,
+  tagline: true,
+  heroImageUrl: true,
+  overview: true,
+  backdropTitle: true,
+  backdrop: true,
+  highlights: true,
+  generalInfo: true,
+  latitude: true,
+  longitude: true,
+} as const;
+
+export const findLocationBySlug = async (slug: string) => {
+  return prisma.location.findUnique({
+    where: { slug },
+  });
+};
+
+export const findLocationsByParentId = async (
+  parentId: string,
+  take: number = 300,
+) => {
+  return prisma.location.findMany({
+    where: { parentId },
+    orderBy: { name: "asc" },
+    take,
+    select: locationCardSelect,
+  });
+};
+
+export const findActiveTreksByLocationIds = async (
+  locationIds: string[],
+  limit: number,
+) => {
+  return prisma.masterTrek.findMany({
+    where: {
+      locationId: { in: locationIds },
+      status: "ACTIVE",
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      coverImageUrl: true,
+      difficulty: true,
+      durationDays: true,
+      location: { select: { name: true } },
+    },
+  });
+};
+
+export const updateLocationContent = async (
+  locationId: string,
+  data: Record<string, unknown>,
+) => {
+  return prisma.location.update({
+    where: { id: locationId },
+    data,
+  });
+};

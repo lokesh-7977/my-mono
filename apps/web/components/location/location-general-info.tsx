@@ -1,4 +1,4 @@
-import type { LocationGeneralInfo } from "@/lib/location-mock";
+import type { LocationGeneralInfo } from "@/lib/location-content";
 
 interface LocationGeneralInfoProps {
   info: LocationGeneralInfo[];

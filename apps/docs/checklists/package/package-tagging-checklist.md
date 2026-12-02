@@ -1,6 +1,6 @@
 # Package tagging system — backend checklist
 
-**Status:** Discussion draft, pending backend and product review. Nothing is built; the package page header currently builds a few chips from existing data (see §2).
+**Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team and product, before adding any tag or badge field to `Package`.
 
@@ -104,3 +104,17 @@ Add a `tag` query parameter (slug, repeatable) to the package list and search en
 ## 6. Frontend workaround
 
 None needed. `PackageHeader` already accepts a plain `badges: string[]`, built today from derived data. Once the API returns the resolved `tags` array (§4.3), the page passes the labels straight in, and the same array can feed the package card.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Which tags at launch | No vocabulary is seeded. Admins create tags through `POST /api/tag`; the four chips in the design are covered by derived facts (route, beginner-friendly, duration), computed badges (Most Popular, Top Rated, New, Almost Full), and vendor/platform tags chosen from that vocabulary. |
+| 2. Tags vs activities | Separate. `Tag` is a new managed model with `kind` VENDOR / PLATFORM; `Activity` stays on the master trek. "Beginner Friendly" is still derived from the trek flag, and the location chip stays page-level derived data, not a stored tag. |
+| 3. Who can create new tags | Admin only: `POST /api/tag`, `PATCH /api/tag/{id}`, and `PUT /api/tag/package/{packageId}/platform`. Vendors read the allowed list with `GET /api/tag?assignable=true` and set their own tags with `PUT /api/package/{id}/tags`. Vendors cannot propose new vocabulary. |
+| 4. Computed badge rules | **Most Popular**: top 10% (at least one) of packages with 3+ CONFIRMED/COMPLETED bookings in the last 90 days, reusing the booking rollup. **Top Rated**: average 4.5+ with at least 5 reviews. **New**: within 30 days of first publication; `publishedAt` is stamped once on first publish and preserved on re-publish. **Almost Full**: the next open departure has 1–5 seats left. The "Limited seats" threshold moved from the frontend to the backend. |
+| 5. Display cap and order | The backend orders platform → computed → vendor → derived and caps the list at 8 on the package detail and 3 on package cards, so the header and card agree. |
+| 6. Route chip | Derived from the package's existing `route.name`, returned as `{ key: "route", ... }`. Nothing new is stored on the package for it. |
+| 7. Platform vs vendor boundary | PLATFORM tags are forced `vendorAssignable: false` on create and update. The vendor setter rejects unknown, inactive, platform or non-assignable slugs with 400 and keeps existing platform badges; the admin setter keeps vendor tags. |
+
+Public package detail (#61) and trek package cards (#95) return `tags: { key, label, source }[]`. `GET /api/package/master-trek/{masterTrekId}` also accepts repeatable `?tag=<slug>` and matches a package if it has any of those active vendor or platform tags.

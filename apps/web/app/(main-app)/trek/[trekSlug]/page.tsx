@@ -18,8 +18,7 @@ import BookingCTA from "@/components/trek/trek-details/booking-cta";
 import NeedHelpCard from "@/components/shared/need-help-card";
 import { TrekGallery } from "@/components/trek/trek-gallery";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
-import { MOCK_NEARBY_PLACES } from "@/lib/nearby-places-mock";
-import { getLocationAncestorCrumbs } from "@/lib/location-ancestor-mock";
+import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { getTrekBySlug } from "@/api/trek/trek.api";
 import { getTrekSummary } from "@/lib/trek-summary-mock";
 import { getTrekPackageCards } from "@/lib/trek-package-cards";
@@ -70,7 +69,7 @@ export default async function TrekPage({ params }: TrekPageProps) {
                 <Breadcrumb
                     items={[
                         { label: "Treks", href: "/treks" },
-                        ...getLocationAncestorCrumbs(trek.location),
+                        ...toLocationCrumbs(trek.locationAncestors),
                         { label: trek.name },
                     ]}
                     backHref="/treks"
@@ -122,7 +121,11 @@ export default async function TrekPage({ params }: TrekPageProps) {
                 )}
                 <TrekInfoSections
                     trekName={trek.name}
-                    howToReach={trek.howToReach}
+                    howToReach={
+                        trek.howToReach.length
+                            ? trek.howToReach.map((option) => `${option.mode}: ${option.description}`).join("\n\n")
+                            : null
+                    }
                     permitInfo={trek.permitInfo}
                     difficulty={trek.difficulty}
                 />
@@ -138,7 +141,7 @@ export default async function TrekPage({ params }: TrekPageProps) {
                     faqs={trek.faqs.map((faq) => ({ question: faq.question, answer: faq.answer }))}
                 />
                 <Divider />
-                <NearbyPlaces places={MOCK_NEARBY_PLACES} />
+                <NearbyPlaces places={toNearbyPlaces(trek.nearbyLocations)} />
                 <FeaturedTreks />
             </main>
             <Footer />

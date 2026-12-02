@@ -1,9 +1,9 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
-import { CreateMasterTrekSchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
+import { CreateMasterTrekSchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
 
 
-import { createMasterTrek, deleteMasterTrek, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek } from "../controllers/master-trek.controller.js";
+import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getPopularTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek, getTrekWeatherController, recomputeClimateProfileController } from "../controllers/master-trek.controller.js";
 
 import {authMiddleware,requireRole} from "../middlewares/auth.middleware.js"
 
@@ -28,6 +28,44 @@ const SuccessSchema = z
 
 
 
+
+// Registered first: Hono matches in registration order, and /public/{id}
+// would otherwise treat "featured" as a trek id.
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/public/featured",
+    tags: ["Master Trek"],
+    summary: "Featured treks (public)",
+    description:
+      "Admin-curated treks for the homepage and trek page. Ordered by featuredRank, then most recently featured. Padded with the newest active treks when fewer are featured than requested.",
+    request: { query: TrekCardListQuerySchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Featured treks fetched successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid limit" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to fetch featured treks" },
+    },
+  }),
+  getFeaturedTreksController as any,
+);
+
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/public/popular",
+    tags: ["Master Trek"],
+    summary: "Popular treks (public)",
+    description:
+      "Most booked treks: CONFIRMED and COMPLETED bookings in the last 90 days, summed across all vendors' packages. Treks need at least 3 such bookings; the list can be shorter than limit or empty.",
+    request: { query: TrekCardListQuerySchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Popular treks fetched successfully" },
+      400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid limit" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to fetch popular treks" },
+    },
+  }),
+  getPopularTreksController as any,
+);
 
 MasterTrekRoutes.openapi(
   createRoute({
@@ -654,6 +692,37 @@ MasterTrekRoutes.openapi(
   getMasterTrekBySlugUser as any,
 );
 
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/public/slug/{slug}/weather",
+    tags: ["Trek"],
+    summary: "Get weather conditions for a trek",
+    description:
+      "Stored climate profile plus a cached live snapshot. climate and current are independently nullable; provider failures never fail the request.",
+    request: {
+      params: z.object({
+        slug: z.string().min(1).openapi({ example: "kedarkantha-trek" }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { "application/json": { schema: SuccessSchema } },
+        description: "Weather fetched successfully",
+      },
+      404: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Trek not found",
+      },
+      500: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Failed to fetch weather",
+      },
+    },
+  }),
+  getTrekWeatherController as any,
+);
+
 
 
 MasterTrekRoutes.openapi(
@@ -773,4 +842,49 @@ MasterTrekRoutes.openapi(
   }),
 
   getMasterTrekByIdAdmin as any,
+);
+
+MasterTrekRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/{id}/climate-profile/recompute",
+    tags: ["Trek"],
+    summary: "Recompute a trek's climate profile (admin)",
+    description:
+      "Fetches historical weather for the trek's coordinates, stores monthly averages, ideal window and risk scores. Run once when coordinates are set and after they change.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: z.object({
+        id: z.string().min(1).openapi({ example: "01a06b03-00bf-790e-937b-32ec6617b322" }),
+      }),
+    },
+    responses: {
+      200: {
+        content: { "application/json": { schema: SuccessSchema } },
+        description: "Climate profile recomputed successfully",
+      },
+      400: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Trek has no coordinates",
+      },
+      401: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Unauthorized",
+      },
+      403: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Forbidden - admin only",
+      },
+      404: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Trek not found",
+      },
+      502: {
+        content: { "application/json": { schema: ErrorSchema } },
+        description: "Weather provider unavailable",
+      },
+    },
+    middleware: [authMiddleware, requireRole("ADMIN")],
+  }),
+  recomputeClimateProfileController as any,
 );

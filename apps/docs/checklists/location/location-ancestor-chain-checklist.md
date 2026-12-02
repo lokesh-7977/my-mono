@@ -1,6 +1,6 @@
 # Generic location ancestor-chain lookup — review checklist for backend
 
-**Status:** Proposal, pending backend review. Frontend is currently unblocked by a small per-record mock (see "Frontend workaround" below) so UI work isn't waiting on this.
+**Status:** Implemented (branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team, before wiring any feature's response to the `Location` hierarchy.
 
@@ -59,3 +59,16 @@ Then, each consumer attaches it where it's actually needed:
 ## 6. Frontend workaround
 
 `apps/web/lib/trek-breadcrumb-mock.ts` adds one parent level (state) above whatever single district-level location name the real trek API already returns, for the handful of districts currently seeded — explicitly as a stand-in for the real per-record walk, not as a claim that every trek has (or should have) exactly two levels. A trek whose district isn't in that small map falls back to a one-level breadcrumb, which is the same "handle whatever depth exists" behavior this doc asks the real implementation to guarantee. `components/shared/breadcrumb.tsx` already takes an arbitrary-length `items` list, so no frontend rework is needed beyond passing in the real chain once it exists.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Reusable function | `resolveLocationAncestors(locationId)` in `apps/api/src/services/location.service.ts`, plus `getLocationContextService(locationId)` that returns ancestors and nearby locations together. |
+| 2. Variable length | Yes: 0 to N items, never a fixed depth. Missing or unknown `locationId` gives `[]`. Cycles stop after 10 levels. |
+| 3. LGD seed | Kept as reference data an admin may link to; nothing requires linking at the deepest level. |
+| 4. Include the record's own location | Yes, as the last element. The chain runs top level first. |
+
+**Where it rides:** `locationAncestors` on trek detail (by slug and by id) and package detail responses; `ancestors` on the location page response. `GET /api/location/{id}` is unchanged (its `breadcrumb` keeps its old self-first order).
+
+**Frontend:** `lib/location-ancestor-mock.ts` is gone; trek, package and location pages build breadcrumbs with `toLocationCrumbs()` in `lib/location-content.ts`. Levels without a slug render as plain text.

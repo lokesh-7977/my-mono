@@ -226,10 +226,18 @@ export const findMasterTrekRoutes = async (
   });
 };
 
+export type PackageTrailStats = {
+  ascentDistanceKm?: number | null;
+  ascentTime?: string | null;
+  descentDistanceKm?: number | null;
+  descentTime?: string | null;
+};
+
 export const createPackageItinerary = async (
   packageId: string,
   routeId: string,
   days: CreatePackageItineraryInput["days"],
+  stats: PackageTrailStats = {},
 ) => {
   return prisma.$transaction(async (tx) => {
 
@@ -244,6 +252,7 @@ export const createPackageItinerary = async (
         id: routeId,
       },
     },
+    ...stats,
   },
 });
 
@@ -489,6 +498,10 @@ export const findRouteForMasterTrek = async (
     },
     select: {
       id: true,
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
     },
   });
 };
@@ -504,6 +517,9 @@ export const updatePackageInclusions = async (
     },
 
     data: {
+      ...(data.highlights !== undefined && {
+        highlights: data.highlights,
+      }),
       ...(data.inclusions !== undefined && {
         inclusions: data.inclusions,
       }),
@@ -524,6 +540,7 @@ export const updatePackageInclusions = async (
 
     select: {
       id: true,
+      highlights: true,
 
       inclusions: true,
       exclusions: true,
@@ -810,6 +827,7 @@ export const findPackageForPublish = async (
 
 export const publishPackage = async (
   packageId: string,
+  stampPublishedAt: boolean = false,
 ) => {
   return prisma.package.update({
     where: {
@@ -817,6 +835,7 @@ export const publishPackage = async (
     },
     data: {
       status: "PUBLISHED",
+      ...(stampPublishedAt && { publishedAt: new Date() }),
     },
     select: {
       id: true,
@@ -1152,6 +1171,15 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
+      highlights: true,
+      publishedAt: true,
+      route: { select: { name: true } },
+      tags: { select: { slug: true, label: true, kind: true, isActive: true } },
+      reviews: { select: { rating: true } },
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
 
       title: true,
       description: true,
@@ -1251,6 +1279,7 @@ export const findPublicPackageDetail = async (
       masterTrek: {
         select: {
           name: true,
+          locationId: true,
 
           overview: true,
           howToReach: true,

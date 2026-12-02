@@ -1,6 +1,6 @@
 # Location detail page — content & data structure, review checklist for backend
 
-**Status:** Proposal, pending backend review. Frontend is currently unblocked by a full static mock (see "Frontend workaround" below) so UI work isn't waiting on this.
+**Status:** Implemented (branch `feat/location-pages`). Decisions below in "Resolution".
 
 **Audience:** Backend team. `Location` today is a bare admin-curated hierarchy node (id, name, type, parent) — this doc covers what it's missing to support its own detail page, `/location/{slug}`.
 
@@ -107,3 +107,18 @@ The mock's `experiences` array (short-duration bookable activities tied to a loc
 ## 6. Frontend workaround
 
 `apps/web/lib/location-mock.ts` is a full static mock: one fully-written location (Himachal Pradesh) plus a `genericLocation()` placeholder generator reused for every other location currently linked from breadcrumbs or the homepage. This is a stand-in for the entire feature in this doc, not a demonstration of per-location admin curation — every `genericLocation()` call produces near-identical copy with the location's name substituted in. `apps/web/app/(main-app)/location/[locationSlug]/page.tsx` and its section components (`LocationHero`, `LocationOverview`, `LocationBackdrop`, `LocationHighlights`, `LocationGeneralInfoSection`) already consume this shape directly, so once a real endpoint exists, the swap is replacing `getLocationBySlug()` with a real fetch — no component rework needed as long as the response shape matches (or the fetch layer adapts it to match) `LocationData`.
+
+## Resolution
+
+| Open question | Decision |
+|---|---|
+| 1. Fields on `Location` or a separate content model | On `Location`. `highlights` and `generalInfo` are embedded types (`LocationHighlight`, `LocationGeneralInfo`). Also added `latitude`/`longitude` for nearby ranking. |
+| 2. Slug | Generated from the name; on a clash the parent name is added (`aurangabad-bihar`), then the type, then an id suffix. Admins can change it via `PATCH /api/location/{id}`. `apps/api/src/utils/location-slug.ts`. Existing rows: `pnpm --filter api backfill:location-slugs` **before** `prisma db push` (MongoDB rejects the unique index while rows have no slug). |
+| 3. Rich text | Plain string, paragraphs separated by a blank line. |
+| 4. Fallback | API returns `null` for unset fields plus `isCurated: false`; the web app fills in placeholder copy (`apps/web/lib/location-content.ts`). |
+| 5. Popular treks | Built on the nearby lookup: ACTIVE treks linked to the location, its direct children (so a state page shows its districts' treks), or its nearby locations. Returned as `popularTreks` (max 8). The web carousel still uses the featured-treks mock until trek cards get price/rating (see `../master-trek/popular-treks-checklist.md`). |
+| 6. Experiences | Out of scope; `experiences` is always `[]`. |
+
+**Endpoints:** `GET /api/location/slug/{slug}` (public page data) and `PATCH /api/location/{id}` (admin). API report #91 and #92.
+
+**Content:** the Himachal Pradesh copy that used to live in the web mock is in `apps/api/src/scripts/data/location-content.json`; load it with `pnpm --filter api seed:location-content`.

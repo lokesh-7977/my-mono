@@ -14,13 +14,12 @@ import { PackageInfoSections } from "@/components/trek/package-details/package-i
 import { FitnessSafetySections } from "@/components/trek/package-details/fitness-safety-sections";
 import BookingWidget from "@/components/trek/package-details/booking-widget";
 import { getPackageById } from "@/api/package/package.api";
-import { getLocationAncestorCrumbs } from "@/lib/location-ancestor-mock";
+import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { getAscentDescent } from "@/lib/package-ascent-descent-mock";
 import { getGuideProfile } from "@/lib/package-guide-mock";
 import { getPackageHighlights } from "@/lib/package-highlights-mock";
 import { PackageProvider } from "@/components/trek/package-details/package-provider";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
-import { MOCK_NEARBY_PLACES } from "@/lib/nearby-places-mock";
 import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
 
 interface TrekPackagePageProps {
@@ -72,7 +71,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                 <Breadcrumb
                     items={[
                         { label: "Treks", href: "/treks" },
-                        ...getLocationAncestorCrumbs(pkg.location),
+                        ...toLocationCrumbs(pkg.locationAncestors),
                         { label: pkg.trekInfo.name, href: `/trek/${trekSlug}` },
                         { label: title },
                     ]}
@@ -133,7 +132,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                     difficulty={pkg.difficulty ?? undefined}
                 />
                 <Divider />
-                <NearbyPlaces places={MOCK_NEARBY_PLACES} />
+                <NearbyPlaces places={toNearbyPlaces(pkg.nearbyLocations)} />
                 <FeaturedTreks />
             </main>
             <Footer />

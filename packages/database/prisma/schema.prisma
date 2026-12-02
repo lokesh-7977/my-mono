@@ -80,6 +80,12 @@ enum ScheduleType {
   FLEXIBLE
 }
 
+enum WeatherRiskLevel {
+  LOW
+  MODERATE
+  HIGH
+}
+
 enum DepositType {
   PERCENTAGE
   FIXED
@@ -193,6 +199,7 @@ teamInvitations     TeamInvitation[] @relation("TeamInvitedUser")
 sentTeamInvitations TeamInvitation[] @relation("TeamInviter")
   media               Media[]
   reviews             Review[]
+  enquiries          PackageEnquiry[]
 }
 
 model VendorProfile {
@@ -396,6 +403,17 @@ model UserBadge {
   @@unique([userId, badgeId])
 }
 
+type LocationHighlight {
+  title       String
+  description String
+}
+
+type LocationGeneralInfo {
+  label       String
+  title       String
+  description String
+}
+
 model Location {
   id   String       @id @map("_id")
   name String
@@ -405,6 +423,19 @@ model Location {
   localBodyType String?
 
   parentId String?
+
+  // Page content (see apps/docs/checklists/location). All optional: most rows are
+  // only hierarchy nodes and never get a written page.
+  slug          String?               @unique
+  tagline       String?
+  heroImageUrl  String?
+  overview      String?
+  backdropTitle String?
+  backdrop      String?
+  highlights    LocationHighlight[]
+  generalInfo   LocationGeneralInfo[]
+  latitude      Float?
+  longitude     Float?
 
   parent Location? @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -443,6 +474,28 @@ model Review {
   booking PackageBooking @relation(fields: [bookingId], references: [id])
 }
 
+type TransportOption {
+  mode        String // free text, e.g. "By Train", "By Shared Jeep"
+  description String
+}
+
+type MonthlyClimate {
+  month    Int
+  avgHighC Float
+  avgLowC  Float
+  precipMm Float?
+}
+
+type ClimateProfile {
+  idealWindow     String
+  primeWindowNote String?
+  snowRisk        WeatherRiskLevel
+  rainRisk        WeatherRiskLevel
+  monthly         MonthlyClimate[]
+  computedAt      DateTime
+  sourceYears     Int[]
+}
+
 model MasterTrek {
   id String @id @map("_id")
 
@@ -451,6 +504,13 @@ model MasterTrek {
   shortDescription String?
   description      String
   tagline          String?
+  summary       String?  // highlighted callout in the overview modal (trek-summary-checklist.md)
+  highlights    String[] // trek page Highlights section (trek-highlights-checklist.md)
+
+  // Admin-curated "Featured Treks" (featured-treks-checklist.md)
+  isFeatured        Boolean   @default(false)
+  featuredRank      Int?
+  featuredUpdatedAt DateTime?
 
   difficulty     Difficulty
   durationDays   Int
@@ -466,8 +526,10 @@ model MasterTrek {
   bestSeason       String?
   beginnerFriendly Boolean @default(false)
 
+  climateProfile ClimateProfile?
+
   overview           String?
-  howToReach         String?
+  howToReach         TransportOption[] // ordered list (how-to-reach-data-structure-checklist.md)
   fitnessInfo        String?
   safetyInfo         String?
   permitInfo         String?
@@ -522,6 +584,8 @@ model TrekRoute {
   elevationGain Float?
   ascentTime    String?
   descentTime   String?
+  ascentDistanceKm  Float?
+  descentDistanceKm Float?
 
   startPoint String?
   endPoint   String?
@@ -630,6 +694,19 @@ model Package {
   inclusions  String[]
   exclusions  String[]
   packingList String[]
+  highlights      String[] // vendor-written highlights (package-highlights-checklist.md)
+
+  // Ascent/descent stat cards; prefilled from the route, vendor-editable
+  // (package-ascent-descent-stats-checklist.md)
+  ascentDistanceKm  Float?
+  ascentTime        String?
+  descentDistanceKm Float?
+  descentTime       String?
+
+  publishedAt DateTime? // set when first published; drives the "New" badge
+
+  tagIds String[]
+  tags   Tag[]    @relation(fields: [tagIds], references: [id])
 
   fitnessAndExperienceRequirement String?
 
@@ -655,6 +732,7 @@ model Package {
 
   location Location? @relation(fields: [locationId], references: [id])
   reviews  Review[]
+  enquiries PackageEnquiry[]
 }
 
 model PackageItineraryDay {

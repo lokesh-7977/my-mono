@@ -442,6 +442,73 @@ Status Code: 404
 
 Read-only database query. 
 
+### **91. Get Location Page by Slug**
+
+**Method: GET**
+
+**Endpoint: /api/location/slug/{slug}**
+
+**Purpose:** Everything the web `/location/{slug}` page needs in one call. Content fields are `null` when nobody has written them yet (`isCurated: false`); the page shows placeholder copy for those. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None
+
+**Path Parameters:** slug (string, required), e.g. `himachal-pradesh`
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Location page fetched successfully", "data": { "id": "STATE:2", "slug": "himachal-pradesh", "name": "Himachal Pradesh", "type": "STATE", "isCurated": true, "tagline": "Treks, hidden villages, travel guides, and unforgettable experiences across Himachal Pradesh", "heroImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/beauty-of-hampta-pass-trek.jpg", "overview": "Himachal Pradesh sits in the western Himalaya...", "backdropTitle": "Backdrop", "backdrop": "Long before trekking routes...", "highlights": [ { "title": "High passes", "description": "Hampta, Pin Parvati and Bhaba." } ], "generalInfo": [ { "label": "01", "title": "Climate & Clothing", "description": "Pack for cold nights above 3,000 m." } ], "latitude": 31.1048, "longitude": 77.1734, "ancestors": [ { "id": "COUNTRY:IN", "name": "India", "type": "COUNTRY", "slug": "india" }, { "id": "STATE:2", "name": "Himachal Pradesh", "type": "STATE", "slug": "himachal-pradesh" } ], "nearbyPlaces": [ { "id": "STATE:5", "name": "Uttarakhand", "slug": "uttarakhand", "type": "STATE", "heroImageUrl": null, "parentName": "India" } ], "popularTreks": [ { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "Hampta Pass Trek", "slug": "hampta-pass-trek", "coverImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/cover.jpg", "difficulty": "MODERATE", "durationDays": 5, "locationName": "Kullu" } ], "experiences": [] } }
+
+**Field notes:** `ancestors` runs from the top level down to this location (any length). `nearbyPlaces` (up to 8) are siblings under the same parent, closest first when coordinates exist, then the parent's siblings. `popularTreks` (up to 8) are ACTIVE treks linked to this location, its direct children, or its nearby locations. `experiences` is always empty for now.
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|404|Location not found (no location with this slug)|location.service.ts|
+|500|Failed to fetch location page|location.controller.ts|
+
+### **92. Update Location Page Content**
+
+**Method: PATCH**
+
+**Endpoint: /api/location/{id}**
+
+**Purpose:** Lets an admin set a location's slug and page content. All fields optional; send `null` to clear a text field. **Authentication:** Required **Authorization / Role:** ADMIN **Middleware:** authMiddleware, requireRole("ADMIN")
+
+**Path Parameters:** id (string, required), e.g. `STATE:2`
+
+#### **Request Body**
+
+{ "slug": "himachal-pradesh", "tagline": "Treks, hidden villages and travel guides across Himachal Pradesh", "heroImageUrl": "https://images.scoutripper.com/locations/himachal-pradesh.jpg", "overview": "Himachal Pradesh sits in the western Himalaya...", "highlights": [ { "title": "High passes", "description": "Hampta, Pin Parvati and Bhaba." } ], "generalInfo": [ { "label": "Best time", "title": "May – October", "description": "Snow closes most passes in winter." } ], "latitude": 31.1048, "longitude": 77.1734 }
+
+#### **Request Fields**
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|slug|string|No|Lowercase letters, numbers, single hyphens; max 120; unique|URL name of the location page|
+|tagline|string|No|Max 200; nullable|One-line summary under the title|
+|heroImageUrl|string|No|Valid URL; nullable|Page header image|
+|overview|string|No|Max 10000; nullable; blank line between paragraphs|"What to know" text|
+|backdropTitle|string|No|Max 200; nullable|Backdrop section heading|
+|backdrop|string|No|Max 10000; nullable; blank line between paragraphs|History and context text|
+|highlights|array|No|Max 20 items of { title, description }|Highlight cards|
+|generalInfo|array|No|Max 20 items of { label, title, description }|General info rows|
+|latitude|number|No|-90 to 90; nullable|Used to rank nearby locations by distance|
+|longitude|number|No|-180 to 180; nullable|Used to rank nearby locations by distance|
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Location content updated successfully", "data": { "id": "STATE:2", "slug": "himachal-pradesh", "tagline": "Treks, hidden villages and travel guides across Himachal Pradesh" } }
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid content (bad slug format, image URL or coordinates)|Zod Validator|
+|401|Unauthorized|auth.middleware.ts|
+|403|Forbidden - Insufficient permissions|auth.middleware.ts|
+|404|Location not found|location.service.ts|
+|409|Slug is already used by another location|location.service.ts|
+|500|Failed to update location content|location.controller.ts|
+
 ## **Section 3: Master Trek APIs** 
 
 Mounted Base Path: /api/master-trek (via MasterTrekRoutes in 
@@ -466,7 +533,7 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 
 **Headers: Authorization:** Bearer <accessToken> (Required) Content-Type: application/json (Required) **Path Parameters** None **Query Parameters** None **Request Body** 
 
-{ "name": "Kedarkantha Trek", "shortDescription": "Classic winter snow trek in Uttarakhand", "description": "Comprehensive guide through pine forests and summit ridges...", "tagline": "The Queen of Winter Treks", "difficulty": "EASY", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 1, "locationId": "LOC:SANKRI", "latitude": 31.074, "longitude": 78.182, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "Detailed overview...", "howToReach": "Drive from Dehradun to Sankri...", "fitnessInfo": "Basic cardio fitness required...", "safetyInfo": "Acclimatization guidelines...", "permitInfo": "Forest entry permits required at Sankri...", "sustainabilityInfo": "Leave No Trace principles...", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/cover.jpg", "videoUrl": "https://youtube.com/watch?v=example", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/gallery1.jpg" ], "status": "ACTIVE", "activities": [ { "name": "Camping", "description": "Wilderness camping under stars", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camp.png" } ], "routes": [ { "name": "Standard Route via Sankri", "description": "Traditional route starting from Sankri base camp", "distanceKm": 20, "difficulty": "EASY", "elevationGain": 1890, "ascentTime": "3 Days", "descentTime": "2 Days", "startPoint": "Sankri", "endPoint": "Sankri", "isPopular": true, "isDefault": true, "itineraryDays": [ 
+{ "name": "Kedarkantha Trek", "shortDescription": "Classic winter snow trek in Uttarakhand", "description": "Comprehensive guide through pine forests and summit ridges...", "tagline": "The Queen of Winter Treks", "difficulty": "EASY", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 1, "locationId": "LOC:SANKRI", "latitude": 31.074, "longitude": 78.182, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "Detailed overview...", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardio fitness required...", "safetyInfo": "Acclimatization guidelines...", "permitInfo": "Forest entry permits required at Sankri...", "sustainabilityInfo": "Leave No Trace principles...", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/cover.jpg", "videoUrl": "https://youtube.com/watch?v=example", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/gallery1.jpg" ], "status": "ACTIVE", "activities": [ { "name": "Camping", "description": "Wilderness camping under stars", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camp.png" } ], "routes": [ { "name": "Standard Route via Sankri", "description": "Traditional route starting from Sankri base camp", "distanceKm": 20, "difficulty": "EASY", "elevationGain": 1890, "ascentTime": "3 Days", "descentTime": "2 Days", "startPoint": "Sankri", "endPoint": "Sankri", "isPopular": true, "isDefault": true, "itineraryDays": [ 
 
 { "dayNumber": 1, "title": "Drive from Dehradun to Sankri", "description": "Scenic 210 km drive through Mussoorie and Purola", "startLocation": "Dehradun", "endLocation": "Sankri", "distanceKm": 210, "duration": "8 hours", "altitude": 1920, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day1.jpg" ], "activities": [ { "name": "Scenic Drive" } ] } ] } ], "faqs": [ { "question": "Is Kedarkantha suitable for beginners?", "answer": "Yes, it is one of India's best beginner winter snow treks.", "order": 1 } ], "nearbyPlaces": [ { "name": "Juda Ka Talab", "description": "High altitude frozen lake", "locationId": "LOC:SANKRI", "latitude": 31.08, "longitude": 78.19, "imageUrl": "https://res.cloudinary.com/demo/image/upload/jkt.jpg", "distanceFromTrek": "On route (4 km from base)", "travelTime": "3 hours trek" } ] } 
 
@@ -478,6 +545,10 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |shortDescription|string|Yes|Min 1 char|Summary teaser for catalog<br>listings|
 |description|string|Yes|Min 1 char|Full long-form markdown<br>description|
 |tagline|string|No|Optional|Promotional tagline|
+|summary|string|No|Max 300; nullable|Highlighted callout in the overview modal|
+|highlights|string[]|No|Max 6 items, each 1–160 characters|Trek page Highlights list|
+|isFeatured|boolean|No|Default false|Show in the Featured Treks sections|
+|featuredRank|integer|No|Min 1; nullable|Order among featured treks (1 first)|
 |difficulty|enum|Yes|EASY, MODERATE,<br>DIFFICULT, EXPERT|Trek difficulty classification|
 |durationDays|number|Yes|Positive integer|Total days required|
 |maxAltitude|number|Yes|Positive number|Peak altitude in meters|
@@ -493,7 +564,7 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 |---|---|---|---|---|
 |beginnerFriendly|boolean|Yes|Boolean|Suitable for first-time<br>trekkers|
 |overview|string|Yes|Min 1 char|Detailed terrain and climate<br>overview|
-|howToReach|string|Yes|Min 1 char|Transit and road logistics|
+|howToReach|array|Yes|1–10 items of { mode (1–60), description (1–2000) }; order = display order|Ways to reach the trek, e.g. By Train, By Road|
 |fitnessInfo|string|Yes|Min 1 char|Physical conditioning<br>prerequisites|
 |safetyInfo|string|Yes|Min 1 char|Acclimatization and risk<br>protocols|
 |permitInfo|string|Yes|Min 1 char|Forest and environmental<br>permit guidelines|
@@ -511,7 +582,7 @@ Mounted Base Path: /api/master-trek (via MasterTrekRoutes in
 
 #### **Success Response (HTTP 201)** 
 
-{ "statusCode": 201, "success": true, "message": "Trek created successfully", "data": { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "maldives", "slug": "maldives", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ 
+{ "statusCode": 201, "success": true, "message": "Trek created successfully", "data": { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "name": "maldives", "slug": "maldives", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ 
 
 "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-30T05:24:47.655Z", "updatedAt": "2026-09-30T05:24:47.655Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ] } } 
 
@@ -540,6 +611,8 @@ Status Code: 403
 #### **Verified Side Effects:** 
 
 Inserts MasterTrek, TrekRoute, TrekItineraryDay, Activity, TrekFaq, NearbyPlace, and TrekNearbyPlace rows in PostgreSQL. 
+
+**Route templates** (`routes[]`) also accept `ascentDistanceKm` and `descentDistanceKm` (km, ≥ 0) next to the existing `ascentTime`/`descentTime`; packages are prefilled from them.
 
 ### **8. Update Master Trek** 
 
@@ -571,7 +644,7 @@ Content-Type: application/json (Required)
 
 #### **Request Body** 
 
-{ "name": "maldives", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "activities": [ { "name": "Camping", "description": "Night camping activity", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png" } ], "routes": [ { "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", "elevationGain": 1200, "ascentTime": "7 hours", "descentTime": "5 hours", "startPoint": "Sankri", "endPoint": "Kedarkantha Summit", "isPopular": true, "isDefault": true, "itineraryDays": [ { "dayNumber": 1, 
+{ "name": "maldives", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "activities": [ { "name": "Camping", "description": "Night camping activity", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png" } ], "routes": [ { "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", "elevationGain": 1200, "ascentTime": "7 hours", "descentTime": "5 hours", "startPoint": "Sankri", "endPoint": "Kedarkantha Summit", "isPopular": true, "isDefault": true, "itineraryDays": [ { "dayNumber": 1, 
 
 "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg", "https://res.cloudinary.com/demo/image/upload/day-1-2.jpg" ], "activities": [ { "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png" } ] } ] } ], "nearbyPlaces": [ { "name": "Mori Village", "description": "A nearby Himalayan village.", "locationId": "DISTRICT:56", "latitude": 31.05, "longitude": 78.12, "imageUrl": "https://res.cloudinary.com/demo/image/upload/mori.jpg", "distanceFromTrek": 15, "travelTime": "30 minutes" } ], "faqs": [ { "question": "What is the best time to visit?", "answer": "The best time to visit is from December to April.", "order": 0 } ] } 
 
@@ -610,6 +683,10 @@ Status Code: 404
 #### **Verified Side Effects:** 
 
 Mutates MasterTrek row; optionally deletes and re-creates child TrekRoute, TrekItineraryDay, TrekFaq, and TrekNearbyPlace rows. 
+
+**Also accepts** `summary` (max 300, nullable) and `highlights` (max 6 × 160) like #7.
+
+**Featured:** `isFeatured` and `featuredRank` can be changed here; sending `isFeatured` also stamps `featuredUpdatedAt`.
 
 ### **9. Delete Master Trek** 
 
@@ -708,9 +785,9 @@ None
 
 #### **Success Response (HTTP 200)** 
 
-{ "statusCode": 200, "success": true, "message": "Treks fetched successfully", "data": { "treks": [ { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", 
+{ "statusCode": 200, "success": true, "message": "Treks fetched successfully", "data": { "treks": [ { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", 
 
-"name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-12T13:36:17.394Z", "updatedAt": "2026-09-12T13:36:17.394Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } } ], "nextCursor": null, "hasNextPage": false } } 
+"name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-12T13:36:17.394Z", "updatedAt": "2026-09-12T13:36:17.394Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } } ], "nextCursor": null, "hasNextPage": false } } 
 
 #### **Error Responses & Conditions** 
 
@@ -765,7 +842,7 @@ None
 
 { "statusCode": 200, "success": true, "message": "Treks fetched successfully", "data": { "treks": [ { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, 
 
-"bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", 
+"bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", 
 
 "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-12T13:36:17.394Z", "updatedAt": "2026-09-12T13:36:17.394Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } } ], "nextCursor": null, "hasNextPage": false } } 
 
@@ -825,7 +902,7 @@ None
 
 #### **Success Response (HTTP 200)** 
 
-{ "statusCode": 200, "success": true, "message": "Trek fetched successfully", "data": { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", 
+{ "statusCode": 200, "success": true, "message": "Trek fetched successfully", "data": { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", 
 
 "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "createdBy": { "id": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "name": "Ayaan Ahmed Abbasi", "avatarUrl": "https://example.com/profile.jpg" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", "updatedAt": "2026-09-30T05:36:25.155Z" } ], "routes": [ { "id": "01a0d325-0b32-7d2a-8b72-b14a63fd0640", "masterTrekId": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", 
 
@@ -889,9 +966,9 @@ None
 
 **Success Response (HTTP 200)** 
 
-{ "statusCode": 200, "success": true, "message": "Treks fetched successfully", "data": { "treks": [ { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ 
+{ "statusCode": 200, "success": true, "message": "Treks fetched successfully", "data": { "treks": [ { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ 
 
-"https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "packages": [], "startingPrice": null, "currency": null }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-12T13:36:17.394Z", 
+"https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "packages": [], "startingPrice": null, "currency": null }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-12T13:36:17.394Z", 
 
 "updatedAt": "2026-09-12T13:36:17.394Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "packages": [ { "id": "01a0d6db-1046-7108-b80e-1d52334cf02f", "locationId": "STATE:5", "difficulty": "MODERATE", "distanceKm": 20, "createdByUserId": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "teamId": null, "masterTrekId": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "routeId": "01a095d5-45de-7b9e-9fed-b76ca94e4b4e", "galleryImages": [ "https://example.com/kedarkantha-1.jpg", "https://example.com/kedarkantha-2.jpg" ], "scheduleType": "FIXED", "inclusions": [ "Accommodation (Tents/Homestays)", "All Meals during the trek", "Qualified Trek Leader" ], "exclusions": [ "Cab fare to Jobra and from Chattru to Manali is not included" ], "packingList": [ "Trekking shoes", "Warm jacket", "Water bottle" ], "fitnessAndExperienceRequirement": "Participants must be able to jog 5 km in 30 minutes. Previous highaltitude experience is recommended but not mandatory.", "title": "Kedarkantha Winter Trek", "description": "A scenic winter trek through the Himalayas.", "visibility": "PUBLIC", "status": "PUBLISHED", "durationDays": 6, "meetingPoint": null, "instructions": null, "createdAt": "2026-09-25T04:37:55.920Z", "updatedAt": "2026-09-25T10:03:38.212Z", "schedules": [] } ], 
 
@@ -951,7 +1028,7 @@ None
 
 { "statusCode": 200, "success": true, "message": "Trek fetched successfully", "data": { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", 
 
-"description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", 
+"description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" }, "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", 
 
 "updatedAt": "2026-09-30T05:36:25.155Z" } ], "routes": [ { "id": "01a0d325-0b32-7d2a-8b72-b14a63fd0640", "masterTrekId": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Standard Route", "description": "Most commonly used route for this trek.", "distanceKm": 20, "difficulty": "MODERATE", "elevationGain": 1200, "ascentTime": "7 hours", "descentTime": "5 hours", "startPoint": "Sankri", "endPoint": "Kedarkantha Summit", "isPopular": true, "isDefault": true, "createdAt": "2026-09-24T11:20:15.416Z", "updatedAt": "2026-09-24T11:20:15.416Z", "itineraryDays": [ { "id": "01a0d325-0b31-7e5f-96d1-95365bf32f98", "routeId": "01a0d325-0b32-7d2a-8b72-b14a63fd0640", "dayNumber": 1, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", "altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg", "https://res.cloudinary.com/demo/image/upload/day-1-2.jpg" ], "createdAt": "2026-09-24T11:20:15.416Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "activities": [ { "id": "01a0954c-4353-7009-904d-d20163223ec4", "name": "Camping", "description": "Night camping at Juda Ka Talab", "iconUrl": "https://res.cloudinary.com/demo/image/upload/camping.png", "trekIds": [ "01a0954c-495e-7f42-9f06-a302c567febf", "01a095d5-45de-7b9e-9fed-b76dafe124e6", "01a0d2a1-9ca7-76aa-b775-f1b5a15dc2b9", "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "01a0f0c5-c374-76be-9292-0f60c310a7e7" ], "itineraryDayIds": [], "createdAt": "2026-09-12T11:06:38.310Z", 
 
@@ -1048,7 +1125,7 @@ None
 
 { "statusCode": 200, "success": true, "message": "Treks fetched successfully", "data": { "treks": [ { "id": "01a0d323-4e94-7cfb-a2fc-158cdcda5277", "name": "Shimla", "slug": "shimla", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, 
 
-"distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", 
+"distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-24T11:18:21.657Z", "updatedAt": "2026-09-24T11:20:15.416Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } }, { "id": "01a095d5-45de-7b9e-9fed-b76dafe124e6", "name": "Kedarkantha Trek", "slug": "kedarkantha-trek", "shortDescription": "A popular winter trek in Uttarakhand.", "description": "A complete description of the Kedarkantha trek.", "tagline": "Walk through the snow.", "difficulty": "MODERATE", "durationDays": 6, "maxAltitude": 3810, "distanceKm": 20, "distinctRoutes": 2, "locationId": "ULB:248211", "latitude": 31.022, "longitude": 78.17, "bestSeason": "December to April", "beginnerFriendly": true, "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", 
 
 "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "coverImageUrl": "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg", "videoUrl": "https://example.com/kedarkantha-video.mp4", "galleryImages": [ "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg", "https://res.cloudinary.com/demo/image/upload/kedarkantha-2.jpg" ], "status": "DRAFT", "createdById": "01a07f06-7bb7-73ce-81d1-a31d931fb753", "createdAt": "2026-09-12T13:36:17.394Z", "updatedAt": "2026-09-12T13:36:17.394Z", "activityIds": [ "01a0954c-4353-7009-904d-d20163223ec4" ], "location": { "id": "ULB:248211", "name": "Dharamshala", "type": "URBAN_LOCAL_BODY", "sourceCode": "248211", "localBodyType": "Municipal Corporation", "parentId": "DISTRICT:18", "createdAt": "2026-09-10T15:55:50.526Z", "updatedAt": "2026-09-10T16:09:21.231Z" } } ], "nextCursor": null, "hasNextPage": false } } 
 
@@ -1073,6 +1150,97 @@ Status Code: 404
 **Verified Side Effects:** 
 
 Read-only database query. 
+
+### **93. Get Featured Treks** 
+
+**Method: GET** 
+
+**Endpoint: /api/master-trek/public/featured** 
+
+**Purpose:** Admin-curated treks for the homepage and trek-page "Featured Treks" sections (one shared set). Ordered by `featuredRank`, then most recently featured, then newest. When fewer treks are featured than `limit`, the newest active treks fill the rest (`isFeatured: false` on those). **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None 
+
+**Query Parameters:** limit (integer, optional, 1–24, default 8) 
+
+**Success Response (Status Code 200)** 
+
+{ "statusCode": 200, "success": true, "message": "Featured treks fetched successfully", "data": [ { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "slug": "hampta-pass-trek", "name": "Hampta Pass Trek", "coverImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/cover.jpg", "locationName": "Kullu", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitude": 4270, "maxAltitudeFt": 14009, "startingPrice": 7500, "currency": "INR", "rating": 4.3, "reviewCount": 12, "isFeatured": true } ] } 
+
+**Card fields:** `startingPrice` is the lowest price across open upcoming schedules of published public packages (null when none); `rating` is the average review rating across the trek's packages, one decimal (null without reviews); `maxAltitude` is in metres. 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid limit|Zod Validator|
+|500|Failed to fetch featured treks|master-trek.controller.ts|
+
+### **94. Get Popular Treks** 
+
+**Method: GET** 
+
+**Endpoint: /api/master-trek/public/popular** 
+
+**Purpose:** Most booked treks. Counts CONFIRMED and COMPLETED bookings made in the last 90 days, summed across every vendor's packages for the trek. A trek needs at least 3 such bookings to appear, so the list can be shorter than `limit` or empty (new treks belong in Featured Treks, #93). Computed on each request. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None 
+
+**Query Parameters:** limit (integer, optional, 1–24, default 8) 
+
+**Success Response (Status Code 200)** 
+
+{ "statusCode": 200, "success": true, "message": "Popular treks fetched successfully", "data": [ { "id": "01a0f0c5-c374-76be-9292-0f60c310a7e7", "slug": "hampta-pass-trek", "name": "Hampta Pass Trek", "coverImageUrl": "https://images.scoutripper.com/treks/hampta-pass-trek/cover.jpg", "locationName": "Kullu", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitude": 4270, "maxAltitudeFt": 14009, "startingPrice": 7500, "currency": "INR", "rating": 4.3, "reviewCount": 12, "isFeatured": false, "bookingCount": 41 } ] } 
+
+Same card fields as #93, plus `bookingCount`. 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid limit|Zod Validator|
+|500|Failed to fetch popular treks|master-trek.controller.ts|
+
+### **102. GET /api/master-trek/public/slug/{slug}/weather**
+
+**Method: GET**
+
+**Endpoint: /api/master-trek/public/slug/{slug}/weather**
+
+**Purpose:** Climate guide plus a cached current snapshot for the Weather Conditions modal. `climate` is a stored profile (null until an admin recomputes it); `current` is fetched live and cached in memory for 30 minutes. Provider failures return `current: null` and never fail the request. **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None
+
+**Path Parameters:** slug (string, required, ACTIVE trek)
+
+**Success Response (Status Code 200)**
+
+{ "statusCode": 200, "success": true, "message": "Weather fetched successfully", "data": { "climate": { "idealWindow": "March to June & September to November", "primeWindowNote": "Day temperatures average 15–24°C in the ideal window; nights average 4–12°C. Wettest month is July (300 mm).", "snowRisk": "MODERATE", "rainRisk": "HIGH", "monthly": [ { "month": 3, "avgHighC": 15, "avgLowC": 4, "precipMm": 60 } ], "computedAt": "2026-12-01T00:00:00.000Z", "sourceYears": [2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025] }, "current": { "temperatureC": 18, "condition": "Sunny", "fetchedAt": "2026-12-01T00:00:00.000Z" } } }
+
+**Field notes:** `monthly` is ordered 1–12 and holds averages per calendar month; `primeWindowNote` is generated from the same history; `snowRisk` / `rainRisk` are LOW / MODERATE / HIGH. Both `climate` and `current` may be `null` independently.
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|404|Trek not found (missing or not ACTIVE)|weather.service|
+|500|Unexpected server error|master-trek.controller.ts|
+
+### **103. POST /api/master-trek/{id}/climate-profile/recompute**
+
+**Method: POST**
+
+**Endpoint: /api/master-trek/{id}/climate-profile/recompute**
+
+**Purpose:** Fetches ten complete years of daily history for the trek's coordinates, computes monthly averages, ideal window and risk scores, and stores the climate profile. Run once when coordinates are set and after they change; `pnpm --filter api weather:backfill` runs it for every ACTIVE trek with coordinates. **Authentication:** Required. **Authorization / Role:** ADMIN. **Middleware:** authMiddleware, requireRole("ADMIN")
+
+**Path Parameters:** id (string, required)
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Climate profile recomputed successfully", "data": { "id": "t1", "climateProfile": { ... } } }` with the same `climate` shape as #102.
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Trek does not have coordinates|weather.service|
+|401|Unauthorized|authMiddleware|
+|403|Forbidden - admin only|requireRole|
+|404|Trek not found|weather.service|
+|502|Weather provider unavailable or returned no history|weather.service|
 
 ## **Section 4: Onboarding APIs** 
 
@@ -2278,7 +2446,7 @@ Part 2: Complete Backend API Specification & Verification
 |404|Package not found|
 |500|Internal server error|
 
-
+**Also accepts** the ascent/descent stats: `ascentDistanceKm`, `descentDistanceKm` (0–100 km, nullable) and `ascentTime`, `descentTime` (text up to 40 characters, nullable).
 
 ### **42. GET /api/package/{id}/routes** 
 
@@ -2346,7 +2514,7 @@ Part 2: Complete Backend API Specification & Verification
 |404|Package not found|
 |500|Internal server error|
 
-
+**Prefill:** creating the itinerary copies `ascentDistanceKm`, `ascentTime`, `descentDistanceKm` and `descentTime` from the chosen route onto the package, except fields the vendor already set.
 
 ### **45. PATCH /api/package/{id}/itinerary/{dayId}** 
 
@@ -2463,7 +2631,7 @@ Part 2: Complete Backend API Specification & Verification
 |404|Package not found|
 |500|Internal server error|
 
-
+**Also accepts** `highlights` (string[], max 6 items, each 1–160 characters).
 
 ### **49. POST /api/package/{id}/schedules** 
 
@@ -2833,7 +3001,7 @@ Query Parameters: None
 
 { "statusCode": 200, "success": true, "message": "Package fetched successfully", "data": { "id": "01a0d6db-1046-7108-b80e-1d52334cf02f", "title": "Kedarkantha Winter Trek", "description": "A scenic winter trek through the Himalayas.", "galleryImages": [ "https://example.com/kedarkantha-1.jpg", "https://example.com/kedarkantha-2.jpg" ], "location": { "id": "STATE:5", "name": "Uttarakhand" }, "difficulty": "MODERATE", "durationDays": 6, "distanceKm": 20, "trekLeader": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Ayaan Ahmed Abbasi", "avatarUrl": "https://example.com/profile.jpg" }, "itineraryDays": [ { "id": "01a0d72d-a25e-7d1e-aeb1-7d20e7a0f593", "dayNumber": 2, "title": "Sankri to Juda Ka Talab", "description": "Trek through dense pine forest to Juda Ka Talab.", "startLocation": "Sankri", "endLocation": "Juda Ka Talab", "distanceKm": 4, "duration": "4 hours", 
 
-"altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg" ] } ], "inclusions": [ "Accommodation (Tents/Homestays)", "All Meals during the trek", "Qualified Trek Leader" ], "exclusions": [ "Cab fare to Jobra and from Chattru to Manali is not included" ], "packingList": [ "Trekking shoes", "Warm jacket", "Water bottle" ], "fitnessAndExperienceRequirement": "Participants must be able to jog 5 km in 30 minutes. Previous high-altitude experience is recommended but not mandatory.", "meetingPoint": null, "instructions": null, "trekInfo": { "name": "Kedarkantha Trek", "overview": "A scenic winter trek suitable for beginners.", "howToReach": "Reach Dehradun and travel by road to Sankri.", "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "bestSeason": "December to April", "beginnerFriendly": true, "maxAltitude": 3810 }, "nearbyPlaces": [ { "id": "01a095d5-4979-73a9-9120-b1fe5e88acdf", "name": "Mori Village", "description": "A nearby Himalayan village.", "latitude": 31.05, "longitude": 78.12, "imageUrl": "https://res.cloudinary.com/demo/image/upload/mori.jpg", "distanceFromTrek": 15, "travelTime": "30 minutes", "location": { "id": "DISTRICT:56", "name": "Udam Singh Nagar" } } ], "startingPrice": null, "currency": null, "schedules": [] } } 
+"altitude": 2780, "imageUrls": [ "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg" ] } ], "inclusions": [ "Accommodation (Tents/Homestays)", "All Meals during the trek", "Qualified Trek Leader" ], "exclusions": [ "Cab fare to Jobra and from Chattru to Manali is not included" ], "packingList": [ "Trekking shoes", "Warm jacket", "Water bottle" ], "fitnessAndExperienceRequirement": "Participants must be able to jog 5 km in 30 minutes. Previous high-altitude experience is recommended but not mandatory.", "meetingPoint": null, "instructions": null, "trekInfo": { "name": "Kedarkantha Trek", "overview": "A scenic winter trek suitable for beginners.", "howToReach": [ { "mode": "By Train", "description": "Dehradun is the nearest railway station." }, { "mode": "By Road", "description": "Drive from Dehradun to Sankri (about 8 hours)." } ], "fitnessInfo": "Basic cardiovascular fitness is recommended.", "safetyInfo": "Carry proper winter gear and follow your guide.", "permitInfo": "Forest permits may be required.", "sustainabilityInfo": "Avoid single-use plastics and follow leave-no-trace practices.", "bestSeason": "December to April", "beginnerFriendly": true, "maxAltitude": 3810 }, "nearbyPlaces": [ { "id": "01a095d5-4979-73a9-9120-b1fe5e88acdf", "name": "Mori Village", "description": "A nearby Himalayan village.", "latitude": 31.05, "longitude": 78.12, "imageUrl": "https://res.cloudinary.com/demo/image/upload/mori.jpg", "distanceFromTrek": 15, "travelTime": "30 minutes", "location": { "id": "DISTRICT:56", "name": "Udam Singh Nagar" } } ], "startingPrice": null, "currency": null, "schedules": [] } } 
 
 #### **Error Responses** 
 
@@ -2843,6 +3011,17 @@ Query Parameters: None
 |500|Internal server error|
 
 
+
+
+**Location context (added):** the response also includes `locationAncestors` (location chain from the top level down, any length) and `nearbyLocations` (up to 8 nearby logged locations: id, name, slug, type, heroImageUrl, parentName). See #91 for the shapes.
+
+**Highlights (added):** the response includes `highlights` (string[], empty when the vendor has not written any; hide the section then).
+
+**Ascent/descent (added):** `ascentDistanceKm`, `ascentTime`, `descentDistanceKm`, `descentTime` (null hides the card).
+
+**Resolved tags (added):** `tags` is an ordered array of `{ key, label, source }`, where `source` is `platform`, `computed`, `vendor` or `derived`; capped at 8. Computed badges: Most Popular (top 10% of packages with 3+ bookings in 90 days), Top Rated (4.5+ with 5+ reviews), New (within 30 days of first publish), Almost Full (next open departure has 1–5 seats). Derived labels include route, beginner-friendly and duration.
+
+**Trek leader (extended):** `trekLeader` now also has `badges` (verified certificate titles and awarded platform badges), `experienceYears` (only when the vendor profile is approved, else null), `rating` and `reviewCount` (guide level: all reviews of the guide's published packages; rating null without reviews) and `quote` (the highest-rated, most recent review comment of at least 40 characters, or null). Example: `"trekLeader": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Asha Rao", "avatarUrl": "https://example.com/profile.jpg", "badges": ["Basic Mountaineering Course", "Wilderness First Aid"], "experienceYears": 6, "rating": 4.8, "reviewCount": 37, "quote": "Asha knew every bend of the trail and kept the group safe in the snow." }`. No contact details are returned.
 
 ### **62. GET /api/package/location/{locationId}** 
 
@@ -2907,6 +3086,141 @@ Query Parameters: None
 401 403 500 
 
 **Error Message / Condition** Unauthorized Forbidden: User is not a VENDOR Internal server error 
+
+### **95. Get Packages for a Trek** 
+
+**Method: GET** 
+
+**Endpoint: /api/package/master-trek/{masterTrekId}** 
+
+**Purpose:** Published public packages of one active trek, for the trek page's package carousel and "all packages" list (same endpoint, use `limit` for the carousel). **Authentication:** Not Required **Authorization / Role:** Public **Middleware:** None 
+
+**Path Parameters:** masterTrekId (string, required) 
+
+#### **Query Parameters** 
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|difficulty|enum|No|EASY, MODERATE, DIFFICULT, PRO|Package difficulty|
+|startDate|string|No|ISO date|Only packages with a departure on or after this date|
+|endDate|string|No|ISO date|Only packages with a departure on or before this date|
+|minPrice|number|No|≥ 0|Starting price at least this (packages without a price are excluded when set)|
+|maxPrice|number|No|≥ 0|Starting price at most this|
+|minDuration|integer|No|≥ 1|Days|
+|maxDuration|integer|No|≥ 1|Days|
+|minRating|number|No|1–5|Average rating at least this (packages without reviews are excluded when set)|
+|tag|string (repeatable)|No|Active vendor or platform tag slug|Match a package if it has any of the given tags|
+|sort|enum|No|bookings_desc (default), price_asc, price_desc, rating_desc, newest|Missing values sort last; ties go to the newest package|
+|page|integer|No|≥ 1, default 1|Page number|
+|limit|integer|No|1–50, default 12|Items per page|
+
+**Success Response (Status Code 200)** 
+
+{ "statusCode": 200, "success": true, "message": "Trek packages fetched successfully", "data": { "packages": [ { "id": "01a0f163-73b4-7490-b67f-5482c74b94f3", "title": "Hampta Pass with Chandratal", "image": "https://images.scoutripper.com/packages/hampta-chandratal.jpg", "difficulty": "MODERATE", "durationDays": 5, "distanceKm": 26, "maxAltitudeFt": 14009, "startingPrice": 9500, "currency": "INR", "rating": 4.6, "reviewCount": 18, "bookingCount": 22, "nextDepartureDate": "2027-01-10T00:00:00.000Z", "guide": { "id": "01a07f29-3ff9-716d-9c6e-52bb006b78d4", "name": "Asha Rao", "avatarUrl": "https://example.com/profile.jpg" } } ], "total": 4, "page": 1, "limit": 12, "hasNextPage": false } } 
+
+**Field notes:** `startingPrice` is the lowest price across open upcoming schedules; `rating` is the package's average review rating (one decimal, null without reviews); `bookingCount` is CONFIRMED + COMPLETED bookings in the last 90 days; `image` falls back to the trek cover.
+
+**Resolved tags (added):** each card also includes `tags` (`{ key, label, source }[]`, at most 3), ordered platform → computed → vendor → derived.
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid filters (e.g. unknown sort, minRating outside 1–5)|Zod Validator|
+|404|Trek not found (missing or not ACTIVE)|package.service|
+|500|Failed to fetch trek packages|package.controller.ts|
+
+### **96. Send Package Enquiry** 
+
+**Method: POST** 
+
+**Endpoint: /api/package/{packageId}/enquiries** 
+
+**Purpose:** The Send Enquiry form on the package page. Stores the enquiry, emails the visitor a confirmation, and notifies the Scoutripper team at `ENQUIRY_NOTIFY_EMAIL` (reply-to is the visitor). Email failures are logged and do not fail the request. **Authentication:** Optional (a valid Bearer token links the enquiry to the user; a missing or invalid token is treated as a visitor) **Authorization / Role:** Public **Middleware:** optionalAuthMiddleware 
+
+**Path Parameters:** packageId (string, required) 
+
+#### **Request Body** 
+
+{ "firstName": "Asha", "email": "asha@example.com", "phone": "+91 90000 00001", "message": "Is the January batch open for a group of 4?", "preferredDate": "2027-01-10", "groupSize": 4 } 
+
+#### **Request Fields** 
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|firstName|string|Yes|1–80 characters|Visitor's first name|
+|email|string|Yes|Valid email, max 200|Where the confirmation goes|
+|phone|string|Yes|7–20 digits, spaces, hyphens, optional +|Contact number|
+|message|string|No|Max 2000|Free text|
+|preferredDate|string|No|YYYY-MM-DD|Preferred trek date (not tied to a schedule)|
+|groupSize|integer|No|1–50|Number of people|
+
+**Success Response (Status Code 201)** 
+
+{ "statusCode": 201, "success": true, "message": "Enquiry sent successfully", "data": { "id": "01a10c55-2f3a-7d4e-9b1c-6a2f0e8b7c11", "status": "NEW" } } 
+
+#### **Error Responses** 
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid enquiry (email, phone, lengths, date format)|Zod Validator|
+|404|Package not found (missing, unpublished or private)|package-enquiry.service.ts|
+|500|Failed to send enquiry|package.controller.ts|
+
+### **97. GET /api/tag**
+
+**Purpose:** Lists the active managed tag vocabulary, ordered by `sortOrder` then label. **Authentication:** Not Required. **Authorization / Role:** Public.
+
+#### **Query Parameters**
+
+|**Field**|**Type**|**Required**|**Constraints**|**Description**|
+|---|---|---|---|---|
+|kind|enum|No|VENDOR, PLATFORM|Only that kind of tag|
+|assignable|enum|No|true, false|`true` returns only tags vendors may pick|
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Tags fetched successfully", "data": [ { "id": "01a...", "slug": "camping", "label": "Camping", "kind": "VENDOR", "vendorAssignable": true, "isActive": true, "sortOrder": 10 } ] }`
+
+### **98. POST /api/tag**
+
+**Purpose:** Creates a vocabulary entry. PLATFORM badges are always forced to `vendorAssignable: false`. **Authentication:** Required. **Authorization / Role:** ADMIN. **Middleware:** authMiddleware, requireRole("ADMIN").
+
+**Request Body:** `{ "slug": "family-friendly", "label": "Family Friendly", "kind": "VENDOR", "vendorAssignable": true, "sortOrder": 10 }`
+
+**Success Response (Status Code 201):** `{ "statusCode": 201, "success": true, "message": "Tag created successfully", "data": { "id": "01a...", "slug": "family-friendly", "label": "Family Friendly", "kind": "VENDOR", "vendorAssignable": true, "isActive": true, "sortOrder": 10 } }`
+
+#### **Error Responses**
+
+|**Status Code**|**Error Message / Condition**|**Source Layer**|
+|---|---|---|
+|400|Invalid slug, label, kind or sortOrder|Zod Validator|
+|401|Unauthorized|authMiddleware|
+|403|Forbidden — admin only|requireRole|
+|409|A tag with this slug already exists|tag.service|
+|500|Failed to create tag|tag.controller.ts|
+
+### **99. PATCH /api/tag/{id}**
+
+**Purpose:** Renames, reorders or deactivates a tag. Inactive tags disappear from lists and package responses but stay assigned in the database. PLATFORM badges stay non-assignable. **Authentication:** Required. **Authorization / Role:** ADMIN.
+
+**Path Parameters:** id (string, required). **Request Body:** `{ "label": "Family Friendly", "vendorAssignable": true, "isActive": true, "sortOrder": 10 }` (all fields optional).
+
+**Success Response (Status Code 200):** message "Tag updated successfully", data as in #98. **Errors:** 400 invalid body; 401 Unauthorized; 403 admin only; 404 Tag not found; 500 Failed to update tag.
+
+### **100. PUT /api/tag/package/{packageId}/platform**
+
+**Purpose:** Replaces a package's PLATFORM badges with the given slugs; vendor tags are kept. **Authentication:** Required. **Authorization / Role:** ADMIN.
+
+**Path Parameters:** packageId (string, required). **Request Body:** `{ "tags": ["verified", "editors-pick"] }` (at most 10 slugs).
+
+**Success Response (Status Code 200):** `{ "statusCode": 200, "success": true, "message": "Platform badges updated successfully", "data": { "id": "p1", "tagIds": ["..."] } }`. **Errors:** 400 unknown/inactive/vendor tag; 401 Unauthorized; 403 admin only; 404 Package not found; 500 Failed to update platform badges.
+
+### **101. PUT /api/package/{id}/tags**
+
+**Purpose:** Replaces the calling vendor's tags on their own package; existing PLATFORM badges are kept. **Authentication:** Required. **Authorization / Role:** VENDOR and package owner.
+
+**Path Parameters:** id (string, required). **Request Body:** `{ "tags": ["camping", "snow"] }` (at most 10 slugs; unknown, inactive, platform or non-assignable tags are rejected).
+
+**Success Response (Status Code 200):** message "Package tags updated successfully", data `{ "id": "p1", "tagIds": ["..."] }`. **Errors:** 400 invalid tag; 401 Unauthorized; 403 not the package owner; 404 Package not found; 500 Failed to update package tags.
 
 ## **Section 8: Booking APIs (/api/booking)** 
 

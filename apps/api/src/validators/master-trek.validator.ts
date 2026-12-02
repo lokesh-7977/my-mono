@@ -107,6 +107,14 @@ export const TrekRouteInputSchema = z.object({
     example: "5 hours",
   }),
 
+  ascentDistanceKm: z.number().min(0).optional().openapi({
+    example: 6.5,
+  }),
+
+  descentDistanceKm: z.number().min(0).optional().openapi({
+    example: 4,
+  }),
+
   startPoint: z.string().optional().openapi({
     example: "Sankri",
   }),
@@ -218,6 +226,41 @@ export const CreateMasterTrekSchema = z.object({
     example:
       "A complete description of the Kedarkantha trek.",
   }),
+
+  summary: z
+    .string()
+    .trim()
+    .max(300, "Summary must be at most 300 characters")
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Short callout shown in the trek overview. Plain text.",
+      example: "A crossover trek from the green Kullu valley to the barren Spiti desert.",
+    }),
+
+  highlights: z
+    .array(z.string().trim().min(1, "Highlight cannot be empty").max(160, "Each highlight must be at most 160 characters"))
+    .max(6, "At most 6 highlights")
+    .optional()
+    .openapi({
+      example: ["Camp beside Chandratal lake", "Cross Hampta Pass at 4,270 m"],
+    }),
+
+  isFeatured: z.boolean().optional().openapi({
+    description: "Show in the Featured Treks sections (homepage and trek page).",
+    example: true,
+  }),
+
+  featuredRank: z
+    .number()
+    .int()
+    .min(1, "Featured rank starts at 1")
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Order among featured treks; 1 shows first. Null = after ranked treks, most recently featured first.",
+      example: 1,
+    }),
 
   tagline: z.string().optional().openapi({
     example: "Walk through the snow.",
@@ -426,3 +469,13 @@ export const CreateMasterTrekSchema = z.object({
 
 export const UpdateMasterTrekSchema =
   CreateMasterTrekSchema.partial();
+
+export const TrekCardListQuerySchema = z.object({
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(24)
+    .default(8)
+    .openapi({ example: 8 }),
+});

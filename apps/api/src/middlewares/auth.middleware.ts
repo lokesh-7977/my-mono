@@ -48,3 +48,27 @@ export const requireRole =
 
       await next();
     };
+
+/**
+ * For public endpoints that can use the user when present: a valid Bearer
+ * token sets userId/role; a missing or invalid one is ignored.
+ */
+export const optionalAuthMiddleware = async (
+  c: Context,
+  next: Next,
+): Promise<Response | void> => {
+  const authHeader = c.req.header("Authorization");
+
+  if (authHeader?.startsWith("Bearer ")) {
+    try {
+      const payload = await JwtService.verifyAccessToken(authHeader.slice(7));
+      c.set("userId", payload.id);
+      c.set("sessionId", payload.sessionId);
+      c.set("role", payload.role);
+    } catch {
+      // Treat as an anonymous visitor.
+    }
+  }
+
+  await next();
+};
