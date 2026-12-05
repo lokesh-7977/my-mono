@@ -23,7 +23,6 @@ import { getTrekBySlug } from "@/api/trek/trek.api";
 import { getPackagesForTrek } from "@/api/package/package.api";
 
 interface TrekPageProps {
-    searchParams: Promise<Record<string, string | string[] | undefined>>;
     params: Promise<{ trekSlug: string }>;
 }
 
@@ -48,7 +47,7 @@ export async function generateMetadata({ params }: TrekPageProps): Promise<Metad
     };
 }
 
-export default async function TrekPage({ params, searchParams }: TrekPageProps) {
+export default async function TrekPage({ params }: TrekPageProps) {
     const { trekSlug } = await params;
     const trek = await getTrekBySlug(trekSlug);
 
@@ -56,18 +55,9 @@ export default async function TrekPage({ params, searchParams }: TrekPageProps) 
         notFound();
     }
 
-    const filters = await searchParams;
-    const listing = await getPackagesForTrek(trek.id, filters);
-    const pageLink = (page: number) => {
-        const query = new URLSearchParams();
-        for (const [key, value] of Object.entries(filters)) {
-            for (const entry of Array.isArray(value) ? value : [value]) {
-                if (entry) query.append(key, entry);
-            }
-        }
-        query.set("page", String(page));
-        return `?${query.toString()}`;
-    };
+    // Default listing for the carousel: most booked first.
+    const listing = await getPackagesForTrek(trek.id);
+
     const packageCards = listing.packages.map(pkg => ({
         id: pkg.id, href: `/trek/${trek.slug}/${pkg.id}`, title: pkg.title ?? trek.name,
         image: pkg.image ?? "/trek-category-bg.png", durationDays: pkg.durationDays ?? trek.durationDays,
