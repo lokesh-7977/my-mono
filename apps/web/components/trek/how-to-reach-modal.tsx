@@ -10,17 +10,14 @@ import {
   DialogTrigger,
 } from "@repo/ui/components/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
-import type { TransportOption } from "@/lib/how-to-reach-mock";
+import type { TransportOption } from "@/api/trek/trek.types";
 
 interface HowToReachModalProps {
   trekName: string;
   options: TransportOption[];
 }
 
-// Expects options in the { mode, description }[] shape proposed in
-// apps/docs/checklists/master-trek/how-to-reach-data-structure-checklist.md — currently fed from a
-// temporary mock (see apps/web/lib/how-to-reach-mock.ts) until the backend
-// field is restructured to match.
+// Options come from the trek's howToReach list, in display order.
 export function HowToReachModal({ trekName, options }: HowToReachModalProps) {
   const [isOpen, setIsOpen] = useState(false);
 

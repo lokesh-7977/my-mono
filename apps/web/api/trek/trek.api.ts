@@ -1,6 +1,6 @@
 import { apiRequest, ApiError } from "../service/api-handler";
 import { trekEndpoints } from "./trek.endpoints";
-import type { Trek } from "./trek.types";
+import type { Trek, TrekWeather } from "./trek.types";
 
 export { ApiError };
 
@@ -24,7 +24,7 @@ export async function getTrekBySlug(slug: string): Promise<Trek | null> {
 }
 
 export async function getTrekWeather(slug: string) {
- return apiRequest<import("@/lib/weather-mock").TrekWeatherData>({ url: trekEndpoints.weather(slug).endpoint });
+ return apiRequest<TrekWeather>({ url: trekEndpoints.weather(slug).endpoint });
 }
 
 export async function getFeaturedTreks() {

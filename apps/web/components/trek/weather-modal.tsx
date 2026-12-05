@@ -12,7 +12,10 @@ import {
 } from "@repo/ui/components/dialog";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { cn } from "@repo/ui/lib/utils";
-import { monthLabel, type TrekWeatherData, type WeatherRiskLevel } from "@/lib/weather-mock";
+import type { TrekWeather, WeatherRiskLevel } from "@/api/trek/trek.types";
+
+const MONTH_LABELS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const monthLabel = (month: number) => MONTH_LABELS[month - 1] ?? "";
 
 interface WeatherModalProps {
   trekName: string;
@@ -31,31 +34,44 @@ const RISK_LABEL: Record<WeatherRiskLevel, string> = {
   HIGH: "High",
 };
 
-// Expects data in the shape proposed in
-// apps/docs/checklists/master-trek/weather-conditions-modal-checklist.md — currently fed from a
-// temporary mock (see apps/web/lib/weather-mock.ts) until that backend
-// work ships. `climate` and `current` are both nullable in the real
-// contract (unpublished trek / provider outage), handled below.
+// Fetched on first open, not on page load: GET /api/master-trek/public/slug/{slug}/weather
+// (weather-conditions-modal-checklist.md). `climate` (stored seasonal profile) and
+// `current` (live snapshot) are each nullable on their own, so each renders independently.
 export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [weather, setWeather] = useState<TrekWeatherData>({ climate: null, current: null });
+  const [weather, setWeather] = useState<TrekWeather | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+
   async function changeOpen(open: boolean) {
     setIsOpen(open);
-    if (!open || loading) return;
+    // Load once; a failed load retries on the next open.
+    if (!open || loading || weather) return;
     setLoading(true);
     setError(false);
-    try { setWeather(await getTrekWeather(trekSlug)); }
-    catch { setError(true); }
-    finally { setLoading(false); }
+    try {
+      setWeather(await getTrekWeather(trekSlug));
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
   }
-  const { climate, current } = weather;
+
+  const climate = weather?.climate ?? null;
+  const current = weather?.current ?? null;
 
   const highs = climate?.monthly.map((m) => m.avgHighC) ?? [];
-  const minHigh = Math.min(...highs);
-  const maxHigh = Math.max(...highs);
+  const minHigh = highs.length ? Math.min(...highs) : 0;
+  const maxHigh = highs.length ? Math.max(...highs) : 0;
   const range = maxHigh - minHigh || 1;
+
+  const currentBadge = current && (
+    <div className="flex items-center gap-2 bg-primary text-white rounded-full px-4 py-2 text-sm shrink-0">
+      <Sun className="size-4" />
+      Current: {Math.round(current.temperatureC)}°C {current.condition}
+    </div>
+  );
 
   return (
     <Dialog open={isOpen} onOpenChange={changeOpen}>
@@ -72,8 +88,6 @@ export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
         </VisuallyHidden>
 
         <div className="min-w-0">
-          {loading && <p role="status">Loading weather?</p>}
-          {error && <p role="alert">Weather could not be loaded. Close and reopen to retry.</p>}
           <h2 className="text-heading font-bold text-foreground mb-1">
             <span className="text-primary">Weather Conditions</span> for {trekName}
           </h2>
@@ -82,9 +96,18 @@ export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
             forecast closer to your trek date.
           </p>
 
-          {!climate ? (
-            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-8 text-center text-zinc-500">
-              Climate data for this trek hasn&apos;t been published yet.
+          {loading ? (
+            <div role="status" className="rounded-2xl bg-zinc-100/60 p-8 text-center text-zinc-500 animate-pulse">
+              Loading weather…
+            </div>
+          ) : error ? (
+            <div role="alert" className="rounded-2xl border border-zinc-200 bg-zinc-50 p-8 text-center text-zinc-500">
+              Weather couldn&apos;t be loaded right now. Close and reopen to try again.
+            </div>
+          ) : !climate ? (
+            <div className="rounded-2xl border border-zinc-200 bg-zinc-50 p-8 text-center text-zinc-500 flex flex-col items-center gap-4">
+              Seasonal climate data for this trek isn&apos;t available yet.
+              {currentBadge}
             </div>
           ) : (
             <div className="rounded-2xl bg-zinc-100/60 p-6">
@@ -116,7 +139,7 @@ export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
 
               {/* Chart sits on its own white card, distinct from the outer gray panel */}
               <div className="bg-white rounded-xl p-5">
-                {/* Lightweight CSS bar chart — no charting dependency needed for this mockup.
+                {/* Lightweight CSS bar chart — no charting dependency needed.
                     Bar color opacity scales with relative value (heatmap-style), matching the
                     Figma reference, instead of a flat color for every bar. */}
                 <div className="flex items-end gap-3 h-32">
@@ -126,7 +149,7 @@ export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
 
                     return (
                       <div key={m.month} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                        <span className="text-xs font-semibold text-foreground">{m.avgHighC}°</span>
+                        <span className="text-xs font-semibold text-foreground">{Math.round(m.avgHighC)}°</span>
                         <div
                           className="w-full rounded-t-md bg-primary"
                           style={{
@@ -146,15 +169,12 @@ export function WeatherModal({ trekName, trekSlug }: WeatherModalProps) {
               <div className="flex items-end justify-between gap-4 flex-wrap mt-5">
                 <div className="max-w-md">
                   <p className="text-sm font-bold text-foreground">Prime Window: {climate.idealWindow}</p>
-                  <p className="text-sm text-foreground mt-1">{climate.primeWindowNote}</p>
+                  {climate.primeWindowNote && (
+                    <p className="text-sm text-foreground mt-1">{climate.primeWindowNote}</p>
+                  )}
                 </div>
 
-                {current && (
-                  <div className="flex items-center gap-2 bg-primary text-white rounded-full px-4 py-2 text-sm shrink-0">
-                    <Sun className="size-4" />
-                    Current: {current.temperatureC}°C {current.condition}
-                  </div>
-                )}
+                {currentBadge}
               </div>
             </div>
           )}

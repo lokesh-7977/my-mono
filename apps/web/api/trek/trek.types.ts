@@ -110,7 +110,7 @@ export interface Trek {
   summary?: string | null;
   highlights?: string[];
   /** Ordered list; array order is display order. */
-  howToReach: { mode: string; description: string }[];
+  howToReach: TransportOption[];
   fitnessInfo: string | null;
   safetyInfo: string | null;
   permitInfo: string | null;
@@ -135,4 +135,46 @@ export interface PublicTrekCard {
  id: string; slug: string; name: string; coverImageUrl: string | null;
  locationName: string | null; durationDays: number; distanceKm: number | null;
  maxAltitudeFt: number | null; rating: number | null; startingPrice: number | null;
+}
+
+/** One way to reach the trek; array order is display order. */
+export interface TransportOption {
+  mode: string;
+  description: string;
+}
+
+export type WeatherRiskLevel = "LOW" | "MODERATE" | "HIGH";
+
+export interface MonthlyClimate {
+  /** 1-12 */
+  month: number;
+  avgHighC: number;
+  avgLowC: number;
+  precipMm: number | null;
+}
+
+/** Stored seasonal profile, from 10 years of history. */
+export interface TrekClimate {
+  idealWindow: string;
+  primeWindowNote: string | null;
+  snowRisk: WeatherRiskLevel;
+  rainRisk: WeatherRiskLevel;
+  monthly: MonthlyClimate[];
+  computedAt: string;
+  sourceYears: number[];
+}
+
+export interface TrekCurrentWeather {
+  temperatureC: number;
+  condition: string;
+  fetchedAt: string;
+}
+
+/**
+ * GET /api/master-trek/public/slug/{slug}/weather. Each half is null on its
+ * own: no stored profile yet, or the live provider is unavailable.
+ */
+export interface TrekWeather {
+  climate: TrekClimate | null;
+  current: TrekCurrentWeather | null;
 }
