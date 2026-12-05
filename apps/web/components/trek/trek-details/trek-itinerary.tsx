@@ -132,7 +132,7 @@ export function TrekItinerary({
                   </div>
 
                   {day.description && (
-                    <p className="text-base mt-4 text-foreground leading-relaxed font-medium line-clamp-1">
+                    <p className="text-base mt-4 text-foreground leading-relaxed font-medium line-clamp-2">
                       {day.description}
                     </p>
                   )}

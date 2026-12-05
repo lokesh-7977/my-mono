@@ -186,36 +186,38 @@ export default function ItineraryModal({ days, trekName = "this trek" }: Itinera
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, y: -5 }}
                                     transition={{ duration: 0.2, ease: "easeOut" }}
-                                    className="flex flex-col"
                                 >
-                                    <h3 className="text-6 font-bold text-foreground mb-4 leading-snug">
-                                        {selectedDay.title}
-                                    </h3>
+                                    <div className="flex flex-col max-h-66">
+                                        <h3 className="text-6 font-bold text-foreground mb-4 leading-snug">
+                                            {selectedDay.title}
+                                        </h3>
 
-                                    <div className="flex items-center gap-3 flex-wrap mb-4">
-                                        {selectedDay.altitude && (
-                                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-600">
-                                                <Mountain className="size-3.5" />
-                                                {selectedDay.altitude}
-                                            </div>
-                                        )}
-                                        {selectedDay.duration && (
-                                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-600">
-                                                <Car className="size-3.5" />
-                                                {selectedDay.duration}
-                                            </div>
-                                        )}
-                                        {selectedDay.distance && (
-                                            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-600">
-                                                <Route className="size-3.5" />
-                                                {selectedDay.distance}
-                                            </div>
-                                        )}
+                                        <div className="flex items-center gap-3 flex-wrap mb-4">
+                                            {selectedDay.altitude && (
+                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-600">
+                                                    <Mountain className="size-3.5" />
+                                                    {selectedDay.altitude}
+                                                </div>
+                                            )}
+                                            {selectedDay.duration && (
+                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-600">
+                                                    <Car className="size-3.5" />
+                                                    {selectedDay.duration}
+                                                </div>
+                                            )}
+                                            {selectedDay.distance && (
+                                                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-50 border border-zinc-100 text-xs font-bold text-zinc-600">
+                                                    <Route className="size-3.5" />
+                                                    {selectedDay.distance}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <p className="text-base text-foreground overflow-y-auto scrollbar-thin">
+                                            {selectedDay.description}
+                                        </p>
                                     </div>
 
-                                    <p className="text-base text-foreground">
-                                        {selectedDay.description}
-                                    </p>
                                 </motion.div>
                             </AnimatePresence>
                         </div>
