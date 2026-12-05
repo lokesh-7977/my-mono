@@ -106,12 +106,17 @@ export interface PackageDetail {
   schedules: PackageSchedule[];
 }
 
+/** POST /api/package/{packageId}/enquiries. Optional fields are omitted when empty. */
 export interface PackageEnquiryInput {
   packageId: string;
   firstName: string;
   email: string;
   phone: string;
-  message: string;
+  message?: string;
+  /** YYYY-MM-DD, free choice; not tied to a departure. */
+  preferredDate?: string;
+  /** 1-50 */
+  groupSize?: number;
 }
 
 export interface TrekPackageListing {

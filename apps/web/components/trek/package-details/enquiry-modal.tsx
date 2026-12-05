@@ -1,7 +1,8 @@
 "use client";
 
 import { useId, useState, type FormEvent } from "react";
-import { Check, Phone } from "lucide-react";
+import { CalendarDays, Check, Phone } from "lucide-react";
+import DatePicker from "@/components/shared/date-picker";
 import { Button } from "@repo/ui/components/button";
 import {
     Dialog,
@@ -12,6 +13,7 @@ import {
 } from "@repo/ui/components/dialog";
 import WhatsApp from "@/components/icons/whatsapp";
 import { submitPackageEnquiry } from "@/api/package/package.api";
+import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@repo/ui/lib/utils";
 import Divider from "@repo/ui/components/divider";
 
@@ -19,7 +21,15 @@ interface EnquiryModalProps {
     packageId: string;
 }
 
-const PHONE_PATTERN = /^\+?[0-9][0-9\s-]{7,14}$/;
+// Same rule as the API (CreatePackageEnquirySchema), so the form never accepts what the server rejects.
+const PHONE_PATTERN = /^\+?[0-9\s-]{7,20}$/;
+
+/** YYYY-MM-DD in the visitor's own calendar (toISOString would shift to UTC). */
+const toIsoDate = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const formatDate = (date: Date) =>
+    date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 const WHATSAPP_URL = `https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? ""}`;
 
@@ -30,6 +40,9 @@ interface FloatingFieldProps {
     required?: boolean;
     autoComplete?: string;
     multiline?: boolean;
+    defaultValue?: string;
+    min?: string | number;
+    max?: string | number;
 }
 
 // Only transform properties animate (no layout work), so the label glides instead of jittering.
@@ -41,7 +54,7 @@ const FLOATED_LABEL =
     "peer-autofill:translate-y-0 peer-autofill:scale-[0.7333]";
 
 // The label sits inside the field until it is focused or has a value, then shrinks to the top.
-function FloatingField({ label, name, type = "text", required, autoComplete, multiline }: FloatingFieldProps) {
+function FloatingField({ label, name, type = "text", required, autoComplete, multiline, defaultValue, min, max }: FloatingFieldProps) {
     const id = useId();
     const controlClass =
         "peer block w-full bg-transparent px-3 pt-5.25 pb-2 text-base font-semibold text-foreground outline-none placeholder:text-transparent";
@@ -51,7 +64,7 @@ function FloatingField({ label, name, type = "text", required, autoComplete, mul
             {multiline ? (
                 <textarea id={id} name={name} rows={4} placeholder=" " className={cn(controlClass, "resize-none")} />
             ) : (
-                <input id={id} name={name} type={type} required={required} autoComplete={autoComplete} placeholder=" " className={controlClass} />
+                <input id={id} name={name} type={type} required={required} autoComplete={autoComplete} defaultValue={defaultValue} min={min} max={max} placeholder=" " className={controlClass} />
             )}
             <label
                 htmlFor={id}
@@ -68,7 +81,9 @@ function FloatingField({ label, name, type = "text", required, autoComplete, mul
 }
 
 export function EnquiryModal({ packageId }: EnquiryModalProps) {
+    const { user, accessToken } = useAuth();
     const [isOpen, setIsOpen] = useState(false);
+    const [preferredDate, setPreferredDate] = useState<Date | undefined>();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState<{ firstName: string; email: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -79,6 +94,7 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
         if (open) {
             setSubmitted(null);
             setError(null);
+            setPreferredDate(undefined);
         }
     };
 
@@ -89,6 +105,7 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
         const email = String(form.get("email") ?? "").trim();
         const phone = String(form.get("phone") ?? "").trim();
         const message = String(form.get("message") ?? "").trim();
+        const groupSize = Number(form.get("groupSize") || 0);
 
         if (!PHONE_PATTERN.test(phone)) {
             setError("Enter a valid phone number.");
@@ -98,7 +115,18 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
         setError(null);
         setIsSubmitting(true);
         try {
-            await submitPackageEnquiry({ packageId, firstName, email, phone, message });
+            await submitPackageEnquiry(
+                {
+                    packageId,
+                    firstName,
+                    email,
+                    phone,
+                    ...(message && { message }),
+                    ...(preferredDate && { preferredDate: toIsoDate(preferredDate) }),
+                    ...(groupSize > 0 && { groupSize }),
+                },
+                accessToken,
+            );
             setSubmitted({ firstName, email });
         } catch (error) {
             setError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
@@ -158,10 +186,35 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
                             </DialogDescription>
                         </div>
 
-                        <FloatingField label="First name" name="firstName" required autoComplete="given-name" />
-                        <FloatingField label="Email Address" name="email" type="email" required autoComplete="email" />
+                        {/* Logged-in visitors get their name and email prefilled; both stay editable. */}
+                        <FloatingField label="First name" name="firstName" required autoComplete="given-name" defaultValue={user?.name?.split(" ")[0] ?? undefined} />
+                        <FloatingField label="Email Address" name="email" type="email" required autoComplete="email" defaultValue={user?.email} />
                         <FloatingField label="Phone Number" name="phone" type="tel" required autoComplete="tel" />
-                        <FloatingField label="Any questions, group size, or special requirements?" name="message" multiline />
+                        <div className="grid grid-cols-2 gap-3">
+                            {/* Same box and floating label as FloatingField, opening the shared date picker. */}
+                            <DatePicker mode="single" date={preferredDate} setDate={setPreferredDate} align="start">
+                                <button
+                                    type="button"
+                                    className="relative h-full w-full cursor-pointer rounded-md border border-zinc-200 pl-3 pr-10 pt-5.25 pb-2 text-left transition-colors focus:border-primary focus:outline-none"
+                                >
+                                    <span
+                                        className={cn(
+                                            "pointer-events-none absolute left-3 top-1.75 origin-top-left font-medium text-foreground/50 text-body leading-normal transition-transform duration-200 ease-out",
+                                            preferredDate ? "scale-[0.7333]" : "translate-y-[8.25px]",
+                                        )}
+                                    >
+                                        Preferred date
+                                    </span>
+                                    <span className="block min-h-6 truncate text-base font-semibold text-foreground">
+                                        {preferredDate ? formatDate(preferredDate) : ""}
+                                    </span>
+                                    <CalendarDays className="pointer-events-none absolute right-3 top-1/2 size-4.5 -translate-y-1/2 text-foreground/40" />
+
+                                </button>
+                            </DatePicker>
+                            <FloatingField label="Group size" name="groupSize" type="number" min={1} max={50} />
+                        </div>
+                        <FloatingField label="Any questions or special requirements?" name="message" multiline />
 
                         {error && <p className="text-xs font-medium text-destructive">{error}</p>}
 

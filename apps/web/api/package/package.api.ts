@@ -23,8 +23,17 @@ export async function getPackageById(id: string): Promise<PackageDetail | null> 
   }
 }
 
-export async function submitPackageEnquiry({ packageId, ...data }: import("./package.types").PackageEnquiryInput): Promise<void> {
-  await apiRequest({ url: packageEndpoints.enquiries(packageId).endpoint, method: "POST", data });
+/** Login is optional: with an access token the enquiry is linked to the user. */
+export async function submitPackageEnquiry(
+  { packageId, ...data }: import("./package.types").PackageEnquiryInput,
+  accessToken?: string | null,
+): Promise<void> {
+  await apiRequest({
+    url: packageEndpoints.enquiries(packageId).endpoint,
+    method: "POST",
+    data,
+    headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+  });
 }
 
 export async function getPackagesForTrek(id: string, params: Record<string, string | string[] | undefined> = {}) {
