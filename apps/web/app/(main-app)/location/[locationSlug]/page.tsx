@@ -21,6 +21,10 @@ interface LocationPageProps {
   params: Promise<{ locationSlug: string }>;
 }
 
+// Popular trek cards carry live prices; re-render at most every 5 minutes
+// instead of serving the first-ever render indefinitely.
+export const revalidate = 300;
+
 export async function generateMetadata({ params }: LocationPageProps): Promise<Metadata> {
   const { locationSlug } = await params;
   const page = await getLocationPageBySlug(locationSlug);
@@ -69,16 +73,27 @@ export default async function LocationPage({ params }: LocationPageProps) {
 
         <NearbyPlaces places={nearbyPlaces} />
 
-        <CarouselSection title="Most Popular Treks" subtitle="Handpicked Treks for the Ultimate Experience">
-          {page.popularTreks.map((trek, index) => (
-            <TrekCard
-              key={trek.id}
-              id={trek.id} slug={trek.slug} title={trek.name} image={trek.coverImageUrl ?? "/trek-category-bg.png"} location={trek.locationName ?? ""} durationDays={trek.durationDays ?? 0} distanceKm={null} maxAltitudeFt={null} rating={null} price={null}
-              className="shrink-0 snap-start w-[calc(50%-12px)] md:w-[calc(33.333%-16px)] lg:w-[calc(25%-18px)]"
-              priority={index < 2}
-            />
-          ))}
-        </CarouselSection>
+        {page.popularTreks.length > 0 && (
+          <CarouselSection title="Most Popular Treks" subtitle={`Treks in and around ${location.name}`}>
+            {page.popularTreks.map((trek, index) => (
+              <TrekCard
+                key={trek.id}
+                id={trek.id}
+                slug={trek.slug}
+                title={trek.name}
+                image={trek.coverImageUrl ?? "/trek-category-bg.png"}
+                location={trek.locationName ?? ""}
+                durationDays={trek.durationDays}
+                distanceKm={trek.distanceKm}
+                maxAltitudeFt={trek.maxAltitudeFt}
+                rating={trek.rating}
+                price={trek.startingPrice}
+                className="shrink-0 snap-start w-[calc(50%-12px)] md:w-[calc(33.333%-16px)] lg:w-[calc(25%-18px)]"
+                priority={index < 2}
+              />
+            ))}
+          </CarouselSection>
+        )}
         <BlogInspiration />
       </main>
       <Footer />

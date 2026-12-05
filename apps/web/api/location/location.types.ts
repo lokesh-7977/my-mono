@@ -23,14 +23,26 @@ export interface NearbyLocation {
   parentName: string | null;
 }
 
+/** Same trek card as the featured/popular trek lists. */
 export interface LocationPopularTrek {
   id: string;
   name: string;
   slug: string;
   coverImageUrl: string | null;
-  difficulty: string | null;
-  durationDays: number | null;
   locationName: string | null;
+  difficulty: string;
+  durationDays: number;
+  distanceKm: number | null;
+  /** Metres. */
+  maxAltitude: number | null;
+  maxAltitudeFt: number | null;
+  /** Lowest price across open, upcoming departures; null when none are open. */
+  startingPrice: number | null;
+  currency: string | null;
+  /** Average review rating, one decimal; null without reviews. */
+  rating: number | null;
+  reviewCount: number;
+  isFeatured: boolean;
 }
 
 /**
