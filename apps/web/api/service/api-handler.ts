@@ -24,6 +24,26 @@ export class ApiError extends Error {
  * any failure into ApiError, so individual modules never touch axios
  * directly or re-implement error handling.
  */
+/**
+ * Request validation failures come back as
+ * { success: false, error: { name: "ZodError", message: "<JSON array of issues>" } }
+ * rather than a top-level message; surface the first issue's human message.
+ */
+function errorMessage(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const { message, error } = body as { message?: unknown; error?: { name?: unknown; message?: unknown } };
+  if (typeof message === "string" && message) return message;
+  if (error?.name === "ZodError" && typeof error.message === "string") {
+    try {
+      const issues = JSON.parse(error.message) as { message?: string }[];
+      if (issues[0]?.message) return issues[0].message;
+    } catch {
+      // Not JSON: fall through to the generic message.
+    }
+  }
+  return null;
+}
+
 export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
   try {
     const res = await axiosInstance.request<ApiEnvelope<T>>(config);
@@ -31,7 +51,7 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
   } catch (err) {
     if (err instanceof AxiosError) {
       throw new ApiError(
-        err.response?.data?.message ?? "Request failed",
+        errorMessage(err.response?.data) ?? "Request failed",
         err.response?.status ?? 500,
       );
     }
