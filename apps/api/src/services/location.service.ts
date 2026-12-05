@@ -5,9 +5,10 @@ import {
   findLocationBySlug,
   findLocationsByParentId,
   findLocationsWithinRadius,
-  findActiveTreksByLocationIds,
   updateLocationContent,
 } from "../repositories/location.repository.js";
+import { findTrekCardRowsByLocationIds } from "../repositories/trek-card.repository.js";
+import { toTrekCard } from "./trek-card.service.js";
 import type { Location } from "@mono/database";
 import { CustomError } from "../utils/custom-error.js";
 import { toGeoPoint } from "../utils/location-geo.js";
@@ -302,7 +303,8 @@ export const getLocationPageService = async (
   ]);
 
   // "Popular treks" = treks linked to this location, its direct children, or
-  // its nearby locations (location-page-checklist.md §3).
+  // its nearby locations (location-page-checklist.md §3), in that order:
+  // the location's own treks first, nearby ones by distance, newest within each.
   const trekLocationIds = [
     ...new Set([
       location.id,
@@ -310,11 +312,18 @@ export const getLocationPageService = async (
       ...nearbyPlaces.map((place) => place.id),
     ]),
   ];
+  const childIds = new Set(children.map((child) => child.id));
+  const rank = (locationId: string) =>
+    locationId === location.id ? 0 : childIds.has(locationId) ? 1 : 2 + trekLocationIds.indexOf(locationId);
 
-  const treks = await findActiveTreksByLocationIds(
-    trekLocationIds,
-    POPULAR_TREKS_LIMIT,
-  );
+  const treks = (await findTrekCardRowsByLocationIds(trekLocationIds))
+    .sort(
+      (a, b) =>
+        rank(a.locationId) - rank(b.locationId) ||
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    )
+    .slice(0, POPULAR_TREKS_LIMIT)
+    .map(toTrekCard);
 
   return {
     id: location.id,
@@ -333,15 +342,7 @@ export const getLocationPageService = async (
     longitude: location.longitude ?? null,
     ancestors,
     nearbyPlaces,
-    popularTreks: treks.map((trek) => ({
-      id: trek.id,
-      name: trek.name,
-      slug: trek.slug,
-      coverImageUrl: trek.coverImageUrl ?? null,
-      difficulty: trek.difficulty ?? null,
-      durationDays: trek.durationDays ?? null,
-      locationName: trek.location?.name ?? null,
-    })),
+    popularTreks: treks,
     experiences: [],
   };
 };

@@ -58,4 +58,12 @@ export const findTrekCardRowsByIds = async (ids: string[]) => {
   });
 };
 
-export type TrekCardRow = Awaited<ReturnType<typeof findFeaturedTrekCardRows>>[number];
+/** Cards for every active trek registered to one of these locations (location page). */
+export const findTrekCardRowsByLocationIds = async (locationIds: string[]) => {
+  return prisma.masterTrek.findMany({
+    where: { status: "ACTIVE", locationId: { in: locationIds } },
+    select: { ...trekCardSelect(new Date()), locationId: true },
+  });
+};
+
+export type TrekCardRow =Awaited<ReturnType<typeof findFeaturedTrekCardRows>>[number];

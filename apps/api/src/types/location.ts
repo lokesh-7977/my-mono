@@ -1,3 +1,4 @@
+import type { TrekCard } from "./trek-card.js";
 import { LocationType } from "@mono/database";
 
 export type LocationHierarchyItem = {
@@ -53,15 +54,8 @@ export type LocationGeneralInfoItem = {
   description: string;
 };
 
-export type LocationPopularTrek = {
-  id: string;
-  name: string;
-  slug: string;
-  coverImageUrl: string | null;
-  difficulty: string | null;
-  durationDays: number | null;
-  locationName: string | null;
-};
+/** Same card as featured/popular trek lists: price, rating, distance, altitude. */
+export type LocationPopularTrek = TrekCard;
 
 export type LocationPageResponse = {
   id: string;

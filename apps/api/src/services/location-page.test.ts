@@ -5,9 +5,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../repositories/location.repository.js");
+vi.mock("../repositories/trek-card.repository.js");
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 
 const Repo = await import("../repositories/location.repository.js");
+const CardRepo = await import("../repositories/trek-card.repository.js");
+
+const trekRow = (id: string, locationId: string, createdAt: string, extra: object = {}) => ({
+  id, slug: id, name: id, locationId, createdAt: new Date(createdAt), coverImageUrl: null,
+  difficulty: "MODERATE", durationDays: 5, distanceKm: 26, maxAltitude: 4287, isFeatured: false,
+  featuredRank: null, featuredUpdatedAt: null, location: { name: locationId }, packages: [], ...extra,
+});
 const {
   resolveLocationAncestors,
   findNearbyLocations,
@@ -50,7 +58,7 @@ beforeEach(() => {
   vi.mocked(Repo.findLocationsByParentId).mockImplementation(
     async (parentId: string) => rows.filter((r) => r.parentId === parentId) as never,
   );
-  vi.mocked(Repo.findActiveTreksByLocationIds).mockResolvedValue([] as never);
+  vi.mocked(CardRepo.findTrekCardRowsByLocationIds).mockResolvedValue([] as never);
   vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue([]);
 });
 
@@ -163,8 +171,11 @@ describe("getLocationPageService", () => {
   });
 
   it("returns content, ancestors, nearby places, popular treks and empty experiences", async () => {
-    vi.mocked(Repo.findActiveTreksByLocationIds).mockResolvedValue([
-      { id: "t1", name: "Hampta Pass", slug: "hampta-pass", coverImageUrl: null, difficulty: "MODERATE", durationDays: 5, location: { name: "Kullu" } },
+    vi.mocked(CardRepo.findTrekCardRowsByLocationIds).mockResolvedValue([
+      trekRow("hampta-pass", "KULLU", "2026-01-01", {
+        location: { name: "Kullu" },
+        packages: [{ schedules: [{ price: 9600, adultPrice: 9600, childPrice: null, currency: "INR" }], reviews: [{ rating: 5 }, { rating: 4 }] }],
+      }),
     ] as never);
 
     const page = await getLocationPageService("himachal-pradesh");
@@ -181,11 +192,29 @@ describe("getLocationPageService", () => {
     });
     expect(page.ancestors.map((a) => a.name)).toEqual(["India", "Himachal Pradesh"]);
     expect(page.nearbyPlaces.map((n) => n.name)).toEqual(["Uttarakhand"]);
-    expect(page.popularTreks[0]).toMatchObject({ slug: "hampta-pass", locationName: "Kullu" });
+    // Full trek card: price and rating come from the trek's packages.
+    expect(page.popularTreks[0]).toMatchObject({
+      slug: "hampta-pass", locationName: "Kullu", startingPrice: 9600, rating: 4.5, distanceKm: 26, maxAltitudeFt: 14065,
+    });
 
     // Treks linked to the location itself, its direct children, or its nearby locations.
-    const ids = vi.mocked(Repo.findActiveTreksByLocationIds).mock.calls[0]![0];
+    const ids = vi.mocked(CardRepo.findTrekCardRowsByLocationIds).mock.calls[0]![0];
     expect(new Set(ids)).toEqual(new Set(["HP", "KULLU", "MANDI", "KINNAUR", "CHAMBA", "UK"]));
+  });
+
+  it("lists the location's own treks first, then its children's, then nearby ones", async () => {
+    vi.mocked(Repo.findLocationsWithinRadius).mockResolvedValue([
+      { ...byId.get("MANDI"), parentName: "Himachal Pradesh" },
+    ] as never);
+    vi.mocked(CardRepo.findTrekCardRowsByLocationIds).mockResolvedValue([
+      trekRow("near-newest", "MANDI", "2026-06-01"),
+      trekRow("own-old", "KULLU", "2025-01-01"),
+      trekRow("own-new", "KULLU", "2026-01-01"),
+    ] as never);
+
+    const page = await getLocationPageService("kullu");
+
+    expect(page.popularTreks.map((t) => t.slug)).toEqual(["own-new", "own-old", "near-newest"]);
   });
 
   it("includes treks of locations found by distance, and never lists an ancestor as nearby", async () => {
@@ -196,7 +225,7 @@ describe("getLocationPageService", () => {
     const page = await getLocationPageService("kullu");
 
     expect(page.nearbyPlaces[0]!.id).toBe("MANDI");
-    expect(vi.mocked(Repo.findActiveTreksByLocationIds).mock.calls[0]![0]).toContain("MANDI");
+    expect(vi.mocked(CardRepo.findTrekCardRowsByLocationIds).mock.calls[0]![0]).toContain("MANDI");
     expect(vi.mocked(Repo.findLocationsWithinRadius).mock.calls[0]![0].excludeIds).toEqual(
       expect.arrayContaining(["KULLU", "HP", "IN"]),
     );

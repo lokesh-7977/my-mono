@@ -150,28 +150,6 @@ export const findLocationsWithinRadius = async ({
   return rows as unknown as NearbyLocation[];
 };
 
-export const findActiveTreksByLocationIds = async (
-  locationIds: string[],
-  limit: number,
-) => {
-  return prisma.masterTrek.findMany({
-    where: {
-      locationId: { in: locationIds },
-      status: "ACTIVE",
-    },
-    orderBy: { createdAt: "desc" },
-    take: limit,
-    select: {
-      id: true,
-      name: true,
-      slug: true,
-      coverImageUrl: true,
-      difficulty: true,
-      durationDays: true,
-      location: { select: { name: true } },
-    },
-  });
-};
 
 export const updateLocationContent = async (
   locationId: string,
