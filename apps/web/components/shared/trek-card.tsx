@@ -90,7 +90,7 @@ export function TrekCard({
               </span>
             )}
             <span className="text-body font-bold text-foreground">
-              {price == null ? "Price unavailable" : `INR ${price.toLocaleString()}`}
+              {price == null ? "Price unavailable" : `INR ${price.toLocaleString()}`}<span className="text-xs font-semibold">/trekker</span>
             </span>
           </div>
         </div>
