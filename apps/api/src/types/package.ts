@@ -608,6 +608,8 @@ export type GuideProfile = {
   badges: string[];
   /** Shown only when the vendor profile is approved. */
   experienceYears: number | null;
+  /** Vendor-written overview; shown only when the vendor profile is approved. */
+  bio: string | null;
   /** Average across all reviews of the guide's published packages; null without reviews. */
   rating: number | null;
   reviewCount: number;

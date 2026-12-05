@@ -11,7 +11,7 @@ describe("buildGuideProfile", () => {
   const base = {
     certifications: [{ title: "Basic Mountaineering Course" }, { title: "Wilderness First Aid" }],
     badges: [{ badge: { name: "Verified Guide" } }, { badge: { name: "Wilderness First Aid" } }],
-    vendorProfile: { experienceYears: 6, verificationStatus: "APPROVED" },
+    vendorProfile: { experienceYears: 6, bio: "  Leads Garhwal treks.  ", verificationStatus: "APPROVED" },
     reviews: [
       { rating: 5, comment: longComment("Asha knew every bend of the trail"), createdAt: new Date("2026-10-01") },
       { rating: 5, comment: longComment("Older five star review with enough words"), createdAt: new Date("2026-06-01") },
@@ -45,10 +45,19 @@ describe("buildGuideProfile", () => {
     ).toBeNull();
   });
 
+  it("shows the bio only for approved vendors, trimmed", () => {
+    expect(buildGuideProfile(base as never).bio).toBe("Leads Garhwal treks.");
+    expect(
+      buildGuideProfile({ ...base, vendorProfile: { ...base.vendorProfile, verificationStatus: "PENDING" } } as never).bio,
+    ).toBeNull();
+    expect(buildGuideProfile({ ...base, vendorProfile: { ...base.vendorProfile, bio: "   " } } as never).bio).toBeNull();
+  });
+
   it("renders a new guide with nothing but name and photo", () => {
     expect(buildGuideProfile({ certifications: [], badges: [], vendorProfile: null, reviews: [] } as never)).toEqual({
       badges: [],
       experienceYears: null,
+      bio: null,
       rating: null,
       reviewCount: 0,
       quote: null,

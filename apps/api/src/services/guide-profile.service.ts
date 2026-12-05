@@ -35,6 +35,11 @@ export const buildGuideProfile = (data: GuideProfileData): GuideProfile => {
       data.vendorProfile?.verificationStatus === "APPROVED"
         ? (data.vendorProfile.experienceYears ?? null)
         : null,
+    // Self-written, so held to the same approval rule as experience years.
+    bio:
+      data.vendorProfile?.verificationStatus === "APPROVED"
+        ? data.vendorProfile.bio?.trim() || null
+        : null,
     rating,
     reviewCount,
     quote,
