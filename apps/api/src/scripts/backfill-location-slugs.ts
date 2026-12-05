@@ -50,11 +50,15 @@ const main = async () => {
 
   for (let i = 0; i < updates.length; i += BATCH_SIZE) {
     const batch = updates.slice(i, i + BATCH_SIZE);
-    await prisma.$transaction(
-      batch.map(({ id, slug }) =>
-        prisma.location.update({ where: { id }, data: { slug } }),
-      ),
-    );
+    // No $transaction: Atlas aborts large multi-document transactions, and the
+    // script is idempotent, so a partial run is simply resumed by re-running.
+    for (let j = 0; j < batch.length; j += 50) {
+      await Promise.all(
+        batch.slice(j, j + 50).map(({ id, slug }) =>
+          prisma.location.update({ where: { id }, data: { slug } }),
+        ),
+      );
+    }
     console.log(`  wrote ${Math.min(i + BATCH_SIZE, updates.length)}/${updates.length}`);
   }
 
