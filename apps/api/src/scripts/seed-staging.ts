@@ -206,6 +206,92 @@ function firstSaturdayAfter(minDaysAhead: number) {
   return d;
 }
 
+// ---------------------------------------------------------------- guide credentials
+
+/**
+ * Trek-leader card data for the seed vendors: experience years, approved
+ * certifications and platform badges (both show as chips). Ratings and the
+ * quote come from reviews, which need bookings, so they are not seeded here.
+ */
+const GUIDE_CREDENTIALS: Record<VendorKey, { experienceYears: number; bio: string; certifications: [string, string][]; badges: string[] }> = {
+  "rishabh-singh": {
+    experienceYears: 12,
+    bio: "Mountaineer from Manali who has led high-altitude crossings like Hampta Pass and Bhrigu Lake for over a decade. Rishabh keeps groups small, paces every climb for acclimatisation, and is known for calm calls on weather days.",
+    certifications: [["IMF Certified", "Indian Mountaineering Foundation"], ["Wilderness First Responder", "NOLS"]],
+    badges: ["Eco Certified"],
+  },
+  "aditi-rao": {
+    experienceYears: 8,
+    bio: "Trek leader based in Dharamshala who started guiding on the Triund ridge and now runs treks across Himachal and Garhwal. Aditi is a favourite with first-time trekkers for her clear briefings and unhurried pace.",
+    certifications: [["Basic Mountaineering Course", "Nehru Institute of Mountaineering"], ["Wilderness First Aid", "Red Cross"]],
+    badges: ["Eco Certified"],
+  },
+  "karan-mehta": {
+    experienceYears: 5,
+    bio: "Former outdoor educator who leads weekend and winter treks from Sankri and Dharamshala. Karan focuses on beginner groups, camp-craft and leave-no-trace habits, and plans every batch around the snow line.",
+    certifications: [["Wilderness First Aid", "Red Cross"]],
+    badges: ["Eco Certified"],
+  },
+  "priya-nair": {
+    experienceYears: 10,
+    bio: "HMI-trained mountaineer who specialises in Garhwal's meadow and pass treks, from Valley of Flowers to Har Ki Dun. Priya pairs each route with notes on local flora and village culture along the trail.",
+    certifications: [["IMF Certified", "Indian Mountaineering Foundation"], ["Advanced Mountaineering Course", "Himalayan Mountaineering Institute"]],
+    badges: [],
+  },
+};
+
+const BADGES: Record<string, string> = {
+  "Eco Certified": "Follows Scoutripper's leave-no-trace and waste-management standards on every departure.",
+};
+
+/** Idempotent: replaces the seed vendors' certifications and badges. */
+export async function seedGuideCredentials(client: PrismaClient = prisma) {
+  const badgeIds = new Map<string, string>();
+  for (const [name, description] of Object.entries(BADGES)) {
+    const badge = await client.badge.upsert({ where: { name }, update: { description }, create: { id: uuidv7(), name, description } });
+    badgeIds.set(name, badge.id);
+  }
+  for (const [key, guide] of Object.entries(GUIDE_CREDENTIALS) as [VendorKey, (typeof GUIDE_CREDENTIALS)[VendorKey]][]) {
+    const userId = `seed-user-${key}`;
+    await client.vendorProfile.update({ where: { userId }, data: { experienceYears: guide.experienceYears, bio: guide.bio } });
+    await client.userCertification.deleteMany({ where: { userId } });
+    await client.userCertification.createMany({
+      data: guide.certifications.map(([title, issuingOrganization], i) => ({
+        id: uuidv7(), userId, title, issuingOrganization,
+        certificateUrl: "https://scoutripper.com/certificates/staging-placeholder.pdf",
+        issuedAt: new Date(Date.UTC(2026 - guide.experienceYears + i * 2, 4, 1)),
+        verificationStatus: "APPROVED" as const, verifiedAt: new Date(),
+      })),
+    });
+    await client.userBadge.deleteMany({ where: { userId } });
+    if (guide.badges.length) {
+      await client.userBadge.createMany({ data: guide.badges.map((name) => ({ id: uuidv7(), userId, badgeId: badgeIds.get(name)! })) });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- ascent / descent
+
+/**
+ * The legacy export has no ascent/descent figures. Estimate them from the
+ * trek's real total distance: the climb takes ~55% of it at ~2 km/h, the way
+ * down the rest at ~3 km/h. Times are total walking hours stored as a plain
+ * number ("4.5"); the web app adds the unit. Staging placeholders, not surveyed values.
+ */
+export function estimateAscentDescent(distanceKm: number | null) {
+  if (!distanceKm) return { ascentDistanceKm: null, ascentTime: null, descentDistanceKm: null, descentTime: null };
+  const ascentKm = Math.round(distanceKm * 0.55 * 10) / 10;
+  const descentKm = Math.round((distanceKm - ascentKm) * 10) / 10;
+  const hours = (km: number, kmPerHour: number) =>
+    String(Math.max(1, Math.round((km / kmPerHour) * 2) / 2));
+  return {
+    ascentDistanceKm: ascentKm,
+    ascentTime: hours(ascentKm, 2),
+    descentDistanceKm: descentKm,
+    descentTime: hours(descentKm, 3),
+  };
+}
+
 // ---------------------------------------------------------------- build
 
 type LegacyRow = Record<string, string>;
@@ -319,6 +405,7 @@ async function buildTrek(plan: (typeof TREKS)[number], row: LegacyRow, createdBy
       difficulty: plan.difficulty,
       isPopular: true,
       isDefault: true,
+      ...estimateAscentDescent(toNumber(row.total_distance)),
     },
     days,
     faqs: faqs.map((f, order) => ({ id: uuidv7(), masterTrekId: trekId, order, ...f })),
@@ -489,6 +576,11 @@ async function main() {
           status: "PUBLISHED",
           publishedAt,
           durationDays: t.trek.durationDays,
+          // Packages copy the route template's stats, as the app's prefill does.
+          ascentDistanceKm: t.route.ascentDistanceKm,
+          ascentTime: t.route.ascentTime,
+          descentDistanceKm: t.route.descentDistanceKm,
+          descentTime: t.route.descentTime,
           createdAt: publishedAt,
         },
       });
@@ -535,10 +627,13 @@ async function main() {
     }
   }
   console.log(`Created ${packages} packages and ${schedules} schedules.`);
+
+  await seedGuideCredentials();
+  console.log("Seeded trek-leader experience, certifications and badges.");
   console.log("\nNext: pnpm --filter api db:post-push   (geo index), then weather:backfill (optional).");
 }
 
-main()
+if (process.argv[1]?.includes("seed-staging")) main()
   .catch((error) => {
     console.error(error);
     process.exitCode = 1;
