@@ -48,8 +48,16 @@ export interface PackageTrekInfo {
   maxAltitude: number | null;
 }
 
+/** A resolved package badge, e.g. { key: "route", label: "Standard Route", source: "derived" }. */
+export interface PackageTag {
+  key: string;
+  label: string;
+  source: string;
+}
+
 export interface PackageDetail {
-  tags?: { key: string; label: string; source: string }[];
+  /** Resolved badges, ordered platform > computed > vendor > derived, capped at 8. */
+  tags: PackageTag[];
   id: string;
   title: string | null;
   description: string | null;
@@ -62,27 +70,32 @@ export interface PackageDetail {
   difficulty: TrekDifficulty | null;
   durationDays: number | null;
   distanceKm: number | null;
-  // Proposed in apps/docs/checklists/package/package-ascent-descent-stats-checklist.md; not sent by the API yet.
-  ascentDistanceKm?: number | null;
-  ascentTime?: string | null;
-  descentDistanceKm?: number | null;
-  descentTime?: string | null;
+  /** Vendor-entered stat cards (km and free-text time); null when not entered. */
+  ascentDistanceKm: number | null;
+  ascentTime: string | null;
+  descentDistanceKm: number | null;
+  descentTime: string | null;
   trekLeader: {
     id: string;
     name: string | null;
     avatarUrl: string | null;
-    // Proposed in apps/docs/checklists/package/package-guide-profile-checklist.md; not sent by the API yet.
-    badges?: string[];
-    experienceYears?: number | null;
-    rating?: number | null;
-    reviewCount?: number | null;
-    quote?: string | null;
+    /** Approved certifications and awarded badges; empty when none. */
+    badges: string[];
+    /** Only when the vendor profile is approved. */
+    experienceYears: number | null;
+    /** Guide's own overview; only when the vendor profile is approved. */
+    bio: string | null;
+    /** Average over every review of the guide's published packages. */
+    rating: number | null;
+    reviewCount: number;
+    /** Best recent review comment, or null. */
+    quote: string | null;
   };
   itineraryDays: PackageItineraryDay[];
   inclusions: string[];
   exclusions: string[];
-  // Proposed in apps/docs/checklists/package/package-highlights-checklist.md; not sent by the API yet.
-  highlights?: string[];
+  /** Vendor-written, up to 6; empty when not written (section hidden). */
+  highlights: string[];
   packingList: string[];
   fitnessAndExperienceRequirement: string | null;
   meetingPoint: string | null;
@@ -102,6 +115,6 @@ export interface PackageEnquiryInput {
 }
 
 export interface TrekPackageListing {
- packages: { id: string; title: string | null; image: string | null; durationDays: number | null; distanceKm: number | null; maxAltitudeFt: number | null; startingPrice: number | null; rating: number | null; guide: { name: string | null; avatarUrl: string | null }; tags: { key: string; label: string; source: string }[] }[];
+ packages: { id: string; title: string | null; image: string | null; durationDays: number | null; distanceKm: number | null; maxAltitudeFt: number | null; startingPrice: number | null; rating: number | null; guide: { name: string | null; avatarUrl: string | null }; tags: PackageTag[] }[];
  total: number; page: number; limit: number; hasNextPage: boolean;
 }

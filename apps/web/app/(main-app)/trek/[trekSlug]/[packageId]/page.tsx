@@ -15,9 +15,6 @@ import { FitnessSafetySections } from "@/components/trek/package-details/fitness
 import BookingWidget from "@/components/trek/package-details/booking-widget";
 import { getPackageById } from "@/api/package/package.api";
 import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
-import { getAscentDescent } from "@/lib/package-ascent-descent-mock";
-import { getGuideProfile } from "@/lib/package-guide-mock";
-import { getPackageHighlights } from "@/lib/package-highlights-mock";
 import { PackageProvider } from "@/components/trek/package-details/package-provider";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
 import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
@@ -53,18 +50,22 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
     if (!pkg) {
         notFound();
     }
+    console.log(pkg)
     const title = pkg.title ?? pkg.trekInfo.name;
-    const ascentDescent = getAscentDescent(pkg);
-    const guide = getGuideProfile(pkg);
     const galleryImages = Array.from(new Set(pkg.galleryImages.filter(Boolean)));
 
-    const tagLabels = pkg.tags?.map(tag => tag.label) ?? [
-        pkg.trekInfo.beginnerFriendly ? "Beginner Friendly" : null,
-        pkg.durationDays ? `${pkg.durationDays} days` : null,
-    ];
+    // Tags are resolved and capped by the API (platform, computed, vendor, derived);
+    // the location chip is page-level data.
     const headerBadges = Array.from(new Set(
-        [...tagLabels, pkg.location?.name].filter((label): label is string => Boolean(label)),
+        [...pkg.tags.map((tag) => tag.label), pkg.location?.name].filter((label): label is string => Boolean(label)),
     ));
+    // A stat card only shows when the vendor entered that leg.
+    const ascent = pkg.ascentDistanceKm != null || pkg.ascentTime
+        ? { distanceKm: pkg.ascentDistanceKm, time: pkg.ascentTime }
+        : null;
+    const descent = pkg.descentDistanceKm != null || pkg.descentTime
+        ? { distanceKm: pkg.descentDistanceKm, time: pkg.descentTime }
+        : null;
 
     return (
         <div className="bg-white min-h-screen">
@@ -87,8 +88,8 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                             <PackageHeader title={title} badges={headerBadges} />
                             <PackageStats
                                 maxAltitude={pkg.trekInfo.maxAltitude}
-                                ascent={ascentDescent ? { distanceKm: ascentDescent.ascentDistanceKm, time: ascentDescent.ascentTime } : null}
-                                descent={ascentDescent ? { distanceKm: ascentDescent.descentDistanceKm, time: ascentDescent.descentTime } : null}
+                                ascent={ascent}
+                                descent={descent}
                                 difficulty={pkg.difficulty ?? undefined}
                             />
                             <Divider />
@@ -101,17 +102,18 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                             <PackageInfoSections
                                 inclusions={pkg.inclusions}
                                 exclusions={pkg.exclusions}
-                                highlights={getPackageHighlights(pkg)}
+                                highlights={pkg.highlights}
                             />
                             {pkg.trekLeader.name && (
                                 <PackageProvider
                                     name={pkg.trekLeader.name}
                                     avatarUrl={pkg.trekLeader.avatarUrl}
-                                    badges={guide?.badges}
-                                    experienceYears={guide?.experienceYears}
-                                    rating={guide?.rating}
-                                    reviewCount={guide?.reviewCount}
-                                    quote={guide?.quote}
+                                    badges={pkg.trekLeader.badges}
+                                    experienceYears={pkg.trekLeader.experienceYears}
+                                    bio={pkg.trekLeader.bio}
+                                    rating={pkg.trekLeader.rating}
+                                    reviewCount={pkg.trekLeader.reviewCount}
+                                    quote={pkg.trekLeader.quote}
                                 />
                             )}
                         </div>

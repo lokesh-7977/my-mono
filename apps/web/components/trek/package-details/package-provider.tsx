@@ -7,6 +7,7 @@ interface PackageProviderProps {
   avatarUrl?: string | null;
   badges?: string[];
   experienceYears?: number | null;
+  bio?: string | null;
   rating?: number | null;
   reviewCount?: number | null;
   quote?: string | null;
@@ -25,6 +26,7 @@ export function PackageProvider({
   avatarUrl = null,
   badges = [],
   experienceYears = null,
+  bio = null,
   rating = null,
   reviewCount = null,
   quote = null,
@@ -37,7 +39,7 @@ export function PackageProvider({
         {rating.toFixed(1)}
       </span>
     ) : null,
-    reviewCount != null ? <span key="reviews">{compactNumber.format(reviewCount)} Reviews</span> : null,
+    reviewCount ? <span key="reviews">{compactNumber.format(reviewCount)} Reviews</span> : null,
   ].filter(Boolean);
 
   return (
@@ -80,6 +82,8 @@ export function PackageProvider({
             )}
           </div>
         </div>
+
+        {bio && <p className="text-base text-foreground/80 leading-relaxed">{bio}</p>}
 
         {quote && <p className="text-base font-lato italic text-foreground/80">&quot;{quote}&quot;</p>}
       </div>

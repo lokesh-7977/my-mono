@@ -29,8 +29,16 @@ const DIFFICULTY_ICON: Record<TrekDifficulty, "easy" | "moderate" | "difficult" 
   PRO: "pro",
 };
 
+// Times are stored as a number of hours ("4.5"); the unit is added here.
+const formatHours = (time: string | null | undefined) => {
+  if (!time) return null;
+  const hours = Number(time);
+  if (!Number.isFinite(hours)) return time;
+  return `${hours.toLocaleString()} ${hours === 1 ? "hr" : "hrs"}`;
+};
+
 const formatLeg = ({ distanceKm, time }: StatLeg) =>
-  [distanceKm != null ? `${distanceKm.toLocaleString()} km` : null, time || null]
+  [distanceKm != null ? `${distanceKm.toLocaleString()} km` : null, formatHours(time)]
     .filter(Boolean)
     .join(" / ");
 
