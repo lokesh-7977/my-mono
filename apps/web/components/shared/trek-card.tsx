@@ -54,15 +54,17 @@ export function TrekCard({
         </button>
 
         {/* Rating Badge */}
-        <div className="absolute bottom-3 left-3 bg-white rounded-md px-2 py-1 flex items-center gap-1 shadow-md z-10">
-          <Star className="w-3.5 h-3.5 fill-[#FFB800] text-[#FFB800]" />
-          <span className="text-xs font-bold text-foreground">{rating ?? "Unrated"}</span>
-        </div>
+        {rating !== null && (
+          <div className="absolute bottom-3 left-3 bg-white rounded-md px-2 py-1 flex items-center gap-1 shadow-md z-10">
+            <Star className="w-3.5 h-3.5 fill-[#FFB800] text-[#FFB800]" />
+            <span className="text-xs font-bold text-foreground">{rating}</span>
+          </div>
+        )}
       </div>
 
       {/* Meta Info */}
-      <div className="text-sm font-medium text-neutral-400 mb-1">
-        {[distanceKm != null ? `${distanceKm} km` : null, durationDays ? `${durationDays} Days` : null, maxAltitudeFt != null ? `${maxAltitudeFt.toLocaleString()} ft` : null].filter(Boolean).join(" / ")}
+      <div className="text-sm font-normal text-neutral-400 mb-1">
+        {[distanceKm != null ? `${distanceKm} km` : null, durationDays ? `${durationDays} Days` : null, maxAltitudeFt != null ? `${maxAltitudeFt.toLocaleString()} ft` : null].filter(Boolean).join(" • ")}
       </div>
 
       {/* Title */}
@@ -71,13 +73,13 @@ export function TrekCard({
       </h3>
 
       {/* Location */}
-      <div className="flex items-center gap-1.5 mb-4">
+      <div className="flex items-center gap-1.5 mb-2">
         <MapPin className="w-3.5 h-3.5 text-primary" />
         <span className="text-meta font-medium text-primary">{location}</span>
       </div>
 
       {/* Bottom Row / Pricing */}
-      <div className="flex items-center justify-between mt-auto">
+      <div className="flex items-center justify-between mt-auto ml-auto">
         {/* Price */}
         <div className="flex flex-col items-end text-zinc-800">
           <span className="text-caption font-semibold text-zinc-400">Starting from</span>
