@@ -22,7 +22,7 @@ interface PackageCardProps {
 }
 
 export function PackageCard({
-  tags = [],
+  // tags = [],
   slug,
   href,
   title,
@@ -65,8 +65,8 @@ export function PackageCard({
         )}
       </div>
 
-      <div className="flex flex-wrap gap-2">{tags.map(tag => <span key={tag.key} className="text-xs bg-secondary rounded px-2 py-1">{tag.label}</span>)}</div>
-      <div className="text-sm font-medium text-neutral-400 mb-1">
+      {/* <div className="flex flex-wrap gap-2">{tags.map(tag => <span key={tag.key} className="text-xs bg-secondary rounded px-2 py-1">{tag.label}</span>)}</div> */}
+      <div className="text-sm font-normal text-neutral-400 mb-1">
         {[
           distanceKm ? `${distanceKm} km` : null,
           `${durationDays} Days`,
@@ -78,7 +78,7 @@ export function PackageCard({
 
       <h3
         className={cn(
-          "text-lg font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2 min-h-[2lh]",
+          "text-lg font-bold text-foreground group-hover:text-primary transition-colors line-clamp-2",
           masterTrekName ? "mb-2" : "mb-4",
         )}
       >
@@ -105,7 +105,7 @@ export function PackageCard({
         <div className="flex flex-col items-end shrink-0 ml-auto">
           <span className="text-caption font-semibold text-zinc-400">Starting from</span>
           <span className="text-body font-bold text-foreground">
-            ₹{price?.toLocaleString() ?? "?"}/trekker
+            ₹{price?.toLocaleString() ?? "?"}<span className="text-xs font-semibold">/trekker</span>
           </span>
         </div>
       </div>
