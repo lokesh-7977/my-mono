@@ -34,6 +34,9 @@ export function TrekCard({
   priority,
   className,
 }: TrekCardProps) {
+  // A trek with no open, upcoming departure has nothing to book: don't list it.
+  if (price == null) return null;
+
   return (
     <Link href={`/trek/${slug}`}
       className={cn("group flex flex-col pb-2", className ? className : "w-full")}>
@@ -90,7 +93,7 @@ export function TrekCard({
               </span>
             )}
             <span className="text-body font-bold text-foreground">
-              {price == null ? "Price unavailable" : `INR ${price.toLocaleString()}`}<span className="text-xs font-semibold">/trekker</span>
+              INR {price.toLocaleString()}<span className="text-xs font-semibold">/trekker</span>
             </span>
           </div>
         </div>
