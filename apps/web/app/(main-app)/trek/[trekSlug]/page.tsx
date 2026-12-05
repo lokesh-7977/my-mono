@@ -23,7 +23,7 @@ import { getTrekBySlug } from "@/api/trek/trek.api";
 import { getPackagesForTrek } from "@/api/package/package.api";
 
 interface TrekPageProps {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
     params: Promise<{ trekSlug: string }>;
 }
 
@@ -59,21 +59,21 @@ export default async function TrekPage({ params, searchParams }: TrekPageProps) 
     const filters = await searchParams;
     const listing = await getPackagesForTrek(trek.id, filters);
     const pageLink = (page: number) => {
-      const query = new URLSearchParams();
-      for (const [key, value] of Object.entries(filters)) {
-        for (const entry of Array.isArray(value) ? value : [value]) {
-          if (entry) query.append(key, entry);
+        const query = new URLSearchParams();
+        for (const [key, value] of Object.entries(filters)) {
+            for (const entry of Array.isArray(value) ? value : [value]) {
+                if (entry) query.append(key, entry);
+            }
         }
-      }
-      query.set("page", String(page));
-      return `?${query.toString()}`;
+        query.set("page", String(page));
+        return `?${query.toString()}`;
     };
     const packageCards = listing.packages.map(pkg => ({
-      id: pkg.id, href: `/trek/${trek.slug}/${pkg.id}`, title: pkg.title ?? trek.name,
-      image: pkg.image ?? "/trek-category-bg.png", durationDays: pkg.durationDays ?? trek.durationDays,
-      distanceKm: pkg.distanceKm ?? undefined, maxAltitudeFt: pkg.maxAltitudeFt ?? undefined,
-      price: pkg.startingPrice, rating: pkg.rating ?? undefined,
-      guideName: pkg.guide.name ?? undefined, guideAvatarUrl: pkg.guide.avatarUrl ?? undefined, tags: pkg.tags,
+        id: pkg.id, href: `/trek/${trek.slug}/${pkg.id}`, title: pkg.title ?? trek.name,
+        image: pkg.image ?? "/trek-category-bg.png", durationDays: pkg.durationDays ?? trek.durationDays,
+        distanceKm: pkg.distanceKm ?? undefined, maxAltitudeFt: pkg.maxAltitudeFt ?? undefined,
+        price: pkg.startingPrice, rating: pkg.rating ?? undefined,
+        guideName: pkg.guide.name ?? undefined, guideAvatarUrl: pkg.guide.avatarUrl ?? undefined, tags: pkg.tags,
     }));
 
     const galleryImages = Array.from(
@@ -131,24 +131,6 @@ export default async function TrekPage({ params, searchParams }: TrekPageProps) 
                     </div>
                 </div>
                 <Divider className="mt-9.5" />
-                <form className="max-w-360 mx-auto flex flex-wrap gap-4 px-8 pt-6">
-                  <label>Sort<select name="sort" defaultValue={String(filters.sort ?? "bookings_desc")} className="block border rounded p-2"><option value="bookings_desc">Most booked</option><option value="price_asc">Price low to high</option><option value="price_desc">Price high to low</option><option value="rating_desc">Highest rated</option><option value="newest">Newest</option></select></label>
-                  <label>Minimum price<input name="minPrice" defaultValue={String(filters.minPrice ?? "")} type="number" min="0" className="block border rounded p-2" /></label>
-                  <label>Maximum price<input name="maxPrice" defaultValue={String(filters.maxPrice ?? "")} type="number" min="0" className="block border rounded p-2" /></label>
-                  <label>Minimum rating<input name="minRating" defaultValue={String(filters.minRating ?? "")} type="number" min="1" max="5" step="0.1" className="block border rounded p-2" /></label>
-                  <label>Difficulty<select name="difficulty" defaultValue={String(filters.difficulty ?? "")} className="block border rounded p-2"><option value="">All</option><option value="EASY">Easy</option><option value="MODERATE">Moderate</option><option value="DIFFICULT">Difficult</option></select></label>
-                  <label>Minimum days<input name="minDuration" defaultValue={String(filters.minDuration ?? "")} type="number" className="block border rounded p-2" /></label>
-                  <label>Maximum days<input name="maxDuration" defaultValue={String(filters.maxDuration ?? "")} type="number" className="block border rounded p-2" /></label>
-                  <label>Departures from<input name="startDate" defaultValue={String(filters.startDate ?? "")} type="date" className="block border rounded p-2" /></label>
-                  <label>Departures until<input name="endDate" defaultValue={String(filters.endDate ?? "")} type="date" className="block border rounded p-2" /></label>
-                  <label>Tag slug<input name="tag" defaultValue={String(filters.tag ?? "")} type="text" className="block border rounded p-2" /></label>
-                  <button className="rounded bg-primary text-white px-4" type="submit">Filter packages</button>
-                </form>
-                <nav aria-label="Package pages" className="flex gap-4 px-8 py-4">
-                  {listing.page > 1 && <a href={pageLink(listing.page - 1)}>Previous packages</a>}
-                  {listing.hasNextPage && <a href={pageLink(listing.page + 1)}>More packages</a>}
-                </nav>
-                {packageCards.length === 0 && <p className="px-8 py-6">No packages match these filters.</p>}
                 {packageCards.length > 0 && (
                     <>
                         <FeaturedPackages packages={packageCards} />
