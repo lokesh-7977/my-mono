@@ -114,6 +114,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                                     rating={pkg.trekLeader.rating}
                                     reviewCount={pkg.trekLeader.reviewCount}
                                     quote={pkg.trekLeader.quote}
+                                    href={pkg.trekLeader.hostId ? `/host/${pkg.trekLeader.hostId}` : null}
                                 />
                             )}
                         </div>

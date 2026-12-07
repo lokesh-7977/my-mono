@@ -79,6 +79,8 @@ export interface PackageDetail {
     id: string;
     name: string | null;
     avatarUrl: string | null;
+    /** Public host page id (/host/{hostId}); null when the leader has no public page. */
+    hostId: string | null;
     /** Approved certifications and awarded badges; empty when none. */
     badges: string[];
     /** Only when the vendor profile is approved. */

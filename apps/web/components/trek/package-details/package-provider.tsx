@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Star } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -11,6 +12,8 @@ interface PackageProviderProps {
   rating?: number | null;
   reviewCount?: number | null;
   quote?: string | null;
+  /** Host profile page; makes the whole card a link when set. */
+  href?: string | null;
 }
 
 const BADGE_TONE: Record<string, string> = {
@@ -30,6 +33,7 @@ export function PackageProvider({
   rating = null,
   reviewCount = null,
   quote = null,
+  href = null,
 }: PackageProviderProps) {
   const meta = [
     experienceYears != null ? <span key="years">{experienceYears} Yrs</span> : null,
@@ -44,7 +48,7 @@ export function PackageProvider({
 
   return (
     <section className="w-full px-2">
-      <div className="rounded-2xl border border-zinc-200 p-6 flex flex-col gap-4 shadow-lg shadow-black/3">
+      <CardShell href={href}>
         <div className="flex items-center gap-5">
           <div className="relative size-16.5 shrink-0 overflow-hidden rounded-lg bg-zinc-200">
             {avatarUrl ? (
@@ -57,7 +61,7 @@ export function PackageProvider({
           </div>
 
           <div className="flex min-w-0 flex-col gap-2">
-            <h3 className="text-lg font-bold text-foreground leading-tight">{name}</h3>
+            <h3 className={cn("text-lg font-bold text-foreground leading-tight", href && "group-hover:text-primary transition-colors")}>{name}</h3>
             {(badges.length > 0 || meta.length > 0) && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 {badges.map((badge) => (
@@ -86,8 +90,20 @@ export function PackageProvider({
         {bio && <p className="text-base text-foreground/80 leading-relaxed">{bio}</p>}
 
         {quote && <p className="text-base font-lato italic text-foreground/80">&quot;{quote}&quot;</p>}
-      </div>
+      </CardShell>
     </section>
 
+  );
+}
+
+const CARD = "rounded-2xl border border-zinc-200 p-6 flex flex-col gap-4 shadow-lg shadow-black/3";
+
+/** The card box: a link to the host page when there is one, a plain box otherwise. */
+function CardShell({ href, children }: { href: string | null; children: React.ReactNode }) {
+  if (!href) return <div className={CARD}>{children}</div>;
+  return (
+    <Link href={href} className={cn(CARD, "group transition-colors hover:border-primary")}>
+      {children}
+    </Link>
   );
 }
