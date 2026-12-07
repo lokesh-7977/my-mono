@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
@@ -13,7 +14,7 @@ import { TrekInfoSections } from "@/components/trek/trek-details/trek-info-secti
 import { FitnessSafetySections } from "@/components/trek/trek-details/fitness-safety-sections";
 import Divider from "@repo/ui/components/divider";
 import { FaqMission } from "@/components/home/faq-mission";
-import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
+import { FeaturedTreks, FeaturedTreksSkeleton } from "@/components/trek/trek-details/featured-treks";
 import BookingCTA from "@/components/trek/trek-details/booking-cta";
 import NeedHelpCard from "@/components/shared/need-help-card";
 import { TrekGallery } from "@/components/trek/trek-gallery";
@@ -145,7 +146,9 @@ export default async function TrekPage({ params }: TrekPageProps) {
                 />
                 <Divider />
                 <NearbyPlaces places={toNearbyPlaces(trek.nearbyLocations)} />
-                <FeaturedTreks />
+                <Suspense fallback={<FeaturedTreksSkeleton />}>
+                    <FeaturedTreks excludeId={trek.id} />
+                </Suspense>
             </main>
             <Footer />
         </div>

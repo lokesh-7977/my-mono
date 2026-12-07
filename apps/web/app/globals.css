@@ -1,1 +1,12 @@
 @import "@repo/tailwind-config/shared-styles.css";
+
+/* Loading placeholders: a light band sweeping across (components/shared/skeleton.tsx). */
+@theme {
+  --animate-shimmer: shimmer 1.6s ease-in-out infinite;
+
+  @keyframes shimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+}
