@@ -123,3 +123,20 @@ export interface TrekPackageListing {
  packages: { id: string; title: string | null; image: string | null; durationDays: number | null; distanceKm: number | null; maxAltitudeFt: number | null; startingPrice: number | null; rating: number | null; guide: { name: string | null; avatarUrl: string | null }; tags: PackageTag[] }[];
  total: number; page: number; limit: number; hasNextPage: boolean;
 }
+
+/** One open departure, as returned by GET /api/package/upcoming-departures. */
+export interface UpcomingDeparture {
+  scheduleId: string;
+  packageId: string;
+  masterTrekId: string;
+  title: string;
+  image: string | null;
+  difficulty: TrekDifficulty | null;
+  durationDays: number | null;
+  /** ISO date */
+  startDate: string;
+  /** ISO date */
+  endDate: string;
+  price: number | null;
+  availableSeats: number;
+}
