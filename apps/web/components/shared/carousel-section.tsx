@@ -5,19 +5,23 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import NavButton from "@/components/shared/nav-button";
 import { useCarouselScroll } from "@/hooks/use-carousel-scroll";
+import { cn } from "@repo/ui/lib/utils";
 
 interface CarouselSectionProps {
   title: string;
   subtitle?: string;
   scrollAmount?: number;
   children: ReactNode;
+  /** Defaults to a full-width page section; pass classes to sit inside a column. */
+  className?: string;
+  showViewAll?: boolean;
 }
 
-export function CarouselSection({ title, subtitle, scrollAmount = 350, children }: CarouselSectionProps) {
+export function CarouselSection({ title, subtitle, scrollAmount = 350, children, className, showViewAll = true }: CarouselSectionProps) {
   const { scrollRef, isAtStart, isAtEnd, canScroll, scrollLeft, scrollRight, checkScrollPosition } = useCarouselScroll(scrollAmount);
 
   return (
-    <section className="w-full max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-10 overflow-hidden">
+    <section className={cn("w-full max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-10 overflow-hidden", className)}>
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
         <div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -26,7 +30,7 @@ export function CarouselSection({ title, subtitle, scrollAmount = 350, children 
             </h2>
             {/* No listing route exists yet, so this has nowhere to navigate to.
                 Also hidden when everything already fits on screen — nothing more to view. */}
-            {canScroll && (
+            {showViewAll && canScroll && (
               <Button className="h-9 px-4 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-white cursor-pointer text-xs font-semibold transition-all group">
                 View All
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
