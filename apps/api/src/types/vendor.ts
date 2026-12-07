@@ -62,12 +62,21 @@ export type VendorPublicProfileResponse = {
     iconUrl: string | null;
   }[];
 
+  /** Up to 6 published public packages, ready for package cards. */
   packages: {
     id: string;
     title: string | null;
     description: string | null;
     galleryImages: string[];
-  }[];}
+    durationDays: number | null;
+    distanceKm: number | null;
+    difficulty: string | null;
+    trek: { name: string; slug: string; maxAltitude: number | null };
+    /** Lowest price across open, upcoming departures; null when none are open. */
+    startingPrice: number | null;
+    currency: string | null;
+  }[];
+};
 
 
 

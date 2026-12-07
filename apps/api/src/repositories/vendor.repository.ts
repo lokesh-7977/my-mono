@@ -1,4 +1,5 @@
 import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData, VendorPublicProfileResponse } from "../types/index.js";
+import { scheduleDisplayPrice } from "../services/trek-card.service.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 
@@ -28,6 +29,8 @@ export const findVendorPublicProfileById = async (
         experienceYears: true,
         treksLed: true,
         regionsWorkedIn: true,
+        // Written during vendor onboarding; the public bio.
+        bio: true,
 
         user: {
           select: {
@@ -128,6 +131,15 @@ export const findVendorPublicProfileById = async (
                 title: true,
                 description: true,
                 galleryImages: true,
+                // Card fields, so the profile page needs no request per package.
+                durationDays: true,
+                distanceKm: true,
+                difficulty: true,
+                masterTrek: { select: { name: true, slug: true, maxAltitude: true } },
+                schedules: {
+                  where: { status: "OPEN", startDate: { gt: new Date() } },
+                  select: { price: true, adultPrice: true, childPrice: true, currency: true },
+                },
               },
             },
           },
@@ -148,7 +160,8 @@ export const findVendorPublicProfileById = async (
 
     name: user.name,
     avatarUrl: user.avatarUrl,
-    bio: user.bio,
+    // Vendor onboarding writes VendorProfile.bio; older accounts may only have User.bio.
+    bio: vendorProfile.bio ?? user.bio,
 
     location: {
       city: user.city,
@@ -179,7 +192,17 @@ export const findVendorPublicProfileById = async (
       (userBadge) => userBadge.badge,
     ),
 
-    packages: user.packages,
+    packages: user.packages.map(({ schedules, masterTrek, ...pkg }) => {
+      const prices = schedules
+        .map((schedule) => scheduleDisplayPrice(schedule))
+        .filter((price): price is number => price !== null);
+      return {
+        ...pkg,
+        trek: { name: masterTrek.name, slug: masterTrek.slug, maxAltitude: masterTrek.maxAltitude },
+        startingPrice: prices.length ? Math.min(...prices) : null,
+        currency: schedules[0]?.currency ?? null,
+      };
+    }),
   };
 };
 
