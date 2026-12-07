@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
 import { ProfileCard, ratingStat } from "@/components/shared/profile-card";
@@ -7,20 +8,30 @@ import { TeamAbout } from "@/components/team/team-about";
 import { TeamAnalytics } from "@/components/team/team-analytics";
 import { TeamCertifications } from "@/components/team/team-certifications";
 import { TeamLeaders } from "@/components/team/team-leaders";
-import { TEAM_PROFILE } from "@/components/team/team-data";
+import { getTeamProfile } from "@/components/team/team-data";
 import { UpcomingDepartures } from "@/components/shared/departures/upcoming-departures";
 import { SummitMoments } from "@/components/shared/summit-moments";
 import { ReviewsSection } from "@/components/shared/reviews/reviews-section";
 import { SAMPLE_REVIEWS, SAMPLE_REVIEW_SUMMARY } from "@/components/shared/reviews/sample-reviews";
 import Divider from "@repo/ui/components/divider";
 
-export const metadata: Metadata = {
-    title: `${TEAM_PROFILE.name} | Scoutripper`,
-    description: TEAM_PROFILE.about[0],
-};
+interface TeamPageProps {
+    params: Promise<{ teamId: string }>;
+}
 
-export default function TeamPage() {
-    const team = TEAM_PROFILE;
+export async function generateMetadata({ params }: TeamPageProps): Promise<Metadata> {
+    const team = await getTeamProfile((await params).teamId);
+    if (!team) return { title: "Team not found | Scoutripper" };
+    return {
+        title: `${team.name} | Scoutripper`,
+        description: team.about[0],
+        alternates: { canonical: `/team/${team.id}` },
+    };
+}
+
+export default async function TeamPage({ params }: TeamPageProps) {
+    const team = await getTeamProfile((await params).teamId);
+    if (!team) notFound();
 
     return (
         <div>

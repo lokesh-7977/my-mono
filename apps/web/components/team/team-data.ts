@@ -21,6 +21,7 @@ export interface TeamLeader {
 }
 
 export interface TeamProfile {
+    id: string;
     name: string;
     tagline: string;
     logoUrl: string;
@@ -37,6 +38,7 @@ export interface TeamProfile {
 }
 
 export const TEAM_PROFILE: TeamProfile = {
+    id: "sample-team",
     name: "Himalayan Ascents",
     tagline: "Premier Trekking Organization",
     logoUrl: "/images/curator-portrait.png",
@@ -122,3 +124,8 @@ export const TEAM_PROFILE: TeamProfile = {
         ],
     },
 };
+
+/** Stand-in for the team profile request; null when no team has this id. */
+export async function getTeamProfile(id: string): Promise<TeamProfile | null> {
+    return id === TEAM_PROFILE.id ? TEAM_PROFILE : null;
+}
