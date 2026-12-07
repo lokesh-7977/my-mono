@@ -1,27 +1,39 @@
 import { Footer } from "@/components/shared/footer";
 import { Navbar } from "@/components/shared/navbar";
-import { CuratorHeader } from "@/components/host/curator-header";
+import { HostProfileHeader } from "@/components/host/host-profile-header";
 import { CertificationsSection } from "@/components/host/certifications-section";
-import { MountainPhilosophy } from "@/components/host/mountain-philosophy";
+import { SustainabilityImpact } from "@/components/host/sustainability-impact";
+import { HOST_PROFILE } from "@/components/host/host-profile-data";
 import Divider from "@repo/ui/components/divider";
-import { CuratedExperiences } from "@/components/home/curated-experiences";
-import { SafetyManifesto } from "@/components/host/safety-manifesto";
-import { TrekMemories } from "@/components/host/trek-memories";
-import { TrekkerTestimonials } from "@/components/host/trekker-testimonials";
+import { FeaturedPackages } from "@/components/trek/trek-details/featured-packages";
+import { SummitMoments } from "@/components/shared/summit-moments";
+import { ReviewsSection } from "@/components/shared/reviews/reviews-section";
+import { SAMPLE_REVIEWS, SAMPLE_REVIEW_SUMMARY } from "@/components/shared/reviews/sample-reviews";
 
 export default function HostPage() {
     return (
         <div>
             <Navbar />
             <main>
-                <CuratorHeader />
-                <CertificationsSection />
-                <MountainPhilosophy />
+                <HostProfileHeader host={HOST_PROFILE} />
+                <div className="max-w-330 mx-auto">
+                    <CertificationsSection certifications={HOST_PROFILE.certifications} />
+                    <SustainabilityImpact sustainability={HOST_PROFILE.sustainability} />
+                    <SummitMoments />
+                </div>
                 <Divider className="mt-20" />
-                <CuratedExperiences />
-                <SafetyManifesto />
-                <TrekMemories />
-                <TrekkerTestimonials />
+                {/* Sample packages until the API can list packages by host. */}
+                <FeaturedPackages title="Available Packages" showMasterTrek />
+                <Divider />
+                <div className="mx-auto max-w-360">
+                    <ReviewsSection
+                        title="What Trekkers Say about Himalayan Ascents"
+                        summary={SAMPLE_REVIEW_SUMMARY}
+                        reviews={SAMPLE_REVIEWS}
+                        viewAllHref="#reviews"
+                        calculationHref="#reviews"
+                    />
+                </div>
             </main>
             <Footer />
         </div>

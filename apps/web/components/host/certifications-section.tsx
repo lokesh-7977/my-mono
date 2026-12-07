@@ -1,56 +1,34 @@
-import { Award, Leaf, ShieldCheck, BriefcaseMedical } from "lucide-react";
+import { BriefcaseMedical, Leaf, Mountain } from "lucide-react";
+import { cn } from "@repo/ui/lib/utils";
+import type { CertificationIcon, HostProfile } from "./host-profile-data";
 
-const certifications = [
-    {
-        title: "IMF Accredited",
-        description: "Indian Mountaineering Foundation certified operator since 2014.",
-        icon: Award,
-    },
-    {
-        title: "Eco-Trek Partner",
-        description: "Commitment to leave-no-trace principles and sustainable tourism.",
-        icon: Leaf,
-    },
-    {
-        title: "ATOAI Member",
-        description: "Proud member of the Adventure Tour Operators Association.",
-        icon: ShieldCheck,
-    },
-    {
-        title: "WFR Certified",
-        description: "All guides hold Wilderness First Responder certification.",
-        icon: BriefcaseMedical,
-    },
-];
+const ICONS: Record<CertificationIcon, { icon: typeof Leaf; tone: string }> = {
+    "first-aid": { icon: BriefcaseMedical, tone: "bg-blue-50 text-blue-600" },
+    mountain: { icon: Mountain, tone: "bg-violet-50 text-violet-600" },
+    leaf: { icon: Leaf, tone: "bg-magic-green/10 text-emerald-600" },
+};
 
-export function CertificationsSection() {
+/** Trust & Certifications cards. */
+export function CertificationsSection({ certifications }: { certifications: HostProfile["certifications"] }) {
+    if (!certifications.length) return null;
+
     return (
-        <section className="w-full bg-zinc-100 py-20 mt-10">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="text-center mb-18">
-                    <h2 className="text-3xl font-bold text-foreground mb-4">
-                        Certifications & Accreditations
-                    </h2>
-                    <p className="text-lg text-foreground italic">
-                        Internationally recognized standards of safety and sustainability.
-                    </p>
-                </div>
+        <section className="w-full px-4 sm:px-6 lg:px-8 mt-16">
+            <h2 className="text-2xl font-bold text-foreground mb-6">Trust &amp; Certifications</h2>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12">
-                    {certifications.map((cert, index) => (
-                        <div key={index} className="flex flex-col items-center text-center">
-                            <div className="size-16 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                                <cert.icon className="size-8 text-primary" strokeWidth={1.5} />
-                            </div>
-                            <h3 className="text-lg font-bold text-foreground mb-1">
-                                {cert.title}
-                            </h3>
-                            <p className="text-sm text-foreground/50 leading-relaxed max-w-[240px] font-medium font-lato">
-                                {cert.description}
-                            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {certifications.map((cert) => {
+                    const { icon: Icon, tone } = ICONS[cert.icon];
+                    return (
+                        <div key={cert.title} className="rounded-xl border border-zinc-200 p-6">
+                            <span className={cn("flex size-10 items-center justify-center rounded-full", tone)}>
+                                <Icon className="size-5" />
+                            </span>
+                            <h3 className="mt-5 text-base font-bold text-foreground">{cert.title}</h3>
+                            <p className="mt-1 text-sm text-foreground/50">{cert.detail}</p>
                         </div>
-                    ))}
-                </div>
+                    );
+                })}
             </div>
         </section>
     );
