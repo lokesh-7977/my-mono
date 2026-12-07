@@ -505,6 +505,8 @@ export type PublicPackageDetail = {
     id: string;
     name: string | null;
     avatarUrl: string | null;
+    /** VendorProfile id for /host/{hostId}; null when the vendor is not approved. */
+    hostId: string | null;
   } & GuideProfile;
 
   itineraryDays: PublicPackageItineraryDay[];

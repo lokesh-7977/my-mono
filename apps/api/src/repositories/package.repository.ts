@@ -1212,6 +1212,8 @@ export const findPublicPackageDetail = async (
           id: true,
           name: true,
           avatarUrl: true,
+          // Links the trek-leader card to the public host page.
+          vendorProfile: { select: { id: true, verificationStatus: true } },
         },
       },
 

@@ -1535,6 +1535,11 @@ export const getPublicPackageDetailService = async (
       id: pkg.createdBy.id,
       name: pkg.createdBy.name,
       avatarUrl: pkg.createdBy.avatarUrl,
+      // Public host page id (/host/{hostId}); only approved vendors have a public page.
+      hostId:
+        pkg.createdBy.vendorProfile?.verificationStatus === "APPROVED"
+          ? pkg.createdBy.vendorProfile.id
+          : null,
       ...guideProfile,
     },
 
