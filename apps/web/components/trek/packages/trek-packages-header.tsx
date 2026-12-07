@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CalendarDays, MapPin, Mountain } from "lucide-react";
 import type { TrekDifficulty } from "@/api/trek/trek.types";
 import { DIFFICULTY_LABEL } from "@/lib/difficulty";
@@ -13,11 +14,12 @@ interface TrekPackagesHeaderProps {
     durationDays: number;
     difficulty: TrekDifficulty;
   };
-  total: number;
+  /** Package count; a slot so the page can stream it in. */
+  count: ReactNode;
 }
 
 /** Trek summary band above the package listing. */
-export function TrekPackagesHeader({ trek, total }: TrekPackagesHeaderProps) {
+export function TrekPackagesHeader({ trek, count }: TrekPackagesHeaderProps) {
   return (
     <div className="w-full bg-zinc-100">
       <div className="max-w-360 mx-auto flex items-center gap-5 px-4 py-6 sm:px-6 lg:px-8">
@@ -43,9 +45,7 @@ export function TrekPackagesHeader({ trek, total }: TrekPackagesHeaderProps) {
               <Mountain className="size-3.5" />
               {DIFFICULTY_LABEL[trek.difficulty]}
             </span>
-            <span>
-              {total} {total === 1 ? "package" : "packages"}
-            </span>
+            {count}
           </p>
         </div>
       </div>

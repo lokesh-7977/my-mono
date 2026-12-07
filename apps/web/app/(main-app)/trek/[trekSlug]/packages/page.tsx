@@ -1,24 +1,22 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDown } from "lucide-react";
 import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
 import Breadcrumb from "@/components/shared/breadcrumb";
-import { PackageCard } from "@/components/shared/package-card";
-import { OutlineLink } from "@/components/shared/outline-link";
+import { Skeleton } from "@/components/shared/skeleton";
 import { TrekPackagesHeader } from "@/components/trek/packages/trek-packages-header";
 import { PackageFilterBar } from "@/components/trek/packages/package-filter-bar";
+import { PackageCount, PackageResults, PackageResultsSkeleton } from "@/components/trek/packages/package-results";
 import { activeFilters, toListingParams } from "@/components/trek/packages/package-filters";
 import { getTrekBySlug } from "@/api/trek/trek.api";
-import { getPackagesForTrek } from "@/api/package/package.api";
 import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
+import { MAX_PAGES } from "@/lib/trek-package-listing";
 import Divider from "@repo/ui/components/divider";
 import { FitnessSafetySections } from "@/components/trek/trek-details/fitness-safety-sections";
 import { FaqMission } from "@/components/home/faq-mission";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
-import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
-import { toListingPackageCards } from "@/lib/trek-package-cards";
+import { FeaturedTreks, FeaturedTreksSkeleton } from "@/components/trek/trek-details/featured-treks";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -26,10 +24,6 @@ interface TrekPackagesPageProps {
     params: Promise<{ trekSlug: string }>;
     searchParams: Promise<SearchParams>;
 }
-
-const PAGE_SIZE = 20;
-/** "Load more" re-fetches pages 1..n; cap n so a hand-edited URL can't fan out. */
-const MAX_PAGES = 10;
 
 const pageCount = (params: SearchParams) => {
     const raw = Number(Array.isArray(params.page) ? params.page[0] : params.page);
@@ -54,14 +48,9 @@ export default async function TrekPackagesPage({ params, searchParams }: TrekPac
     if (!trek) notFound();
 
     const pages = pageCount(query);
-    const listingParams = toListingParams(query);
-    const results = await Promise.all(
-        Array.from({ length: pages }, (_, index) =>
-            getPackagesForTrek(trek.id, { ...listingParams, page: String(index + 1), limit: String(PAGE_SIZE) }),
-        ),
-    );
-    const last = results[results.length - 1]!;
-    const cards = toListingPackageCards(trek, results.flatMap((result) => result.packages));
+    // Filters + sort only. Keying the Suspense boundaries on it shows the
+    // shimmer on a filter change, while Load More keeps the current cards.
+    const listingQuery = new URLSearchParams(toListingParams(query)).toString();
 
     const nextQuery = new URLSearchParams(
         Object.entries(query).flatMap(([key, value]) =>
@@ -69,8 +58,6 @@ export default async function TrekPackagesPage({ params, searchParams }: TrekPac
         ),
     );
     nextQuery.set("page", String(pages + 1));
-    const canLoadMore = last.hasNextPage && pages < MAX_PAGES;
-    const hasFilters = activeFilters(query).length > 0;
 
     return (
         <div className="bg-white min-h-screen">
@@ -96,39 +83,24 @@ export default async function TrekPackagesPage({ params, searchParams }: TrekPac
                         durationDays: trek.durationDays,
                         difficulty: trek.difficulty,
                     }}
-                    total={last.total}
+                    count={
+                        <Suspense key={listingQuery} fallback={<Skeleton className="inline-block h-4 w-20 align-middle" />}>
+                            <PackageCount trekId={trek.id} listingQuery={listingQuery} pages={pages} />
+                        </Suspense>
+                    }
                 />
 
                 <div className="max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-8">
                     <PackageFilterBar />
-
-                    {cards.length > 0 ? (
-                        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-x-5 gap-y-8">
-                            {cards.map((card, index) => (
-                                <PackageCard key={card.id} {...card} priority={index < 5} className="w-full" />
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="mt-12 flex flex-col items-center gap-4 rounded-2xl border border-dashed border-zinc-300 px-6 py-16 text-center">
-                            <p className="text-base font-semibold text-foreground">
-                                {hasFilters ? "No packages match these filters." : `No open packages for ${trek.name} yet.`}
-                            </p>
-                            {hasFilters && <OutlineLink href={`/trek/${trek.slug}/packages`}>Clear filters</OutlineLink>}
-                        </div>
-                    )}
-
-                    {canLoadMore && (
-                        <div className="mt-10 flex justify-center">
-                            <Link
-                                href={`?${nextQuery.toString()}`}
-                                scroll={false}
-                                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-5 text-sm font-bold text-white transition-colors hover:bg-primary/90"
-                            >
-                                Load More
-                                <ArrowDown className="size-4" />
-                            </Link>
-                        </div>
-                    )}
+                    <Suspense key={listingQuery} fallback={<PackageResultsSkeleton />}>
+                        <PackageResults
+                            trek={trek}
+                            listingQuery={listingQuery}
+                            pages={pages}
+                            nextHref={`?${nextQuery.toString()}`}
+                            hasFilters={activeFilters(query).length > 0}
+                        />
+                    </Suspense>
                 </div>
 
                 {/* Same trek context as the trek page, below the listing. */}
@@ -146,7 +118,9 @@ export default async function TrekPackagesPage({ params, searchParams }: TrekPac
                 />
                 <Divider />
                 <NearbyPlaces places={toNearbyPlaces(trek.nearbyLocations)} />
-                <FeaturedTreks />
+                <Suspense fallback={<FeaturedTreksSkeleton />}>
+                    <FeaturedTreks excludeId={trek.id} />
+                </Suspense>
             </main>
             <Footer />
         </div>
