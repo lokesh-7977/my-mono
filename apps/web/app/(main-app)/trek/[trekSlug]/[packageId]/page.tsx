@@ -50,7 +50,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
     if (!pkg) {
         notFound();
     }
-    console.log(pkg)
+
     const title = pkg.title ?? pkg.trekInfo.name;
     const galleryImages = Array.from(new Set(pkg.galleryImages.filter(Boolean)));
 
