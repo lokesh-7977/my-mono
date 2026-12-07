@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ArrowRight, Leaf } from "lucide-react";
-import type { HostProfile } from "./host-profile-data";
+import type { HostProfile } from "@/lib/host-profile";
 
 /** "Leaving it better than we found it" impact block. */
-export function SustainabilityImpact({ sustainability }: { sustainability: HostProfile["sustainability"] }) {
+export function SustainabilityImpact({ sustainability }: { sustainability: NonNullable<HostProfile["sustainability"]> }) {
     return (
         <section className="w-full px-4 sm:px-6 lg:px-8 mt-16">
             <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_auto] items-center gap-8 rounded-2xl border border-magic-green/40 bg-magic-green/5 p-8 lg:p-10">

@@ -1,6 +1,6 @@
 import { BriefcaseMedical, Leaf, Mountain } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import type { CertificationIcon, HostProfile } from "./host-profile-data";
+import type { CertificationIcon, HostProfile } from "@/lib/host-profile";
 
 const ICONS: Record<CertificationIcon, { icon: typeof Leaf; tone: string }> = {
     "first-aid": { icon: BriefcaseMedical, tone: "bg-blue-50 text-blue-600" },
