@@ -1,0 +1,81 @@
+# Frontend integration checklist (`apps/web`)
+
+**Status as of 2026-12-05, branch `j-dev`.** Tracks how far the public pages are wired to the live API after the backend shipped the checklists in [`location/`](./location/), [`master-trek/`](./master-trek/) and [`package/`](./package/). The backend checklists record *what the API provides*; this one records *what the web app does with it*.
+
+Legend: `[x]` done · `[ ]` to do · **Blocked** needs data, a decision or another team.
+
+---
+
+## 1. Location page — `/location/[locationSlug]`
+
+Endpoint: `GET /api/location/slug/{slug}` (API report #91).
+
+- [x] Page content (tagline, hero, overview, backdrop, highlights, general info) from the API; `lib/location-content.ts` fills placeholder copy when `isCurated: false`.
+- [x] Breadcrumb from `ancestors` (`toLocationCrumbs`); levels without a slug render as text.
+- [x] Nearby Places carousel from `nearbyPlaces` (distance-ranked); `lib/nearby-places-mock.ts` removed.
+- [x] "Most Popular Treks" carousel from `popularTreks` — full trek cards (price, rating, distance, altitude); the location's own treks first, then children, then nearby. Hidden when empty.
+- [x] `revalidate = 300` so prices refresh.
+- [ ] Section name: `popularTreks` here means "treks in and around this location", not booking popularity (that is the homepage list). Consider renaming the field (`treksNearby`) with backend to avoid confusion.
+- **Blocked:** 4 staging locations have no written copy (India, Uttarkashi, Chamoli, Rudraprayag) and show placeholder text until an admin writes it via `PATCH /api/location/{id}`.
+
+## 2. Master trek page — `/trek/[trekSlug]`
+
+Endpoints: `GET /api/master-trek/public/slug/{slug}` (#86), `GET /api/package/master-trek/{id}` (#95), `GET /api/master-trek/public/slug/{slug}/weather` (#102), `GET /api/master-trek/public/featured` (#93).
+
+- [x] Summary and Highlights from `summary` / `highlights`; both hidden when empty. `trek-summary-mock` removed.
+- [x] How to Reach modal from structured `howToReach: { mode, description }[]`; `how-to-reach-mock` removed.
+- [x] FAQs, itinerary routes, gallery, breadcrumb (`locationAncestors`), Nearby Places (`nearbyLocations`).
+- [x] Packages carousel from the listing endpoint with the default sort (most booked). The demo filter form and pagination were removed; the page no longer reads `searchParams`.
+- [x] Weather modal: lazy fetch on first open; `climate` and `current` render independently (current conditions still show when a trek has no stored profile); loading and error states. `weather-mock` removed; types in `api/trek/trek.types.ts`.
+- [x] Featured Treks carousel from `/public/featured`.
+- [x] Trek cards are not rendered when a trek has no bookable price (`startingPrice: null`).
+- [ ] Carousels count items before cards hide themselves: if every trek in a list is unpriced, the heading shows with no cards. Filter unpriced treks before the length check.
+- **Blocked:** 4 staging treks have no climate profile (Open-Meteo rate limit). Re-run `pnpm --filter api exec tsx src/scripts/backfill-climate-profiles.ts`.
+- **Blocked (release gate):** Open-Meteo's free tier is non-commercial; production needs their paid plan (key goes in `apps/api/.env`) or another provider.
+
+## 3. Package page — `/trek/[trekSlug]/[packageId]`
+
+Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiries` (#96).
+
+- [x] Ascent / Descent stat cards from `ascentDistanceKm`, `ascentTime`, `descentDistanceKm`, `descentTime`; a card shows only when that leg is entered. Times are stored as a plain number of hours (`"4.5"`); `package-stats.tsx` adds the unit.
+- [x] Highlights from `highlights` (hidden when empty).
+- [x] Header badges from `tags` (resolved and capped by the API) plus the location chip.
+- [x] Trek-leader card from `trekLeader`: badges (approved certifications + platform badges), experience years, bio, rating, review count, quote. Zero reviews and null rating are hidden.
+- [x] Send Enquiry posts to the live endpoint: optional preferred date (shared `DatePicker`, single mode) and group size; logged-in users are prefilled and the enquiry is linked to their account; phone rule matches the API.
+- [x] All package mocks removed (`package-ascent-descent`, `package-guide`, `package-highlights`, `package-enquiry`, `package-vendor`).
+- [ ] **Design check:** Preferred date and Group size are not in the design. Confirm with design, or remove.
+- [ ] Package card tag chips are commented out in `components/shared/package-card.tsx`; restyle and restore (the API already sends them, including "New" / "Almost Full").
+- [ ] Ask backend to make `ascentTime` / `descentTime` numeric (hours). The validator still accepts free text up to 40 characters, so a vendor can enter "4-5 hrs"; the frontend shows non-numeric values unchanged.
+- **Blocked:** `ENQUIRY_NOTIFY_EMAIL` is not set in `apps/api/.env`, so enquiries are stored and visitors get a confirmation, but nobody at Scoutripper is notified.
+- **Blocked:** guide rating, review count and quote need reviews, which need bookings (not seeded yet).
+
+## 4. Homepage — `/`
+
+- [x] Featured Treks from `/api/master-trek/public/featured`.
+- [x] Popular Treks from `/api/master-trek/public/popular` (hidden while empty).
+- [ ] "Popular Upcoming Departures" still uses the hard-coded list in `components/trek/trek-details/featured-packages.tsx`. Wire it to `GET /api/package/upcoming-departures`, then delete the mock list.
+- [ ] "Curated Experiences" (`components/home/curated-experiences.tsx`) still uses `MOCK_FEATURED_TREKS` from `lib/featured-treks-mock.ts`. Decide its source (featured treks, or an experiences endpoint) and delete the mock.
+- **Blocked:** Popular Treks is empty until there are 3+ confirmed/completed bookings per trek in the last 90 days.
+
+## 5. Shared
+
+- [x] `api/service/api-handler.ts` surfaces API validation messages (ZodError issue list) instead of "Request failed".
+- [x] `components/shared/date-picker.tsx`: `mode="single"` added (range stays the default); the calendar reopens on the selected month.
+- [x] Trek card: rating badge only when rated; card hidden without a price.
+
+## 6. Staging data (MongoDB Atlas)
+
+Seeded by `apps/api/src/scripts/seed-staging.ts` from the legacy export (`apps/docs/locations_rows.csv`, `apps/docs/treks_rows (1).csv`). Re-running it wipes and rebuilds locations, treks and packages (`--dry-run` to preview; it writes a backup to `apps/api/.staging-backup/`). Run `pnpm --filter api db:post-push` afterwards.
+
+- [x] 14 LGD locations (India › Himachal Pradesh / Uttarakhand › districts › towns) with legacy content, coordinates and hero images.
+- [x] 12 master treks, 20 packages from the 4 seed vendors, 3 open departures each.
+- [x] Ascent/descent estimates (from each trek's real distance) on routes and packages — placeholders, not surveyed values.
+- [x] Trek leaders: experience years, bio, approved certifications, "Eco Certified" badge.
+- [ ] Bookings and reviews (unblocks Popular Treks, Most Popular / Top Rated badges, guide rating and quote).
+- [ ] Departures are generic upcoming Saturdays and ignore trek seasons (e.g. Hampta Pass in December).
+
+## 7. Dev notes
+
+- Pages are cached for 5 minutes (`revalidate = 300`); restart `next dev` to see data changes immediately.
+- After `prisma generate` / `db push`, rebuild the database package (`pnpm --filter @mono/database build`): the API imports its compiled `dist/`.
+- The web app calls the API on `NEXT_PUBLIC_API_URL` (port 4000). "Request failed" with status 500 and no message means the API is not running.
