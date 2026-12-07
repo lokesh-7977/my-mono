@@ -2,6 +2,7 @@ import { Altitude, Descent, Elevation } from "@/components/icons";
 import { getDifficultySVG } from "@/components/icons/get-difficulty-icon";
 import { StatItem } from "@/components/trek/stat-item";
 import type { TrekDifficulty } from "@/api/trek/trek.types";
+import { DIFFICULTY_LABEL } from "@/lib/difficulty";
 
 interface StatLeg {
   distanceKm?: number | null;
@@ -14,13 +15,6 @@ interface PackageStatsProps {
   descent: StatLeg | null;
   difficulty?: TrekDifficulty;
 }
-
-const DIFFICULTY_LABEL: Record<TrekDifficulty, string> = {
-  EASY: "Easy",
-  MODERATE: "Moderate",
-  DIFFICULT: "Difficult",
-  PRO: "Pro",
-};
 
 const DIFFICULTY_ICON: Record<TrekDifficulty, "easy" | "moderate" | "difficult" | "pro"> = {
   EASY: "easy",

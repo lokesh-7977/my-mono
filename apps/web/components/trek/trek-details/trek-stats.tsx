@@ -2,13 +2,7 @@ import { Altitude, Clock, Route } from "@/components/icons";
 import { getDifficultySVG } from "@/components/icons/get-difficulty-icon";
 import { StatItem } from "@/components/trek/stat-item";
 import type { TrekDifficulty } from "@/api/trek/trek.types";
-
-const DIFFICULTY_LABEL: Record<TrekDifficulty, string> = {
-  EASY: "Easy",
-  MODERATE: "Moderate",
-  DIFFICULT: "Difficult",
-  PRO: "Pro",
-};
+import { DIFFICULTY_LABEL } from "@/lib/difficulty";
 
 const DIFFICULTY_ICON: Record<TrekDifficulty, "easy" | "moderate" | "difficult" | "pro"> = {
   EASY: "easy",

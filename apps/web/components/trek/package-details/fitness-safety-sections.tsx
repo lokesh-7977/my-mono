@@ -5,13 +5,7 @@ import { Button } from "@repo/ui/components/button";
 import { PulseHeart } from "@/components/icons";
 import { ThingsToCarryModal } from "@/components/trek/things-to-carry-modal";
 import type { TrekDifficulty } from "@/api/trek/trek.types";
-
-const DIFFICULTY_LABEL: Record<TrekDifficulty, string> = {
-  EASY: "Easy",
-  MODERATE: "Moderate",
-  DIFFICULT: "Difficult",
-  PRO: "Pro",
-};
+import { DIFFICULTY_LABEL } from "@/lib/difficulty";
 
 const fitnessGuideUrl = (difficulty: TrekDifficulty) =>
   `https://blog.scoutripper.com/trek-difficulty-level-${difficulty.toLowerCase()}/`;
