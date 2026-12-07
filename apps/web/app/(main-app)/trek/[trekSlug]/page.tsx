@@ -21,6 +21,7 @@ import { NearbyPlaces } from "@/components/shared/nearby-places";
 import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { getTrekBySlug } from "@/api/trek/trek.api";
 import { getPackagesForTrek } from "@/api/package/package.api";
+import { toListingPackageCards } from "@/lib/trek-package-cards";
 
 interface TrekPageProps {
     params: Promise<{ trekSlug: string }>;
@@ -58,13 +59,7 @@ export default async function TrekPage({ params }: TrekPageProps) {
     // Default listing for the carousel: most booked first.
     const listing = await getPackagesForTrek(trek.id);
 
-    const packageCards = listing.packages.map(pkg => ({
-        id: pkg.id, href: `/trek/${trek.slug}/${pkg.id}`, title: pkg.title ?? trek.name,
-        image: pkg.image ?? "/trek-category-bg.png", durationDays: pkg.durationDays ?? trek.durationDays,
-        distanceKm: pkg.distanceKm ?? undefined, maxAltitudeFt: pkg.maxAltitudeFt ?? undefined,
-        price: pkg.startingPrice, rating: pkg.rating ?? undefined,
-        guideName: pkg.guide.name ?? undefined, guideAvatarUrl: pkg.guide.avatarUrl ?? undefined, tags: pkg.tags,
-    }));
+    const packageCards = toListingPackageCards(trek, listing.packages);
 
     const galleryImages = Array.from(
         new Set([trek.coverImageUrl, ...trek.galleryImages].filter(Boolean)),
@@ -123,7 +118,7 @@ export default async function TrekPage({ params }: TrekPageProps) {
                 <Divider className="mt-9.5" />
                 {packageCards.length > 0 && (
                     <>
-                        <FeaturedPackages packages={packageCards} />
+                        <FeaturedPackages packages={packageCards} viewAllHref={`/trek/${trek.slug}/packages`} />
                         <Divider className="mt-9.5" />
                     </>
                 )}

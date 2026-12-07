@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import NavButton from "@/components/shared/nav-button";
@@ -15,9 +16,11 @@ interface CarouselSectionProps {
   /** Defaults to a full-width page section; pass classes to sit inside a column. */
   className?: string;
   showViewAll?: boolean;
+  /** Where "View All" goes. With a destination it always shows; without one it only shows when the row scrolls. */
+  viewAllHref?: string;
 }
 
-export function CarouselSection({ title, subtitle, scrollAmount = 350, children, className, showViewAll = true }: CarouselSectionProps) {
+export function CarouselSection({ title, subtitle, scrollAmount = 350, children, className, showViewAll = true, viewAllHref }: CarouselSectionProps) {
   const { scrollRef, isAtStart, isAtEnd, canScroll, scrollLeft, scrollRight, checkScrollPosition } = useCarouselScroll(scrollAmount);
 
   return (
@@ -28,12 +31,19 @@ export function CarouselSection({ title, subtitle, scrollAmount = 350, children,
             <h2 className="text-2xl font-bold text-foreground font-bricolage-grotesque leading-tight">
               {title}
             </h2>
-            {/* No listing route exists yet, so this has nowhere to navigate to.
-                Also hidden when everything already fits on screen — nothing more to view. */}
-            {showViewAll && canScroll && (
-              <Button className="h-9 px-4 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-white cursor-pointer text-xs font-semibold transition-all group">
-                View All
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+            {showViewAll && (viewAllHref || canScroll) && (
+              <Button asChild={Boolean(viewAllHref)} className="h-9 px-4 rounded-lg bg-primary/10 text-primary hover:bg-primary hover:text-white cursor-pointer text-xs font-semibold transition-all group">
+                {viewAllHref ? (
+                  <Link href={viewAllHref}>
+                    View All
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                ) : (
+                  <>
+                    View All
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+                  </>
+                )}
               </Button>
             )}
           </div>

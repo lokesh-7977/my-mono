@@ -1,4 +1,4 @@
-import type { Trek, TrekPackage, TrekPackageSchedule } from "@/api/trek/trek.types";
+import type { TrekPackageListing } from "@/api/package/package.types";
 
 export interface PackageCardData {
   id: string;
@@ -15,51 +15,28 @@ export interface PackageCardData {
   guideAvatarUrl?: string;
 }
 
-const METRES_TO_FEET = 3.28084;
-
-const scheduleDisplayPrice = (schedule: TrekPackageSchedule): number | null => {
-  if (schedule.price != null) return schedule.price;
-  if (schedule.adultPrice != null && schedule.childPrice != null) {
-    return Math.min(schedule.adultPrice, schedule.childPrice);
-  }
-  return null;
-};
-
-const startingPrice = (pkg: TrekPackage): number | null => {
-  const prices = pkg.schedules.map(scheduleDisplayPrice).filter((price): price is number => price !== null);
-  return prices.length > 0 ? Math.min(...prices) : null;
-};
+const DEFAULT_IMAGE = "/trek-category-bg.png";
 
 /**
- * Maps the packages embedded in the public trek response to package-card data.
- * Selection is the backend's job (see apps/docs/checklists/master-trek/trek-packages-listing-checklist.md);
- * a package with no open departure has no price to show and cannot be booked, so it is skipped here.
- * The order the API sends is preserved.
+ * Package cards for one master trek, from GET /api/package/master-trek/{id}.
+ * Used by the trek page carousel and the trek's "all packages" page.
  */
-export function getTrekPackageCards(trek: Trek): PackageCardData[] {
-  const cards: PackageCardData[] = [];
-
-  for (const pkg of trek.packages ?? []) {
-    const price = startingPrice(pkg);
-    const image = pkg.galleryImages[0];
-    if (price === null || !image) continue;
-
-
-
-    cards.push({
-      id: pkg.id,
-      href: `/trek/${trek.slug}/${pkg.id}`,
-      title: pkg.title ?? trek.name,
-      image,
-      durationDays: pkg.durationDays ?? trek.durationDays,
-      distanceKm: pkg.distanceKm ?? trek.distanceKm ?? undefined,
-      maxAltitudeFt: trek.maxAltitude ? Math.round(trek.maxAltitude * METRES_TO_FEET) : undefined,
-      price,
-      rating: pkg.rating ?? undefined,
-      guideName: pkg.trekLeader?.name ?? undefined,
-      guideAvatarUrl: pkg.trekLeader?.avatarUrl ?? undefined,
-    });
-  }
-
-  return cards;
+export function toListingPackageCards(
+  trek: { slug: string; name: string; durationDays: number },
+  packages: TrekPackageListing["packages"],
+): PackageCardData[] {
+  return packages.map((pkg) => ({
+    id: pkg.id,
+    href: `/trek/${trek.slug}/${pkg.id}`,
+    title: pkg.title ?? trek.name,
+    image: pkg.image ?? DEFAULT_IMAGE,
+    durationDays: pkg.durationDays ?? trek.durationDays,
+    distanceKm: pkg.distanceKm ?? undefined,
+    maxAltitudeFt: pkg.maxAltitudeFt ?? undefined,
+    price: pkg.startingPrice,
+    rating: pkg.rating ?? undefined,
+    guideName: pkg.guide.name ?? undefined,
+    guideAvatarUrl: pkg.guide.avatarUrl ?? undefined,
+    tags: pkg.tags,
+  }));
 }
