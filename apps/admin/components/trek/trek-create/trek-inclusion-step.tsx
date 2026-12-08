@@ -180,7 +180,7 @@ function RequirementRow({
     );
 }
 
-import { PackageDetails } from "../page";
+import { PackageDetails } from "./trek-create-steps";
 
 interface TrekInclusionStepProps {
     data: PackageDetails;

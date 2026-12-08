@@ -2,7 +2,7 @@ import { Button } from "@repo/ui/components/button";
 import { ArrowRight, Info, Mountain, Car, Clock, Route, AlertCircle, Pencil } from "lucide-react";
 import Image from "next/image";
 
-import { PackageDetails } from "../page";
+import { PackageDetails } from "./trek-create-steps";
 import { isItemValid } from "./itinerary-editor";
 
 interface TrekItineraryStepProps {

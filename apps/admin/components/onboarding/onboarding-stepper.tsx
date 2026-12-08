@@ -1,7 +1,7 @@
 import { Check, Ban } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 
-import { STEPS, STEP_METADATA } from "../page";
+import { STEPS, STEP_METADATA } from "./onboarding-steps";
 
 interface OnboardingStepperProps {
     currentStep: number;

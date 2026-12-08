@@ -4,7 +4,7 @@ import { Info, ArrowRight, Trash2 } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 
-import { PackageDetails } from "../page";
+import { PackageDetails } from "./trek-create-steps";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormInput from "@/components/shared/form-input";
 import FormSelect from "@/components/shared/form-select";

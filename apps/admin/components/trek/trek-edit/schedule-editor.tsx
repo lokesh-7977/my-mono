@@ -1,7 +1,7 @@
 "use client";
 import { ScheduleProvider, type Schedule, STATUS } from "./schedule-context";
-import AvailabilitySidebar from "./availaibity-sidebar";
-import CalendarSchedular from "./calendar-schedular";
+import AvailabilitySidebar from "./availability-sidebar";
+import CalendarSchedular from "./calendar-scheduler";
 import { EditHeader } from "./edit-header";
 
 export default function ScheduleEditor() {

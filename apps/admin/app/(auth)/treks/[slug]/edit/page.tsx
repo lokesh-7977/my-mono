@@ -1,5 +1,5 @@
 // import { Navbar } from "@/components/shared/navbar";
-import ScheduleEditor from "./_components/schedule-editor";
+import ScheduleEditor from "@/components/trek/trek-edit/schedule-editor";
 
 export default function Page() {
     return (
