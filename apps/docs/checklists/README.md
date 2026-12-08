@@ -2,7 +2,7 @@
 
 Backend handover checklists for the public pages, plus the frontend integration tracker.
 
-- [`frontend-integration-checklist.md`](./frontend-integration-checklist.md) — what the web app does with the API, page by page.
+- [`frontend-integration-checklist.md`](./frontend-integration-checklist.md) — what the web app and the admin portal do with the API, page by page.
 - **Open** (waiting on backend), by area:
   - [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) — tokens carrying the current role, shared login across web and admin, logout and refresh-token fixes, Google login response, master trek status filters. CORS is done. **Section 2 blocks vendor API work.**
   - [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md) — the homepage "Popular Upcoming Departures" carousel.

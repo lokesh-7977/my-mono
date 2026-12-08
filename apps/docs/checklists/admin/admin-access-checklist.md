@@ -92,6 +92,6 @@ cors({ origin: config.WEB_ORIGIN, credentials: true })
 
 ## 8. Frontend plan
 
-1. Admin auth: done on the frontend (shared session via `/auth/session`, `/login` with Google, login required for every page). Signing in on `localhost:3001` also needs `http://localhost:3001` as an Authorized JavaScript origin on the Google OAuth client.
+1. Admin auth: done on the frontend (shared session via `/auth/session`, `/login` with Google, login required for every page). `http://localhost:3001` is an Authorized JavaScript origin on the Google OAuth client.
 2. Onboarding: wire `/api/onboarding/*` (needs a login only).
 3. Vendor screens: Select a Trek (`/master-trek/vendor`), the create-package steps, schedules, dashboard. These need section 2.

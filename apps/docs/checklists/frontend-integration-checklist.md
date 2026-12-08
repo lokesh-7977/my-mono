@@ -1,4 +1,4 @@
-# Frontend integration checklist (`apps/web`)
+# Frontend integration checklist (`apps/web`, `apps/admin`)
 
 **Status as of 2026-12-07, branch `j-dev`.** Tracks how far the public pages are wired to the live API after the backend shipped the checklists in [`done/location/`](./done/location/), [`done/master-trek/`](./done/master-trek/) and [`done/package/`](./done/package/). The backend checklists record *what the API provides*; this one records *what the web app does with it*.
 
@@ -74,7 +74,17 @@ Seeded by `apps/api/src/scripts/seed-staging.ts` from the legacy export (`apps/d
 - [ ] Bookings and reviews (unblocks Popular Treks, Most Popular / Top Rated badges, guide rating and quote).
 - [ ] Departures are generic upcoming Saturdays and ignore trek seasons (e.g. Hampta Pass in December).
 
-## 7. Dev notes
+## 7. Admin portal — `apps/admin`
+
+- [x] Shared login with web: the session comes from the same `refreshToken` cookie via `/auth/session`; `/login` offers Google sign-in.
+- [x] Routing by role: signed out → `/login`; trekkers (`USER`) → `/onboarding`; vendors and staff → dashboard. Onboarding has its own route group (`app/(onboarding)`).
+- [ ] **Account menu on the avatar** (log out, switch account) in every top bar. Log Out is only in the dashboard sidebar today, so pages with the focus bar (onboarding, create package) have no way to log out: a trekker who signed in with the wrong Google account must log out on the main site.
+- [ ] Onboarding shows "under review" (or "rejected" with the reason) once the application is submitted, instead of the form again. Needs the onboarding API wired first.
+- [ ] Exit in the focus bar leaves without asking to save; add a confirm once drafts are saved to the API.
+- [ ] Dashboard (`/`) uses placeholder data (`components/dashboard/dashboard-data.ts`); wire `GET /api/vendor/dashboard` and `/api/vendor/bookings`.
+- **Blocked:** vendor API calls (Select a Trek, create package, schedules) until backend ships section 2 of [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) (tokens carry the current role).
+
+## 8. Dev notes
 
 - Pages are cached for 5 minutes (`revalidate = 300`); restart `next dev` to see data changes immediately.
 - After `prisma generate` / `db push`, rebuild the database package (`pnpm --filter @mono/database build`): the API imports its compiled `dist/`.
