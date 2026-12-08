@@ -66,7 +66,7 @@ export interface TrekPackageSchedule {
 
 // The public trek response embeds each published, public package as a raw row.
 // `rating` and `trekLeader` are proposed in
-// apps/docs/checklists/master-trek/trek-packages-listing-checklist.md; the API does not send them yet.
+// apps/docs/checklists/done/master-trek/trek-packages-listing-checklist.md; the API does not send them yet.
 export interface TrekPackage {
   id: string;
   createdByUserId?: string;
@@ -106,7 +106,7 @@ export interface Trek {
   beginnerFriendly: boolean;
 
   overview: string | null;
-  // Proposed in apps/docs/checklists/master-trek/trek-summary-checklist.md; not sent by the API yet.
+  // Proposed in apps/docs/checklists/done/master-trek/trek-summary-checklist.md; not sent by the API yet.
   summary?: string | null;
   highlights?: string[];
   /** Ordered list; array order is display order. */

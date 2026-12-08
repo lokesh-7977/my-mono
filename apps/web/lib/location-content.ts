@@ -2,7 +2,7 @@
 // breadcrumb and the nearby-places carousel render. A location nobody has
 // written content for yet is a normal state (isCurated: false), not an
 // error: its empty fields get the placeholder copy below
-// (apps/docs/checklists/location/location-page-checklist.md §2a).
+// (apps/docs/checklists/done/location/location-page-checklist.md §2a).
 import type { LocationAncestor, LocationPage, NearbyLocation } from "@/api/location/location.types";
 
 export interface LocationGeneralInfo {
