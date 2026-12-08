@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { CalendarDays, Users } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import type { UpcomingDeparture } from "@/api/package/package.types";
+import type { DepartureSummary } from "@/api/package/package.types";
 import { DIFFICULTY_LABEL } from "@/lib/difficulty";
 import { formatDateRange } from "@/lib/format-date";
 import { formatPrice } from "@/lib/format-price";
@@ -11,7 +11,7 @@ import { formatPrice } from "@/lib/format-price";
 const FEW_SEATS = 5;
 
 /** One departure: thumbnail, title, dates, difficulty, seats and price. */
-export function DepartureRow({ departure, href }: { departure: UpcomingDeparture; href?: string }) {
+export function DepartureRow({ departure, href }: { departure: DepartureSummary; href?: string }) {
     const fewSeats = departure.availableSeats > 0 && departure.availableSeats <= FEW_SEATS;
 
     const content = (

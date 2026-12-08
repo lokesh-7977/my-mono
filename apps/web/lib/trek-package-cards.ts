@@ -2,7 +2,8 @@ import type { TrekPackageListing } from "@/api/package/package.types";
 
 export interface PackageCardData {
   id: string;
-  href: string;
+  /** Package page; omitted when the source has no trek slug to build it. */
+  href?: string;
   title: string;
   image: string;
   durationDays: number;
@@ -13,6 +14,8 @@ export interface PackageCardData {
   rating?: number;
   guideName?: string;
   guideAvatarUrl?: string;
+  /** Shown under the title where cards mix treks, e.g. the homepage. */
+  masterTrekName?: string;
 }
 
 const DEFAULT_IMAGE = "/trek-category-bg.png";

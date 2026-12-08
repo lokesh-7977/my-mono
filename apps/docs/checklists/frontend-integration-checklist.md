@@ -1,6 +1,6 @@
 # Frontend integration checklist (`apps/web`)
 
-**Status as of 2026-12-05, branch `j-dev`.** Tracks how far the public pages are wired to the live API after the backend shipped the checklists in [`location/`](./location/), [`master-trek/`](./master-trek/) and [`package/`](./package/). The backend checklists record *what the API provides*; this one records *what the web app does with it*.
+**Status as of 2026-12-07, branch `j-dev`.** Tracks how far the public pages are wired to the live API after the backend shipped the checklists in [`done/location/`](./done/location/), [`done/master-trek/`](./done/master-trek/) and [`done/package/`](./done/package/). The backend checklists record *what the API provides*; this one records *what the web app does with it*.
 
 Legend: `[x]` done · `[ ]` to do · **Blocked** needs data, a decision or another team.
 
@@ -53,7 +53,7 @@ Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiri
 
 - [x] Featured Treks from `/api/master-trek/public/featured`.
 - [x] Popular Treks from `/api/master-trek/public/popular` (hidden while empty).
-- [ ] "Popular Upcoming Departures" still uses the hard-coded list in `components/trek/trek-details/featured-packages.tsx`. Wire it to `GET /api/package/upcoming-departures`, then delete the mock list.
+- [x] "Popular Upcoming Departures" uses `GET /api/package/upcoming-departures` (`components/home/upcoming-departures.tsx`), rows shown as returned, streamed with a shimmer. The mock list is deleted. Cards are not clickable and lack trek name, distance, altitude and rating until backend adds them: see [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md).
 - [ ] "Curated Experiences" (`components/home/curated-experiences.tsx`) still uses `MOCK_FEATURED_TREKS` from `lib/featured-treks-mock.ts`. Decide its source (featured treks, or an experiences endpoint) and delete the mock.
 - **Blocked:** Popular Treks is empty until there are 3+ confirmed/completed bookings per trek in the last 90 days.
 

@@ -39,3 +39,11 @@ export async function submitPackageEnquiry(
 export async function getPackagesForTrek(id: string, params: Record<string, string | string[] | undefined> = {}) {
  return apiRequest<import("./package.types").TrekPackageListing>({ url: packageEndpoints.forTrek(id).endpoint, params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== "" && value !== undefined)) });
 }
+
+/** Open departures, soonest first, one row per schedule. limit: 1-20. */
+export async function getUpcomingDepartures(limit = 8) {
+  return apiRequest<import("./package.types").UpcomingDeparture[]>({
+    url: packageEndpoints.upcomingDepartures.endpoint,
+    params: { limit },
+  });
+}

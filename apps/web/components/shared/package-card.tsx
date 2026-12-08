@@ -38,11 +38,11 @@ export function PackageCard({
   priority,
   className,
 }: PackageCardProps) {
-  return (
-    <Link
-      href={href ?? `/trek/${slug}`}
-      className={cn("group flex flex-col pb-2", className ? className : "w-full")}
-    >
+  const destination = href ?? (slug ? `/trek/${slug}` : undefined);
+  const classes = cn("group flex flex-col pb-2", className ? className : "w-full");
+
+  const content = (
+    <>
       <div className="relative w-full aspect-5/4 rounded-xl overflow-hidden mb-4">
         <Image
           src={image}
@@ -109,6 +109,15 @@ export function PackageCard({
           </span>
         </div>
       </div>
+    </>
+  );
+
+  // Without a destination the card still renders, just not as a link.
+  return destination ? (
+    <Link href={destination} className={classes}>
+      {content}
     </Link>
+  ) : (
+    <div className={classes}>{content}</div>
   );
 }

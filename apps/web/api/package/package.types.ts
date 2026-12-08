@@ -130,9 +130,12 @@ export interface TrekPackageListing {
 export interface UpcomingDeparture {
   scheduleId: string;
   packageId: string;
+  packageTitle: string | null;
   masterTrekId: string;
+  /** Package title, falling back to the master trek's name. */
   title: string;
   image: string | null;
+  location: { id: string; name: string } | null;
   difficulty: TrekDifficulty | null;
   durationDays: number | null;
   /** ISO date */
@@ -140,5 +143,16 @@ export interface UpcomingDeparture {
   /** ISO date */
   endDate: string;
   price: number | null;
+  adultPrice: number | null;
+  childPrice: number | null;
+  currency: string;
   availableSeats: number;
+  maxParticipants: number;
+  trekLeader: { id: string; name: string | null; avatarUrl: string | null };
 }
+
+/** The fields a departure row displays (components/shared/departures). */
+export type DepartureSummary = Pick<
+  UpcomingDeparture,
+  "scheduleId" | "packageId" | "masterTrekId" | "title" | "image" | "difficulty" | "durationDays" | "startDate" | "endDate" | "price" | "availableSeats"
+>;

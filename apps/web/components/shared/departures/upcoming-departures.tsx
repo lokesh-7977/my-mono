@@ -1,16 +1,16 @@
 import { cn } from "@repo/ui/lib/utils";
 import { OutlineLink } from "@/components/shared/outline-link";
-import type { UpcomingDeparture } from "@/api/package/package.types";
+import type { DepartureSummary } from "@/api/package/package.types";
 import { DepartureRow } from "./departure-row";
 
 interface UpcomingDeparturesProps {
-    departures: UpcomingDeparture[];
+    departures: DepartureSummary[];
     title?: string;
     /** Total open departures, for "Show all N upcoming treks"; defaults to the list length. */
     total?: number;
     viewAllHref?: string;
     /** Link each row to its package page. */
-    hrefFor?: (departure: UpcomingDeparture) => string | undefined;
+    hrefFor?: (departure: DepartureSummary) => string | undefined;
     className?: string;
 }
 

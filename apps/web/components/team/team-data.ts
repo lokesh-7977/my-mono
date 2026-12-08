@@ -1,4 +1,4 @@
-import type { UpcomingDeparture } from "@/api/package/package.types";
+import type { DepartureSummary } from "@/api/package/package.types";
 
 // Placeholder team profile until the public team endpoint covers these fields.
 // GET /api/team/{teamId}/public-profile already returns name, description,
@@ -34,7 +34,7 @@ export interface TeamProfile {
     certifications: { icon: TeamCertIcon; title: string; description: string }[];
     leaders: TeamLeader[];
     /** Shaped like GET /api/package/upcoming-departures, which cannot filter by team yet. */
-    departures: { items: UpcomingDeparture[]; total: number };
+    departures: { items: DepartureSummary[]; total: number };
 }
 
 export const TEAM_PROFILE: TeamProfile = {
