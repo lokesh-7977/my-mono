@@ -13,6 +13,8 @@ const ROLE_LABEL: Record<UserRole, string> = { USER: "Trekker", VENDOR: "Vendor"
 interface AppTopbarProps {
   /** Show the logo on the left; dashboard pages have it in the sidebar instead. */
   showLogo?: boolean;
+  /** Vendor notifications; off where there is nothing to notify about (onboarding). */
+  showNotifications?: boolean;
   /** Left side, after the logo (e.g. search). */
   children?: ReactNode;
   /** Page actions, placed before the bell and user. */
@@ -23,7 +25,7 @@ interface AppTopbarProps {
  * The one top bar for the admin app. Fixed 68px tall (h-17): sticky sidebars
  * below it offset by that height.
  */
-export function AppTopbar({ showLogo = false, children, actions }: AppTopbarProps) {
+export function AppTopbar({ showLogo = false, showNotifications = true, children, actions }: AppTopbarProps) {
   const user = useUser();
   const [scrolled, setScrolled] = useState(false);
 
@@ -50,10 +52,12 @@ export function AppTopbar({ showLogo = false, children, actions }: AppTopbarProp
       <div className="ml-auto flex items-center gap-5">
         {actions}
 
-        <button type="button" aria-label="Notifications" className="relative cursor-pointer text-foreground">
-          <Bell className="size-5" />
-          <span className="absolute -top-0.5 right-0 size-2 rounded-full bg-destructive ring-2 ring-white" />
-        </button>
+        {showNotifications && (
+          <button type="button" aria-label="Notifications" className="relative cursor-pointer text-foreground">
+            <Bell className="size-5" />
+            <span className="absolute -top-0.5 right-0 size-2 rounded-full bg-destructive ring-2 ring-white" />
+          </button>
+        )}
 
         <div className="flex items-center gap-3 border-l border-zinc-200 pl-5">
           {user.avatarUrl ? (

@@ -23,3 +23,20 @@ export async function requireSession() {
   if (!session) redirect("/login");
   return session;
 }
+
+/**
+ * Vendor portal pages ((dashboard), (editor)). Trekkers (role USER) have not
+ * become vendors yet, so they go to onboarding. Staff (ADMIN) may enter too.
+ */
+export async function requireVendor() {
+  const session = await requireSession();
+  if (session.user.role === "USER") redirect("/onboarding");
+  return session;
+}
+
+/** Onboarding is for trekkers becoming vendors; vendors and staff go to the dashboard. */
+export async function requireOnboarding() {
+  const session = await requireSession();
+  if (session.user.role !== "USER") redirect("/");
+  return session;
+}

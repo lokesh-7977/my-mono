@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
+import { WEB_URL } from "@/lib/web-url";
 import Sidebar from "./sidebar";
 import { Button } from "@repo/ui/components/button";
 import IdentityStep from "./identity-step";
@@ -32,7 +33,8 @@ export function OnboardingWizard() {
     };
 
     return <main className="min-h-screen bg-[#F6F8F6F2] flex flex-col">
-        <FocusTopbar />
+        {/* Not a vendor yet, so the dashboard is closed: exit to the main site. */}
+        <FocusTopbar exitHref={WEB_URL} vendorTools={false} />
         <div className="flex flex-1 w-full mx-auto">
             <Sidebar currentStep={currentStep} skippedSteps={skippedSteps} />
             <div className="flex flex-col flex-1 p-5">
