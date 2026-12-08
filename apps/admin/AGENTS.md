@@ -27,12 +27,22 @@ lib/                    framework-aware helpers and React context
 api/                    networking, when added (see below)
 ```
 
-- **Two layouts, one top bar.** `app/(dashboard)/` pages get the sidebar and the full top bar from that group's layout. `app/(editor)/` holds long flows (create package, schedule editor, onboarding) with no sidebar; each flow renders `FocusTopbar` itself, because some of its screens take over the whole viewport. Both bars are built on `components/shared/app-topbar.tsx`, so the logo, bell, user block and the 68px height live in one place. Route groups don't change URLs.
+- **Two layouts, one top bar.** `app/(dashboard)/` pages get the sidebar and the full top bar from that group's layout. `app/(editor)/` holds long vendor flows (create package, schedule editor) and `app/(onboarding)/` holds onboarding, both with no sidebar; each flow renders `FocusTopbar` itself, because some of its screens take over the whole viewport. Both bars are built on `components/shared/app-topbar.tsx`, so the logo, bell, user block and the 68px height live in one place. Each group layout also gates access by role (`requireVendor`, `requireOnboarding` in `lib/auth/server-session.ts`). Route groups don't change URLs.
 - **Routes stay thin.** A `page.tsx` renders a feature component from `components/<feature>/` rather than holding the UI itself.
 - **No `_components/` folders under `app/`.** Feature components go in `components/<feature>/`.
 - **A page exports only what Next allows** (default component, `metadata`, `generateMetadata`, route config). Constants and types shared by a feature's components go in a colocated `.ts` file, for example `components/onboarding/onboarding-steps.ts` and `components/trek/trek-create/trek-create-steps.ts`.
 - **File names are kebab-case** (`trek-basics-form.tsx`); exported components are PascalCase.
 - **Check `components/shared/` first**, and extend a shared component instead of forking it.
+
+## Forms: react-hook-form + zod
+
+- One zod schema per form or wizard step, next to the feature: `components/<feature>/<step>.schema.ts`, exporting the schema, its type (`z.infer`) and default values. Messages are written for the user ("Enter a 10-digit Indian mobile number").
+- One `useForm` per step with `zodResolver(schema)` and `mode: "onTouched"`. The step renders `<form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>`; buttons outside it (wizard footer, Next) submit it with `type="submit" form={formId}`. `onSubmit` receives valid values only.
+- Connect shared inputs with `FormField` (`components/shared/form-field.tsx`): `<FormField control={control} name="firstName">{(field) => <FormInput label="First Name" {...field} />}</FormField>`. Shared inputs take `value`, `onChange` and `error` (a message string), so any of them works.
+- Phone numbers: `PhoneInput` (`components/shared/phone-input.tsx`) emits E.164; validate with `isValidPhoneNumber` from `libphonenumber-js/min`.
+- Form schemas describe what the user types. Do not import the API's zod schemas (`@hono/zod-openapi`); convert to the API payload when saving.
+- File uploads stay outside the form: upload first (`/api/upload/presign` → upload → `/confirm`), then store the media id in the form.
+- Reference: the onboarding Identity step (`components/onboarding/identity-step.tsx`, `identity.schema.ts`).
 
 ## API layer
 

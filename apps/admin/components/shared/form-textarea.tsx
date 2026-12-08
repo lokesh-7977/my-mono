@@ -13,7 +13,7 @@ type Props = {
     labelClassName?: string,
     inputClassName?: string,
     required?: boolean,
-    error?: boolean,
+    error?: string,
 }
 export default function FormTextArea({ label,
     inputClassName,

@@ -11,10 +11,23 @@ import RoleStep from "./role-step";
 import ExperienceStep from "./experience-step";
 import CertificateStep from "./certificate-step";
 import { STEPS, STEP_METADATA } from "./onboarding-steps";
+import { IDENTITY_DEFAULTS, type IdentityValues } from "./identity.schema";
+import { useUser } from "@/lib/auth/auth-context";
+
+/** The current step's <form id>, so the footer and Next buttons can submit it. */
+const STEP_FORM_ID = "onboarding-step";
 
 export function OnboardingWizard() {
     const [currentStep, setCurrentStep] = useState<number>(STEPS.IDENTITY);
     const [skippedSteps,] = useState<number[]>([]);
+    const user = useUser();
+    // Kept here so values survive going Back and forward again. Saved to the API once onboarding is wired.
+    const [identity, setIdentity] = useState<IdentityValues>(() => {
+        const [firstName = "", ...rest] = (user.name ?? "").split(" ");
+        return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email };
+    });
+    /** Steps converted to react-hook-form submit their own form; the rest still just advance. */
+    const stepHasForm = currentStep === STEPS.IDENTITY;
 
     const handlePrevious = () => {
         setCurrentStep(prev => {
@@ -47,11 +60,24 @@ export function OnboardingWizard() {
                     </p>
                     <div className="bg-white rounded-md max-w-226 w-full p-8 border border-border">
 
-                        {currentStep === STEPS.IDENTITY && <IdentityStep />}
+                        {currentStep === STEPS.IDENTITY && (
+                            <IdentityStep
+                                formId={STEP_FORM_ID}
+                                defaultValues={identity}
+                                onSubmit={(values) => {
+                                    setIdentity(values);
+                                    handleNext();
+                                }}
+                            />
+                        )}
                         {currentStep === STEPS.ROLE && <RoleStep />}
                         {currentStep === STEPS.EXPERIENCE && <ExperienceStep />}
                         {currentStep === STEPS.UPLOAD_CERTIFICATE && <CertificateStep />}
-                        <FormFooter />
+                        <FormFooter
+                            formId={stepHasForm ? STEP_FORM_ID : undefined}
+                            onContinue={stepHasForm ? undefined : handleNext}
+                            onBack={currentStep === STEPS.IDENTITY ? undefined : handlePrevious}
+                        />
 
                     </div>
                 </div>
@@ -65,7 +91,7 @@ export function OnboardingWizard() {
                     </Button>
                     <Button
                         disabled={currentStep === STEPS.UPLOAD_CERTIFICATE}
-                        onClick={handleNext}
+                        {...(stepHasForm ? { type: "submit" as const, form: STEP_FORM_ID } : { onClick: handleNext })}
                     >
                         Next
                     </Button>
