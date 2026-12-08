@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Navbar } from "@/components/shared/navbar";
+import { FocusTopbar } from "@/components/shared/focus-topbar";
 import Sidebar from "./sidebar";
 import { Button } from "@repo/ui/components/button";
 import IdentityStep from "./identity-step";
@@ -32,7 +32,7 @@ export function OnboardingWizard() {
     };
 
     return <main className="min-h-screen bg-[#F6F8F6F2] flex flex-col">
-        <Navbar />
+        <FocusTopbar />
         <div className="flex flex-1 w-full mx-auto">
             <Sidebar currentStep={currentStep} skippedSteps={skippedSteps} />
             <div className="flex flex-col flex-1 p-5">

@@ -27,6 +27,7 @@ lib/                    framework-aware helpers and React context
 api/                    networking, when added (see below)
 ```
 
+- **Two layouts, one top bar.** `app/(dashboard)/` pages get the sidebar and the full top bar from that group's layout. `app/(editor)/` holds long flows (create package, schedule editor, onboarding) with no sidebar; each flow renders `FocusTopbar` itself, because some of its screens take over the whole viewport. Both bars are built on `components/shared/app-topbar.tsx`, so the logo, bell, user block and the 68px height live in one place. Route groups don't change URLs.
 - **Routes stay thin.** A `page.tsx` renders a feature component from `components/<feature>/` rather than holding the UI itself.
 - **No `_components/` folders under `app/`.** Feature components go in `components/<feature>/`.
 - **A page exports only what Next allows** (default component, `metadata`, `generateMetadata`, route config). Constants and types shared by a feature's components go in a colocated `.ts` file, for example `components/onboarding/onboarding-steps.ts` and `components/trek/trek-create/trek-create-steps.ts`.

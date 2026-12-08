@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Navbar } from "@/components/shared/navbar";
+import { FocusTopbar } from "@/components/shared/focus-topbar";
 import { TrekStepper } from "./trek-stepper";
 import { TrekBasicsForm } from "./trek-basics-form";
 import ItineraryEditor, { ItineraryItem, baseItem, isItemValid } from "./itinerary-editor";
@@ -174,7 +174,7 @@ export function TrekCreateWizard() {
           />
         ) : (
           <>
-            <Navbar />
+            <FocusTopbar />
             {activeTab !== TAB_NAMES.SUCCESS &&
               activeTab === TAB_NAMES.SELECT_TREK
               ? <TrekSelectStep onConfirm={handleSelectChange} />
