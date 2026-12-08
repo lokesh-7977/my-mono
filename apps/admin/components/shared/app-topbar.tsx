@@ -5,7 +5,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import { CURRENT_USER } from "@/lib/current-user";
+import { useUser } from "@/lib/auth/auth-context";
+import type { UserRole } from "@/api/auth/auth.types";
+
+const ROLE_LABEL: Record<UserRole, string> = { USER: "Trekker", VENDOR: "Vendor", ADMIN: "Admin" };
 
 interface AppTopbarProps {
   /** Show the logo on the left; dashboard pages have it in the sidebar instead. */
@@ -21,6 +24,7 @@ interface AppTopbarProps {
  * below it offset by that height.
  */
 export function AppTopbar({ showLogo = false, children, actions }: AppTopbarProps) {
+  const user = useUser();
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -52,10 +56,16 @@ export function AppTopbar({ showLogo = false, children, actions }: AppTopbarProp
         </button>
 
         <div className="flex items-center gap-3 border-l border-zinc-200 pl-5">
-          <Image src={CURRENT_USER.avatarUrl} alt={CURRENT_USER.businessName} width={36} height={36} className="size-9 rounded-full object-cover" />
+          {user.avatarUrl ? (
+            <Image src={user.avatarUrl} alt={user.name ?? user.email} width={36} height={36} className="size-9 rounded-full object-cover" />
+          ) : (
+            <span className="flex size-9 items-center justify-center rounded-full bg-primary/15 text-sm font-bold text-primary">
+              {(user.name ?? user.email).charAt(0).toUpperCase()}
+            </span>
+          )}
           <div className="hidden leading-tight sm:block">
-            <p className="max-w-32 truncate text-sm font-bold text-foreground">{CURRENT_USER.businessName}</p>
-            <p className="text-xs text-primary">{CURRENT_USER.role}</p>
+            <p className="max-w-32 truncate text-sm font-bold text-foreground">{user.name ?? user.email}</p>
+            <p className="text-xs text-primary">{ROLE_LABEL[user.role]}</p>
           </div>
         </div>
       </div>

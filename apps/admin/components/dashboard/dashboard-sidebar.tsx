@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useAuth } from "@/lib/auth/auth-context";
 import { CalendarDays, Footprints, IndianRupee, LayoutDashboard, LogOut, User } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 
@@ -16,6 +17,14 @@ const NAV_ITEMS = [
 
 export function DashboardSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    router.replace("/login");
+    router.refresh();
+  };
 
   return (
     <aside className="sticky top-0 hidden h-screen w-62 shrink-0 flex-col border-r border-zinc-200 bg-white lg:flex">
@@ -46,7 +55,7 @@ export function DashboardSidebar() {
       </nav>
 
       <div className="mx-4 mt-auto border-t border-zinc-200 py-4">
-        <button type="button" className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/5">
+        <button type="button" onClick={handleLogout} className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/5">
           <LogOut className="size-4.5" />
           Log Out
         </button>
