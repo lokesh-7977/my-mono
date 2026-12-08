@@ -22,7 +22,7 @@ const app = new OpenAPIHono();
 app.use(
     "*",
     cors({
-        origin: config.WEB_ORIGIN,
+        origin: [config.WEB_ORIGIN, config.ADMIN_ORIGIN],
         credentials: true,
     }),
 );

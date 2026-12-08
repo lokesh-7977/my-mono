@@ -41,6 +41,7 @@ const envSchema = z.object({
         .default("development"),
 
     WEB_ORIGIN: z.string().default("http://localhost:3002"),
+    ADMIN_ORIGIN: z.string().default("http://localhost:3001"),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
