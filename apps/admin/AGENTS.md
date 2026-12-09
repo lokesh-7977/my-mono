@@ -41,7 +41,8 @@ api/                    networking, when added (see below)
 - Connect shared inputs with `FormField` (`components/shared/form-field.tsx`): `<FormField control={control} name="firstName">{(field) => <FormInput label="First Name" {...field} />}</FormField>`. Shared inputs take `value`, `onChange` and `error` (a message string), so any of them works.
 - Phone numbers: `PhoneInput` (`components/shared/phone-input.tsx`) emits E.164; validate with `isValidPhoneNumber` from `libphonenumber-js/min`.
 - Form schemas describe what the user types. Do not import the API's zod schemas (`@hono/zod-openapi`); convert to the API payload when saving.
-- File uploads stay outside the form: upload first (`/api/upload/presign` → upload → `/confirm`), then store the media id in the form.
+- File uploads: `useUpload(purpose)` (`api/upload/upload.services.ts`) validates the file against the purpose's rules, then runs presign → PUT to storage → confirm and returns `{ mediaId, url }`. The form stores the confirmed `url` (the API takes URLs until it accepts media ids; see `apps/docs/checklists/admin/admin-access-checklist.md` §8). For a profile photo use `AvatarUpload` (`components/shared/avatar-upload.tsx`).
+- API calls that need login: get the token with `useAuth().getAccessToken()`, which renews it when it is about to expire.
 - Reference: the onboarding Identity step (`components/onboarding/identity-step.tsx`, `identity.schema.ts`).
 
 ## API layer

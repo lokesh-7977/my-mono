@@ -6,6 +6,8 @@ const ADDRESS_MAX = 500;
 /** Identity step. Field names follow PATCH /api/onboarding/profile where they overlap. */
 export const identitySchema = z
   .object({
+    /** Confirmed upload URL from /api/upload (purpose AVATAR). */
+    avatarUrl: z.string().min(1, "Add a profile photo"),
     firstName: z.string().trim().min(1, "Enter your first name").max(50, "Keep it under 50 characters"),
     lastName: z.string().trim().min(1, "Enter your last name").max(50, "Keep it under 50 characters"),
     /** E.164 from PhoneInput, e.g. "+919876543210". */
@@ -25,6 +27,7 @@ export const identitySchema = z
 export type IdentityValues = z.infer<typeof identitySchema>;
 
 export const IDENTITY_DEFAULTS: IdentityValues = {
+  avatarUrl: "",
   firstName: "",
   lastName: "",
   phone: "",

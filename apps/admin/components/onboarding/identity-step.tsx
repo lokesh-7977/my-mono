@@ -2,10 +2,8 @@
 
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LockKeyhole, Plus } from "lucide-react";
-import { Button } from "@repo/ui/components/button";
+import { LockKeyhole } from "lucide-react";
 import { Checkbox } from "@repo/ui/components/checkbox";
-import CameraPlus from "@/components/icons/camera-plus";
 import FormInput from "@/components/shared/form-input";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { useIndianStates } from "@/api/location/location.services";
@@ -13,8 +11,12 @@ import FormTextArea from "@/components/shared/form-textarea";
 import FormMultiSelect from "@/components/shared/form-multi-select";
 import { FormField } from "@/components/shared/form-field";
 import { PhoneInput } from "@/components/shared/phone-input";
+import { AvatarUpload } from "@/components/shared/avatar-upload";
 import { ADDRESS_MAX, identitySchema, type IdentityValues } from "./identity.schema";
 
+
+/** Indian mobile numbers only for now; set to false to let vendors pick any country. */
+const LOCK_PHONE_COUNTRY = true;
 
 const LANGUAGES = [
     { label: "English", value: "en" },
@@ -50,20 +52,17 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
 
     return (
         <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
-            {/* Profile photo: wired with the upload API (presign → upload → confirm), not part of the form yet. */}
-            <div className="border-b border-border pb-6 flex items-center">
-                <div className="size-28 mr-5 relative">
-                    <span className="size-full border-dashed border-2 border-[#8E9EAB] flex items-center justify-center bg-[#F2F2F2] rounded-full">
-                        <CameraPlus className="size-8 text-[#8E9EAB]" />
-                    </span>
-                    <Button type="button" size={"icon-sm"} className="rounded-full absolute bottom-0 right-0.5 size-8 hover:bg-primary-300 cursor-pointer transition-all duration-200 ">
-                        <Plus className="size-4 stroke-4" />
-                    </Button>
-                </div>
-                <div>
-                    <h5 className="text-lg font-semibold">Profile Photo*</h5>
-                    <p className="text-sm text-foreground/50">Upload a clear photo of yourself. This builds trust with travelers.</p>
-                </div>
+            <div className="border-b border-border pb-6">
+                <FormField control={control} name="avatarUrl">
+                    {(field) => (
+                        <AvatarUpload
+                            title="Profile Photo"
+                            description="Upload a clear photo of yourself. This builds trust with travelers."
+                            required
+                            {...field}
+                        />
+                    )}
+                </FormField>
             </div>
 
             <div className="pt-4 pb-3 space-y-1.5">
@@ -77,7 +76,7 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={control} name="phone">
-                        {(field) => <PhoneInput label="Mobile Number" placeholder="Mobile number" required {...field} />}
+                        {(field) => <PhoneInput label="Mobile Number" placeholder="Mobile number" lockCountry={LOCK_PHONE_COUNTRY} required {...field} />}
                     </FormField>
                     <FormField control={control} name="email">
                         {(field) => <FormInput label="Email" placeholder="Email" required {...field} />}
