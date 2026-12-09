@@ -50,12 +50,12 @@ function loadFlags(): Promise<FlagSet> {
  * they are ready before the picker opens: loading them on open made the first
  * open animation stutter (chunk fetch, then every row re-rendering mid-animation).
  */
-function useFlags(): [FlagSet | null, () => void] {
+function useFlags(enabled: boolean): [FlagSet | null, () => void] {
   const [flags, setFlags] = useState<FlagSet | null>(loadedFlags);
   /** Load now (pointer or focus on the picker), without waiting for idle time. */
   const loadNow = () => void loadFlags().then(setFlags);
   useEffect(() => {
-    if (flags) return;
+    if (flags || !enabled) return;
     let cancelled = false;
     const start = () => void loadFlags().then((set) => !cancelled && setFlags(set));
     const idle = window.requestIdleCallback?.(start, { timeout: 2000 });
@@ -65,7 +65,7 @@ function useFlags(): [FlagSet | null, () => void] {
       if (idle !== undefined) window.cancelIdleCallback(idle);
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [flags]);
+  }, [flags, enabled]);
   return [flags, loadNow];
 }
 
@@ -137,6 +137,8 @@ interface PhoneInputProps {
   required?: boolean;
   error?: string;
   defaultCountry?: CountryCode;
+  /** Fix the country to defaultCountry: the picker is shown but cannot be opened. */
+  lockCountry?: boolean;
 }
 
 /**
@@ -144,9 +146,12 @@ interface PhoneInputProps {
  * the country's mobile numbers and emits E.164. Pasting "+<code>…" switches the
  * country. Validate with isValidPhoneNumber from libphonenumber-js.
  */
-export function PhoneInput({ label, value = "", onChange, placeholder, required, error, defaultCountry = DEFAULT_COUNTRY }: PhoneInputProps) {
+export function PhoneInput({ label, value = "", onChange, placeholder, required, error, defaultCountry = DEFAULT_COUNTRY, lockCountry = false }: PhoneInputProps) {
   const countries = useCountries();
-  const [initial] = useState(() => parsePhoneNumberFromString(value));
+  const [initial] = useState(() => {
+    const parsed = parsePhoneNumberFromString(value);
+    return lockCountry && parsed?.country !== defaultCountry ? undefined : parsed;
+  });
   const [country, setCountry] = useState<CountryCode>(initial?.country ?? defaultCountry);
   const [digits, setDigits] = useState<string>(initial?.nationalNumber ?? "");
   const [open, setOpen] = useState(false);
@@ -165,7 +170,8 @@ export function PhoneInput({ label, value = "", onChange, placeholder, required,
     setOpen(next);
     if (!next) setAllRows(false);
   };
-  const [flags, loadFlagsNow] = useFlags();
+  // India's flag ships with the page; a locked picker never needs the rest.
+  const [flags, loadFlagsNow] = useFlags(!lockCountry);
 
   const inputRef = useRef<HTMLInputElement>(null);
   /** Digits before the caret, to put it back after regrouping. */
@@ -195,8 +201,9 @@ export function PhoneInput({ label, value = "", onChange, placeholder, required,
     const raw = event.target.value;
     if (raw.trim().startsWith("+")) {
       // Pasted an international number: take its country and national digits.
+      // When the country is locked, only a number from that country is taken apart.
       const parsed = parsePhoneNumberFromString(raw);
-      if (parsed?.country) return update(parsed.nationalNumber, parsed.country);
+      if (parsed?.country && (!lockCountry || parsed.country === country)) return update(parsed.nationalNumber, parsed.country);
     }
     caretDigits.current = raw.slice(0, event.target.selectionStart ?? raw.length).replace(/\D/g, "").length;
     update(raw.replace(/\D/g, ""), country);
@@ -226,20 +233,22 @@ export function PhoneInput({ label, value = "", onChange, placeholder, required,
           <PopoverTrigger asChild>
             <button
               type="button"
-              aria-label={`Country: ${selected.name} ${selected.dialCode}`}
+              disabled={lockCountry}
+              aria-label={`Country: ${selected.name} ${selected.dialCode}${lockCountry ? " (fixed)" : ""}`}
               // Backup for the idle preload: start fetching as soon as the user heads for the picker.
-              onPointerEnter={loadFlagsNow}
-              onFocus={loadFlagsNow}
+              onPointerEnter={lockCountry ? undefined : loadFlagsNow}
+              onFocus={lockCountry ? undefined : loadFlagsNow}
               // No own outline: the wrapper's focus-within ring is the field's only focus style,
               // same as FormInput. Keyboard focus also tints the button.
               className={cn(
                 "flex h-full shrink-0 cursor-pointer items-center gap-1.5 rounded-l-xl border-r border-border/60 pl-3 pr-2 text-sm font-medium text-foreground outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100",
                 open && "bg-[#F6F8F6]",
+                lockCountry && "cursor-default pr-3 hover:bg-transparent",
               )}
             >
               <Flag code={selected.code} flags={flags} />
               {selected.dialCode}
-              <ChevronDown className="size-4 text-zinc-500" />
+              {!lockCountry && <ChevronDown className="size-4 text-zinc-500" />}
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-72 p-0">
