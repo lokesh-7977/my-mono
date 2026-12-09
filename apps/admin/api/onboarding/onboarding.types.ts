@@ -84,3 +84,33 @@ export interface Experience {
   imageUrls: string[];
   verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
 }
+
+/**
+ * Body of POST /api/onboarding/certifications.
+ * Not sent yet: the API still requires certificateNumber and has no documentType
+ * (apps/docs/checklists/onboarding/onboarding-profile-checklist.md §6).
+ */
+export interface CreateCertificationInput {
+  title: string;
+  issuingOrganization: string;
+  /** Required by the API today; optional once §6 is decided with the client. */
+  certificateNumber?: string;
+  certificateUrl: string;
+  /** ISO datetime. */
+  issuedAt: string;
+  expiresAt?: string;
+  /** Not accepted by the API yet (§6). */
+  documentType?: string;
+}
+
+export interface Certification {
+  id: string;
+  userId: string;
+  title: string;
+  issuingOrganization: string;
+  certificateNumber: string | null;
+  certificateUrl: string;
+  issuedAt: string | null;
+  expiresAt: string | null;
+  verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
+}

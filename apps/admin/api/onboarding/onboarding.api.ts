@@ -1,6 +1,8 @@
 import { apiRequest } from "../service/api-handler";
 import { onboardingEndpoints } from "./onboarding.endpoints";
 import type {
+  Certification,
+  CreateCertificationInput,
   CreateExperienceInput,
   CreateVendorProfileInput,
   Experience,
@@ -45,6 +47,16 @@ export async function updateVendorExpertise(input: UpdateVendorExpertiseInput, a
 export async function createExperience(input: CreateExperienceInput, accessToken: string): Promise<Experience> {
   return apiRequest<Experience>({
     url: onboardingEndpoints.experiences.endpoint,
+    method: "POST",
+    data: input,
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+/** Add one document (certificate or ID) for review. Not called yet: see CreateCertificationInput. */
+export async function createCertification(input: CreateCertificationInput, accessToken: string): Promise<Certification> {
+  return apiRequest<Certification>({
+    url: onboardingEndpoints.certifications.endpoint,
     method: "POST",
     data: input,
     headers: { Authorization: `Bearer ${accessToken}` },

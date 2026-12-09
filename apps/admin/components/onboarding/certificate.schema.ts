@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { VendorType } from "@/api/onboarding/onboarding.types";
+import type { CreateCertificationInput, VendorType } from "@/api/onboarding/onboarding.types";
 import { DOCUMENT_SETTINGS, isDocumentType, isRequirement, nameFieldFor, requiredDocType, requirementsFor } from "./certificate.config";
 
 /** Validation for the Upload Certificate step. The rules themselves live in certificate.config.ts. */
@@ -63,4 +63,20 @@ export function withRequiredDocuments(values: CertificateValues, role: VendorTyp
     (requirement) => values.documents.find((doc) => doc.requirement === requirement) ?? { ...newDocument(), requirement, docType: requiredDocType(requirement) },
   );
   return { documents: [...required, ...values.documents.filter((doc) => !doc.requirement)] };
+}
+
+/**
+ * One document → POST /onboarding/certifications body. Year of issue becomes
+ * 1 January of that year (UTC). certificateNumber is left out until the client
+ * decides on it (onboarding-profile-checklist.md §6).
+ */
+export function toCertificationInput(doc: DocumentValues): CreateCertificationInput {
+  return {
+    title: doc.name,
+    issuingOrganization: doc.issuingAuthority,
+    certificateUrl: doc.file?.url ?? "",
+    issuedAt: new Date(Date.UTC(Number(doc.issueYear), 0, 1)).toISOString(),
+    ...(doc.expiryDate ? { expiresAt: new Date(`${doc.expiryDate}T00:00:00.000Z`).toISOString() } : {}),
+    documentType: doc.docType,
+  };
 }

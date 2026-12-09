@@ -4,7 +4,6 @@ import { useState } from "react";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
 import { WEB_URL } from "@/lib/web-url";
 import Sidebar from "./sidebar";
-import { Button } from "@repo/ui/components/button";
 import IdentityStep from "./identity-step";
 import FormFooter from "./form-footer";
 import RoleStep from "./role-step";
@@ -12,15 +11,15 @@ import ExperienceStep from "./experience-step";
 import CertificateStep from "./certificate-step";
 import { STEPS, STEP_METADATA } from "./onboarding-steps";
 import { IDENTITY_DEFAULTS, toProfileInput, type IdentityValues } from "./identity.schema";
-import { useCreateExperience, useCreateVendorProfile, useUpdateOnboardingProfile, useUpdateVendorExpertise } from "@/api/onboarding/onboarding.services";
+import { useCreateCertification, useCreateExperience, useCreateVendorProfile, useUpdateOnboardingProfile, useUpdateVendorExpertise } from "@/api/onboarding/onboarding.services";
 import { ApiError } from "@/api/service/api-handler";
 import { ROLE_DEFAULTS, type RoleValues } from "./role.schema";
 import { findRole } from "./onboarding-roles";
-import { withRequiredDocuments, type CertificateValues } from "./certificate.schema";
+import { toCertificationInput, withRequiredDocuments, type CertificateValues } from "./certificate.schema";
 import { EXPERIENCE_DEFAULTS, toExperienceInput, toExpertiseInput, type ExperienceValues } from "./experience.schema";
 import { useUser } from "@/lib/auth/auth-context";
 
-/** The current step's <form id>, so the footer and Next buttons can submit it. */
+/** The current step's <form id>, so the footer button can submit it. */
 const STEP_FORM_ID = "onboarding-step";
 
 /** Until the API can read and change the role (onboarding-profile-checklist.md §4). */
@@ -45,9 +44,12 @@ export function OnboardingWizard() {
     /** The experience posted in this visit (description + photos), so Back and Continue don't post it twice. */
     const [savedExperience, setSavedExperience] = useState<string | null>(null);
     const [experienceError, setExperienceError] = useState<string | null>(null);
-    // Not saved yet: the certification API needs a certificate number and has no document type
-    // (to be agreed before wiring; see the onboarding checklist).
+    const createCertification = useCreateCertification();
     const [certificates, setCertificates] = useState<CertificateValues>({ documents: [] });
+    /** Documents posted in this visit (row id → what was sent), so Back and Continue don't post them twice. */
+    const [savedDocuments, setSavedDocuments] = useState<Record<string, string>>({});
+    const [certificatesError, setCertificatesError] = useState<string | null>(null);
+    const [certificatesNotice, setCertificatesNotice] = useState<string | null>(null);
     // Kept here so values survive going Back and forward again (the API has no GET to reload them yet).
     const [identity, setIdentity] = useState<IdentityValues>(() => {
         const [firstName = "", ...rest] = (user.name ?? "").split(" ");
@@ -60,11 +62,13 @@ export function OnboardingWizard() {
     const stepSaving =
         currentStep === STEPS.IDENTITY ? saveProfile.isPending
             : currentStep === STEPS.ROLE ? createVendor.isPending
-                : currentStep === STEPS.EXPERIENCE && (saveExpertise.isPending || createExperience.isPending);
+                : currentStep === STEPS.EXPERIENCE ? saveExpertise.isPending || createExperience.isPending
+                    : currentStep === STEPS.UPLOAD_CERTIFICATE && createCertification.isPending;
     const stepError =
         currentStep === STEPS.IDENTITY ? saveProfile.error?.message
             : currentStep === STEPS.ROLE ? roleError
-                : currentStep === STEPS.EXPERIENCE ? experienceError : null;
+                : currentStep === STEPS.EXPERIENCE ? experienceError
+                    : currentStep === STEPS.UPLOAD_CERTIFICATE ? certificatesError : null;
 
     const saveRole = async (values: RoleValues) => {
         setRole(values);
@@ -110,6 +114,36 @@ export function OnboardingWizard() {
         } catch (err) {
             setExperienceError(err instanceof Error ? err.message : "Could not save your experience. Try again.");
         }
+    };
+
+    /**
+     * Post each new document. There is no edit or delete endpoint yet (onboarding-profile-checklist.md §6),
+     * so a saved document can't be changed or removed in this visit. Submitting for review is on the preview page.
+     */
+    const saveCertificates = async (values: CertificateValues) => {
+        setCertificates(values);
+        setCertificatesError(null);
+        setCertificatesNotice(null);
+        const rows = values.documents.map((doc) => ({ doc, body: toCertificationInput(doc) }));
+        const changed = rows.filter(({ doc, body }) => savedDocuments[doc.id] && savedDocuments[doc.id] !== JSON.stringify(body));
+        const removed = Object.keys(savedDocuments).filter((id) => !values.documents.some((doc) => doc.id === id));
+        if (changed.length > 0 || removed.length > 0) {
+            setCertificatesError("Some documents are already saved and can't be edited or removed yet. Contact us if one needs changing.");
+            return;
+        }
+        // One at a time, recording each success, so a failure halfway doesn't post the earlier ones again on retry.
+        for (const { doc, body } of rows.filter(({ doc }) => !savedDocuments[doc.id])) {
+            try {
+                await createCertification.mutateAsync(body);
+                setSavedDocuments((prev) => ({ ...prev, [doc.id]: JSON.stringify(body) }));
+            } catch (err) {
+                const message = err instanceof Error ? err.message : "Try again.";
+                setCertificatesError(`Could not save "${doc.name}": ${message}`);
+                return;
+            }
+        }
+        // The preview page (Submit for Review) comes next once it exists.
+        setCertificatesNotice("Your documents are saved.");
     };
 
     const handlePrevious = () => {
@@ -170,7 +204,7 @@ export function OnboardingWizard() {
                             />
                         )}
                         {currentStep === STEPS.UPLOAD_CERTIFICATE && (
-                            <CertificateStep formId={STEP_FORM_ID} defaultValues={withRequiredDocuments(certificates, role.vendorType)} onSubmit={setCertificates} role={role.vendorType} />
+                            <CertificateStep formId={STEP_FORM_ID} defaultValues={withRequiredDocuments(certificates, role.vendorType)} onSubmit={saveCertificates} role={role.vendorType} />
                         )}
                         <FormFooter
                             formId={stepHasForm ? STEP_FORM_ID : undefined}
@@ -178,24 +212,10 @@ export function OnboardingWizard() {
                             onBack={currentStep === STEPS.IDENTITY ? undefined : handlePrevious}
                             pending={stepSaving}
                             error={stepError}
+                            notice={currentStep === STEPS.UPLOAD_CERTIFICATE ? certificatesNotice : null}
                         />
 
                     </div>
-                </div>
-                <div className="flex items-center gap-4 mt-10">
-                    <Button
-                        variant="outline"
-                        disabled={currentStep === STEPS.IDENTITY}
-                        onClick={handlePrevious}
-                    >
-                        Previous
-                    </Button>
-                    <Button
-                        disabled={currentStep === STEPS.UPLOAD_CERTIFICATE || stepSaving}
-                        {...(stepHasForm ? { type: "submit" as const, form: STEP_FORM_ID } : { onClick: handleNext })}
-                    >
-                        Next
-                    </Button>
                 </div>
             </div>
         </div>

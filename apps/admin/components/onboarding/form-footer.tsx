@@ -11,12 +11,15 @@ interface FormFooterProps {
     pending?: boolean;
     /** Save failure, shown above the buttons. */
     error?: string | null;
+    /** Success message, shown above the buttons. */
+    notice?: string | null;
 }
 
-export default function FormFooter({ formId, onContinue, onBack, pending, error }: FormFooterProps) {
+export default function FormFooter({ formId, onContinue, onBack, pending, error, notice }: FormFooterProps) {
     return (
         <div className="pt-15">
             {error && <p role="alert" className="text-danger-red text-sm pb-3">{error}</p>}
+            {!error && notice && <p role="status" className="text-magic-green text-sm font-medium pb-3">{notice}</p>}
             <div className="border-t border-border w-full pt-4 flex items-center justify-between">
                 {onBack ? (
                     <Button type="button" variant={"ghost"} onClick={onBack} className="h-11 px-4 cursor-pointer">Back</Button>

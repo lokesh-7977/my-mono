@@ -2,8 +2,10 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth/auth-context";
-import { createExperience, createVendorProfile, updateOnboardingProfile, updateVendorExpertise } from "./onboarding.api";
+import { createCertification, createExperience, createVendorProfile, updateOnboardingProfile, updateVendorExpertise } from "./onboarding.api";
 import type {
+  Certification,
+  CreateCertificationInput,
   CreateExperienceInput,
   CreateVendorProfileInput,
   Experience,
@@ -43,5 +45,13 @@ export function useCreateExperience() {
   const { getAccessToken } = useAuth();
   return useMutation<Experience, Error, CreateExperienceInput>({
     mutationFn: async (input) => createExperience(input, await getAccessToken()),
+  });
+}
+
+/** POST /api/onboarding/certifications. Not idempotent: each call adds a document. */
+export function useCreateCertification() {
+  const { getAccessToken } = useAuth();
+  return useMutation<Certification, Error, CreateCertificationInput>({
+    mutationFn: async (input) => createCertification(input, await getAccessToken()),
   });
 }
