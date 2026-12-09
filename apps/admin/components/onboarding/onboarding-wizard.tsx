@@ -12,7 +12,9 @@ import ExperienceStep from "./experience-step";
 import CertificateStep from "./certificate-step";
 import { STEPS, STEP_METADATA } from "./onboarding-steps";
 import { IDENTITY_DEFAULTS, toProfileInput, type IdentityValues } from "./identity.schema";
-import { useUpdateOnboardingProfile } from "@/api/onboarding/onboarding.services";
+import { useCreateVendorProfile, useUpdateOnboardingProfile } from "@/api/onboarding/onboarding.services";
+import { ApiError } from "@/api/service/api-handler";
+import { ROLE_DEFAULTS, type RoleValues } from "./role.schema";
 import { useUser } from "@/lib/auth/auth-context";
 
 /** The current step's <form id>, so the footer and Next buttons can submit it. */
@@ -23,6 +25,11 @@ export function OnboardingWizard() {
     const [skippedSteps,] = useState<number[]>([]);
     const user = useUser();
     const saveProfile = useUpdateOnboardingProfile();
+    const createVendor = useCreateVendorProfile();
+    const [role, setRole] = useState<Partial<RoleValues>>(ROLE_DEFAULTS);
+    /** The role saved to the API in this visit. The API can only create it, not change it. */
+    const [savedRole, setSavedRole] = useState<RoleValues["vendorType"] | null>(null);
+    const [roleError, setRoleError] = useState<string | null>(null);
     // Kept here so values survive going Back and forward again (the API has no GET to reload them yet).
     const [identity, setIdentity] = useState<IdentityValues>(() => {
         const [firstName = "", ...rest] = (user.name ?? "").split(" ");
@@ -31,7 +38,31 @@ export function OnboardingWizard() {
         return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email, avatarUrl: user.avatarUrl ?? "" };
     });
     /** Steps converted to react-hook-form submit their own form; the rest still just advance. */
-    const stepHasForm = currentStep === STEPS.IDENTITY;
+    const stepHasForm = currentStep === STEPS.IDENTITY || currentStep === STEPS.ROLE;
+    const stepSaving = currentStep === STEPS.IDENTITY ? saveProfile.isPending : currentStep === STEPS.ROLE && createVendor.isPending;
+    const stepError = currentStep === STEPS.IDENTITY ? saveProfile.error?.message : currentStep === STEPS.ROLE ? roleError : null;
+
+    const saveRole = async (values: RoleValues) => {
+        setRole(values);
+        setRoleError(null);
+        if (savedRole === values.vendorType) return handleNext();
+        if (savedRole) {
+            setRoleError("Your role is already saved and can't be changed yet. Contact us if you picked the wrong one.");
+            return;
+        }
+        try {
+            await createVendor.mutateAsync({ vendorType: values.vendorType, experienceYears: 0 });
+        } catch (err) {
+            // 409: created on an earlier visit. Without GET /onboarding/vendor-profile we can't tell which role
+            // was saved, so carry on (apps/docs/checklists/onboarding/onboarding-profile-checklist.md).
+            if (!(err instanceof ApiError && err.statusCode === 409)) {
+                setRoleError(err instanceof Error ? err.message : "Could not save your role. Try again.");
+                return;
+            }
+        }
+        setSavedRole(values.vendorType);
+        handleNext();
+    };
 
     const handlePrevious = () => {
         setCurrentStep(prev => {
@@ -79,15 +110,15 @@ export function OnboardingWizard() {
                                 }}
                             />
                         )}
-                        {currentStep === STEPS.ROLE && <RoleStep />}
+                        {currentStep === STEPS.ROLE && <RoleStep formId={STEP_FORM_ID} defaultValues={role} onSubmit={saveRole} />}
                         {currentStep === STEPS.EXPERIENCE && <ExperienceStep />}
                         {currentStep === STEPS.UPLOAD_CERTIFICATE && <CertificateStep />}
                         <FormFooter
                             formId={stepHasForm ? STEP_FORM_ID : undefined}
                             onContinue={stepHasForm ? undefined : handleNext}
                             onBack={currentStep === STEPS.IDENTITY ? undefined : handlePrevious}
-                            pending={stepHasForm && saveProfile.isPending}
-                            error={stepHasForm ? saveProfile.error?.message : null}
+                            pending={stepSaving}
+                            error={stepError}
                         />
 
                     </div>
@@ -101,7 +132,7 @@ export function OnboardingWizard() {
                         Previous
                     </Button>
                     <Button
-                        disabled={currentStep === STEPS.UPLOAD_CERTIFICATE || (stepHasForm && saveProfile.isPending)}
+                        disabled={currentStep === STEPS.UPLOAD_CERTIFICATE || stepSaving}
                         {...(stepHasForm ? { type: "submit" as const, form: STEP_FORM_ID } : { onClick: handleNext })}
                     >
                         Next

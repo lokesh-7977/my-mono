@@ -28,3 +28,28 @@ export interface OnboardingProfile {
   avatarUrl: string | null;
   bio: string | null;
 }
+
+export type VendorType = "TREK_LEADER" | "LOCAL_TRAIL_GUIDE" | "MOUNTAINEER" | "EXPERIENCE_ORGANIZER" | "ACTIVITY_HOST" | "CAMP_OPERATOR";
+
+export type VendorVerificationStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
+
+/** Body of POST /api/onboarding/vendor-profile. Create only: a second call returns 409. */
+export interface CreateVendorProfileInput {
+  vendorType: VendorType;
+  /** Required by the API; the Experience step sets the real value later. */
+  experienceYears: number;
+  companyName?: string;
+  website?: string;
+  bio?: string;
+}
+
+export interface VendorProfile {
+  id: string;
+  userId: string;
+  vendorType: VendorType | null;
+  experienceYears: number | null;
+  companyName: string | null;
+  website: string | null;
+  bio: string | null;
+  verificationStatus: VendorVerificationStatus;
+}
