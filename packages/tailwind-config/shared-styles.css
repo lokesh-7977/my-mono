@@ -56,6 +56,11 @@
   --color-magic-green: var(--magic-green);
   --color-warn-orange: var(--warn-orange);
   --color-danger-red: var(--danger-red);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-ink: var(--ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-border-mint: var(--border-mint);
 
   /* Font sizes between Tailwind's defaults. Size only, so line-height stays
      inherited. Add any new name to customTwTokens in packages/ui/src/lib/utils.ts. */
@@ -64,6 +69,7 @@
   --text-meta: 0.8125rem; /* 13px */
   --text-body: 0.9375rem; /* 15px */
   --text-lead: 1.0625rem; /* 17px */
+  --text-subheading: 1.375rem; /* 22px */
   --text-heading: 1.625rem; /* 26px */
   --text-title: 1.75rem; /* 28px */
   --text-title-lg: 2rem; /* 32px */
@@ -138,6 +144,11 @@
   --magic-green: #28BF70;
   --warn-orange: #EF7D00;
   --danger-red: #F44F4F;
+  --surface: #F6F8F6; /* light green-grey fill: inputs, page backgrounds */
+  --subtle: #8E9EAB; /* muted slate: placeholder icons, dashed outlines */
+  --ink: #2B3B48; /* dark slate: chips, strong fills */
+  --primary-soft: #D1F2E7; /* selected-card tint */
+  --border-mint: #CFE7D7; /* upload zones and file cards */
 }
 
 /* .dark {
