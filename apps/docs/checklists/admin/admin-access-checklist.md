@@ -4,7 +4,7 @@
 
 **Audience:** Backend team.
 
-**Scope:** what the API needs so `apps/admin` (the vendor and staff portal) can call it with the same login as `apps/web`. Section 1 is done. Section 2 blocks vendor API work from admin. Sections 3, 5, 6 and 7 are login and session fixes; 5 and 7 can log users out or keep them logged in by mistake. Section 4 is a data correctness fix for the admin trek screens.
+**Scope:** what the API needs so `apps/admin` (the vendor and staff portal) can call it with the same login as `apps/web`. Section 1 is done. Section 2 blocks vendor API work from admin. Sections 3, 5, 6 and 7 are login and session fixes; 5 and 7 can log users out or keep them logged in by mistake. Section 4 is a data correctness fix for the admin trek screens. Section 8 stops image fields accepting third-party or unconfirmed URLs.
 
 ---
 
@@ -90,8 +90,37 @@ cors({ origin: config.WEB_ORIGIN, credentials: true })
 - [ ] Accept the previous refresh token for a short grace period after rotation (for example 30 seconds), returning the current session instead of failing; or stop rotating on every refresh and rotate only when the token is close to expiry.
 - [ ] Keep `/auth/session` non-rotating; the frontend uses it on every page load for this reason.
 
-## 8. Frontend plan
+## 8. Image fields accept any URL instead of our uploads
+
+**Problem.** Fields that should hold a file uploaded through `/api/upload` take any string that looks like a URL (`z.string().url()`), so a third-party link (a Google Images URL, another site's hotlink) or another user's upload is accepted and stored. Nothing checks that the upload was confirmed, and the stored text is not linked to the `Media` row, so replaced or abandoned uploads cannot be found and cleaned up.
+
+The proof already exists: every upload has a `Media` row (`ownerId`, `purpose`, `url`, `status`), and `POST /api/upload/{mediaId}/confirm` sets `status = UPLOADED` only after checking the object exists in R2 with the declared size (`apps/api/src/services/upload.service.ts`).
+
+Fields affected (`apps/api/src/validators/`):
+
+| Endpoint | Field | Expected `purpose` |
+|---|---|---|
+| `PATCH /api/onboarding/profile` | `avatarUrl` | `AVATAR` |
+| `POST /api/onboarding/experiences` | `imageUrls[]` | `EXPERIENCE_PROOF` |
+| `POST /api/onboarding/certifications` | `certificateUrl` | `CERTIFICATE` |
+| Package basics / itinerary (`package.validator.ts`) | `galleryImages[]`, `imageUrls[]` | `PACKAGE_GALLERY`, `ITINERARY_IMAGE` |
+| Reviews (`review.validator.ts`) | `imageUrls[]` | `REVIEW_IMAGE` |
+| Team (`team.validator.ts`) | `logoUrl` | decide (`ICON`?) |
+| Master trek and location (admin only) | `coverImageUrl`, `galleryImages[]`, `imageUrls[]`, `iconUrl`, `heroImageUrl` | `TREK_COVER`, `TREK_GALLERY`, `ICON`; lower priority, staff only |
+
+**Fix (recommended): accept media ids, not URLs.**
+
+- [ ] Replace each URL field with a media id field (for example `avatarMediaId`, `experienceMediaIds[]`, `certificateMediaId`), or accept both during a transition.
+- [ ] For each id, load the `Media` row and reject (400) unless `ownerId` is the caller, `purpose` matches the field (table above) and `status` is `UPLOADED`. Staff-only endpoints may allow media owned by any admin.
+- [ ] Store the row's own `url` (or, better, a relation to `Media`), so the stored address always comes from our data.
+- [ ] Optionally mark media as attached, so a cleanup job can delete uploads that were never used or were replaced.
+
+**If URLs stay for now:** reject any URL that does not start with `R2_PUBLIC_URL`, then look up the `Media` row by `url` and apply the same owner, purpose and status checks. A prefix check alone keeps out third-party links but still accepts another user's upload or an unconfirmed one.
+
+**Frontend today:** uses the existing flow (presign → upload to R2 → confirm → send the returned `url`). Switching to ids is a small change in the upload helper once this ships.
+
+## 9. Frontend plan
 
 1. Admin auth: done on the frontend (shared session via `/auth/session`, `/login` with Google, login required for every page). `http://localhost:3001` is an Authorized JavaScript origin on the Google OAuth client.
-2. Onboarding: wire `/api/onboarding/*` (needs a login only).
+2. Onboarding: wire `/api/onboarding/*` (needs a login only). Images go through `/api/upload` and are sent as URLs until section 8 ships.
 3. Vendor screens: Select a Trek (`/master-trek/vendor`), the create-package steps, schedules, dashboard. These need section 2.
