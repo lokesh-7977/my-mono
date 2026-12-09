@@ -4,7 +4,7 @@
 
 **Audience:** Backend team.
 
-**Scope:** what the admin onboarding Identity, Role and Experience steps (`apps/admin/components/onboarding/`) need from `PATCH /api/onboarding/profile` `/api/onboarding/vendor-profile` and `/api/onboarding/experiences` beyond what they accept today.
+**Scope:** what the admin onboarding Identity, Role, Experience and Upload Certificate steps (`apps/admin/components/onboarding/`) need from `/api/onboarding/profile`, `/vendor-profile`, `/experiences` and `/certifications` beyond what they accept today.
 
 **Related:** [`language-options-checklist.md`](./language-options-checklist.md) (languages), [`../admin/admin-access-checklist.md`](../admin/admin-access-checklist.md) §8 (image URLs).
 
@@ -64,12 +64,42 @@ The Experience step saves years, treks led and regions with `PATCH /vendor-profi
 - [ ] Limit `description` to 2,500 characters and `imageUrls` to 3 (the form's limits); check `imageUrls` against our uploads (admin access checklist §8).
 - [ ] Optional: include expertise (`experienceYears`, `treksLed`, `regionsWorkedIn`) in the §4 `GET` response so the step can prefill those too.
 
-## 6. Frontend plan
+## 6. Documents (Upload Certificate step) — blocks saving
+
+The step collects, per document: type, name, issuing authority, year of issue, optional expiry date and one uploaded file. The rules per role (required Identity Proof for everyone, required Mountaineering Certification for Trek Leaders and Mountaineers) are in [`../../context/onboarding/document-rules.md`](../../context/onboarding/document-rules.md).
+
+The step already posts each document to `POST /api/onboarding/certifications` when the vendor continues, but **every request is rejected (400) until `certificateNumber` stops being required**:
+
+| Form field | API field | Gap |
+|---|---|---|
+| Document Name | `title` | — |
+| Issuing Authority | `issuingOrganization` | — |
+| Uploaded file | `certificateUrl` | — |
+| Expiry Date (`YYYY-MM-DD`, optional) | `expiresAt` | — |
+| Year of Issue (`2019`) | `issuedAt` (ISO datetime) | The form asks for a year only. Frontend can send 1 January of that year unless the API takes a year. |
+| Document Type | — | **No field.** |
+| — | `certificateNumber` (**required**) | **The form doesn't ask for it.** |
+
+- [ ] **`certificateNumber` — decision pending with the client.** For identity documents this is the Aadhaar or PAN number, which is sensitive personal data (Aadhaar especially is regulated). Options:
+  - make it optional and don't collect it (simplest; staff verify from the uploaded file);
+  - collect it only for some types, store Aadhaar masked (last 4 digits) and encrypted at rest, never return the full value.
+
+  Until decided, the API must at least accept a missing value, or no document can be saved.
+- [ ] Add `documentType` to `UserCertification` and the request: one of `IDENTITY_PROOF`, `PROFESSIONAL_CERTIFICATION`, `SAFETY_TRAINING`, `PROFESSIONAL_LICENSE`, `INSURANCE`, `OTHER` (the keys in `certificate.config.ts`). Return it in responses.
+- [ ] Year of issue: either accept `issueYear` (integer), or confirm that `issuedAt` = 1 January of that year is acceptable.
+- [ ] `GET /api/onboarding/certifications` (current user's documents), plus `PATCH` and `DELETE /api/onboarding/certifications/{id}`, owner only, while the vendor profile is `DRAFT` or `REJECTED`. Without these, going back and forth on the step adds duplicates, like experiences (§5).
+- [ ] Check `certificateUrl` against our uploads (purpose `CERTIFICATE`, owned by the user; admin access checklist §8).
+- [ ] On `POST /onboarding/submit`, reject (400 with a list) when a required document for the vendor's role is missing — the rules in the context doc above. The form enforces it, but the API must not trust the form.
+
+**Done when** a Trek Leader can save an Aadhaar card and an IMF certificate with their types, reload, see both, edit one and delete an extra one.
+
+## 7. Frontend plan
 
 - Once §2 ships, the admin restores the permanent address field and checkbox (the zod rule already existed: required unless "same as current") and sends both fields.
 - Once §3 ships, the wizard prefills the Identity step from `GET /api/onboarding/profile` instead of from the session name and email.
 - Once §4 ships, the Role step loads the saved role (preselected), sends `POST` the first time and `PATCH` when the vendor changes it, stops sending the `experienceYears` placeholder, and shows the role read-only once onboarding is submitted. The "role may not match" warning goes away.
 - Once §5 ships, the Experience step prefills the latest experience and updates it instead of posting a new one.
+- Once §6 ships, the Upload Certificate step saves each document (`POST` new, `PATCH` changed, `DELETE` removed) when the vendor continues to the preview page. Submitting for review (`POST /onboarding/submit`) happens on the preview page, not on this step.
 - Email stays read-only in the form: the profile endpoint does not change it, and changing a login email needs its own verified flow.
 
 **Done when** a vendor can save a different permanent address, reload the page, and see both addresses filled in.
