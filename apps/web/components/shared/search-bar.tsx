@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
 import Dropdown from "./dropdown";
 import SearchDropdown from "./search-dropdown";
-import DatePicker from "./date-picker";
+import DatePicker from "@repo/ui/components/date-picker";
 import { DateRange } from "@daypicker/react";
 
 interface SearchBarProps {

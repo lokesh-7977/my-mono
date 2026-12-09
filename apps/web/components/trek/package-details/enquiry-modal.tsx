@@ -2,7 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { CalendarDays, Check, Phone } from "lucide-react";
-import DatePicker from "@/components/shared/date-picker";
+import DatePicker from "@repo/ui/components/date-picker";
 import { Button } from "@repo/ui/components/button";
 import {
     Dialog,
