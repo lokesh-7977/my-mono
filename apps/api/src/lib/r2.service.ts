@@ -8,8 +8,30 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import config from "../config/index.js";
 
+/**
+ * Keys are stored in full (root included) on the Media row, so files stay
+ * reachable if R2_ROOT changes later. The guard below keeps this app inside
+ * its root: in a shared bucket, objects outside it are never touched.
+ */
+const ROOT_PREFIX = config.R2_ROOT ? `${config.R2_ROOT}/` : "";
+
+/** Prefix a logical key ("avatar/<user>/<id>.png") with the app's root folder. */
+export const rootedKey = (key: string): string => `${ROOT_PREFIX}${key}`;
+
+const assertInsideRoot = (key: string): void => {
+    if (!key.startsWith(ROOT_PREFIX)) {
+        throw new Error(`Refusing R2 access outside the app root "${config.R2_ROOT}": ${key}`);
+    }
+};
+
 const r2 = new S3Client({
     region: "auto",
+    // Newer AWS SDKs add a CRC32 checksum to every request by default. On a
+    // presigned PUT that checksum is computed at signing time, over an empty
+    // body ("AAAAAA=="), so R2 rejects the real file. Only send checksums when
+    // an operation requires them.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
     endpoint: `https://${config.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`,
     credentials: {
         accessKeyId: config.R2_ACCESS_KEY_ID,
@@ -17,12 +39,13 @@ const r2 = new S3Client({
     },
 });
 
-export const presignPut = (
+export const presignPut = async (
     key: string,
     contentType: string,
     contentLength: number,
-): Promise<string> =>
-    getSignedUrl(
+): Promise<string> => {
+    assertInsideRoot(key);
+    return getSignedUrl(
         r2,
         new PutObjectCommand({
             Bucket: config.R2_BUCKET,
@@ -37,10 +60,12 @@ export const presignPut = (
             signableHeaders: new Set(["content-type"]),
         },
     );
+};
 
 export const headObject = async (
     key: string,
 ): Promise<{ size: number; contentType?: string } | null> => {
+    assertInsideRoot(key);
     try {
         const result = await r2.send(
             new HeadObjectCommand({ Bucket: config.R2_BUCKET, Key: key }),
@@ -64,6 +89,7 @@ export const headObject = async (
 };
 
 export const deleteObject = async (key: string): Promise<void> => {
+    assertInsideRoot(key);
     await r2.send(
         new DeleteObjectCommand({ Bucket: config.R2_BUCKET, Key: key }),
     );

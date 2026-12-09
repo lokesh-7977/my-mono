@@ -6,6 +6,7 @@ vi.mock("../config/index.js", () => ({
 }));
 
 vi.mock("../lib/r2.service.js", () => ({
+  rootedKey: (key: string) => key,
   presignPut: vi.fn(async () => "https://signed.example/put"),
   headObject: vi.fn(),
   deleteObject: vi.fn(async () => undefined),

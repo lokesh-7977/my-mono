@@ -28,7 +28,18 @@ const envSchema = z.object({
         .string()
         .min(1, "R2_SECRET_ACCESS_KEY is required"),
 
+    /**
+     * Bucket name. "<bucket>/<folder>" is also accepted and read as the bucket
+     * plus R2_ROOT, so an existing bucket can host this app in a sub-folder.
+     */
     R2_BUCKET: z.string().min(1, "R2_BUCKET is required"),
+
+    /**
+     * Folder inside the bucket that this app treats as its root, e.g. "v2-test".
+     * Every key is created under it and nothing outside it is read, overwritten
+     * or deleted. Empty = the bucket root. Overrides a folder given in R2_BUCKET.
+     */
+    R2_ROOT: z.string().optional(),
 
     R2_PUBLIC_URL: z
         .url("R2_PUBLIC_URL must be a valid URL")
@@ -52,8 +63,26 @@ if (!parsedEnv.success) {
     process.exit(1);
 }
 
-const config = parsedEnv.data;
+const trimSlashes = (value: string) => value.trim().replace(/^\/+|\/+$/g, "");
 
-export type Config = z.infer<typeof envSchema>;
+/** Split "<bucket>/<folder>" and settle the root folder (R2_ROOT wins). */
+const resolveR2 = (bucketSetting: string, rootSetting: string | undefined) => {
+    const [bucket = "", ...folder] = trimSlashes(bucketSetting).split("/");
+    const root = trimSlashes(rootSetting ?? folder.join("/"));
+
+    if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket)) {
+        console.error(`Invalid R2_BUCKET: "${bucket}" is not a valid bucket name (lowercase letters, digits, hyphens).`);
+        process.exit(1);
+    }
+
+    return { R2_BUCKET: bucket, R2_ROOT: root };
+};
+
+const config = {
+    ...parsedEnv.data,
+    ...resolveR2(parsedEnv.data.R2_BUCKET, parsedEnv.data.R2_ROOT),
+};
+
+export type Config = typeof config;
 
 export default config;

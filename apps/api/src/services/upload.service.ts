@@ -45,7 +45,8 @@ export const presignUploadService = async (
   assertUploadAllowed(input.purpose, input.mimeType, input.size, role);
 
   const id = uuidv7();
-  const key = buildMediaKey(input.purpose, userId, id, input.mimeType);
+  // Full key, root folder included (e.g. "v2-test/avatar/<user>/<id>.png").
+  const key = R2Service.rootedKey(buildMediaKey(input.purpose, userId, id, input.mimeType));
 
   const uploadUrl = await R2Service.presignPut(
     key,
