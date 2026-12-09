@@ -6,6 +6,7 @@ Backend handover checklists for the public pages, plus the frontend integration 
 - **Open** (waiting on backend), by area:
   - [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) — tokens carrying the current role, shared login across web and admin, logout and refresh-token fixes, Google login response, master trek status filters, image fields verified against our uploads. CORS is done. **Section 2 blocks vendor API work.**
   - [`location/location-lookup-checklist.md`](./location/location-lookup-checklist.md) — location search filters and pagination for pickers, storing a location id instead of free text, seeding all states on staging, and a proposal for precomputed ancestor paths.
+  - [`onboarding/language-options-checklist.md`](./onboarding/language-options-checklist.md) — admin-controlled language list (`GET /api/language`, admin create and update) and validating profile languages against it.
   - [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md) — the homepage "Popular Upcoming Departures" carousel.
 - [`done/`](./done/) — implemented checklists, kept for their decisions ("Resolution" sections): [`location/`](./done/location/), [`master-trek/`](./done/master-trek/), [`package/`](./done/package/).
 
