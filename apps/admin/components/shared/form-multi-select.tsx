@@ -18,6 +18,7 @@ import {
   PopoverTrigger,
 } from "@repo/ui/components/popover";
 import FormLabel from "./form-label";
+import FormError from "./form-error";
 
 export interface FormMultiSelectOption {
   value: string;
@@ -246,11 +247,7 @@ export default function FormMultiSelect({
           </Command>
         </PopoverContent>
       </Popover>
-      <div className="-mt-1.5 flex items-start h-4 pt-0.5">
-        {error && <span className="text-danger-red text-xs max-w-full">
-          {error}
-        </span>}
-      </div>
+      <FormError message={error} />
     </div>
   );
 }

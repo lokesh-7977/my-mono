@@ -1,5 +1,6 @@
 import { cn } from "@repo/ui/lib/utils"
 import FormLabel from "./form-label"
+import FormError from "./form-error";
 
 type Props = {
     maxLength?: number,
@@ -52,17 +53,13 @@ export default function FormTextArea({ label,
             onChange={(e) => onChange?.(e.target.value)}
             className={cn(
                 inputClassName,
-                "w-full border border-slate-200 rounded-2xl px-5 py-3 text-foreground text-base leading-relaxed",
+                "block w-full border border-slate-200 rounded-2xl px-5 py-3 text-foreground text-base leading-relaxed",
                 "focus:bg-white focus:ring-1 outline-none transition-all",
                 error ? "focus:border-danger-red focus:ring-danger-red" : "focus:border-primary focus:ring-primary",
                 isResizable ? "" : "resize-none",
                 "custom-textarea-resizer",
             )}
         />
-        <div className="-mt-3.5 flex items-start h-4 pt-0.5">
-            {error && <span className="text-danger-red text-xs max-w-full">
-                {error}
-            </span>}
-        </div>
+        <FormError message={error} />
     </div>)
 }

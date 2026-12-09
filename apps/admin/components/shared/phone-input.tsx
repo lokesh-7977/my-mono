@@ -10,6 +10,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/components/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@repo/ui/components/command";
 import FormLabel from "./form-label";
+import FormError from "./form-error";
 
 const DEFAULT_COUNTRY: CountryCode = "IN";
 /** Rows that fill the open picker; the rest mount after the open animation. */
@@ -288,7 +289,7 @@ export function PhoneInput({ label, value = "", onChange, placeholder, required,
           className="h-full w-full min-w-0 rounded-r-xl bg-transparent px-3 text-foreground outline-none"
         />
       </div>
-      <div className="-mt-1.5 flex h-4 items-start pt-0.5">{error && <span className="max-w-full text-xs text-danger-red">{error}</span>}</div>
+      <FormError message={error} />
     </div>
   );
 }

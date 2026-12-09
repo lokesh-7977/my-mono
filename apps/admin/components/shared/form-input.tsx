@@ -1,5 +1,6 @@
 import { cn } from "@repo/ui/lib/utils";
 import FormLabel from "./form-label";
+import FormError from "./form-error";
 
 interface FormInputProps {
     label: React.ReactNode;
@@ -38,7 +39,7 @@ export default function FormInput({ label, value, onChange, placeholder, inputCl
                         }}
                         placeholder={placeholder}
                         className={cn(
-                            "w-full h-11! rounded-xl border border-border/60 bg-surface focus:bg-white focus:ring-1 outline-none transition-all text-foreground",
+                            "block w-full h-11! rounded-xl border border-border/60 bg-surface focus:bg-white focus:ring-1 outline-none transition-all text-foreground",
                             error ? "focus:border-danger-red focus:ring-danger-red" : "focus:border-primary focus:ring-primary ",
                             unit ? "pl-4 pr-12" : "px-4",
                             readOnly && "text-foreground/60 cursor-not-allowed caret-transparent focus:bg-surface focus:ring-0 focus:border-border/60",
@@ -52,11 +53,7 @@ export default function FormInput({ label, value, onChange, placeholder, inputCl
                     </span>}
                 </div>
             </div>
-            <div className="-mt-1.5 flex items-start h-4 pt-0.5">
-                {error && <span className="text-danger-red text-xs max-w-full">
-                    {error}
-                </span>}
-            </div>
+            <FormError message={error} />
         </div>
     );
 }

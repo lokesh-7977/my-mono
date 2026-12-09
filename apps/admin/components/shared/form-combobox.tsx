@@ -6,6 +6,7 @@ import { cn } from "@repo/ui/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/components/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@repo/ui/components/command";
 import FormLabel from "./form-label";
+import FormError from "./form-error";
 
 export interface FormComboboxOption {
   value: string;
@@ -90,7 +91,7 @@ export function FormCombobox({
           </Command>
         </PopoverContent>
       </Popover>
-      <div className="flex h-4 items-start pt-1">{error && <span className="max-w-full text-xs text-danger-red">{error}</span>}</div>
+      <FormError message={error} />
     </div>
   );
 }

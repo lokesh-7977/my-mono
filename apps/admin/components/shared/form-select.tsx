@@ -1,5 +1,6 @@
 import { cn } from "@repo/ui/lib/utils";
 import FormLabel from "./form-label";
+import FormError from "./form-error";
 import {
   Select,
   SelectContent,
@@ -20,6 +21,8 @@ interface FormSelectProps {
   options: FormSelectOption[];
   placeholder?: string;
   disabled?: boolean;
+  /** Open the list as soon as it mounts (e.g. when another control hands over to it). */
+  defaultOpen?: boolean;
   required?: boolean;
   selectClassName?: string;
   error?: string;
@@ -32,6 +35,7 @@ export default function FormSelect({
   options,
   placeholder = "Select an option",
   disabled,
+  defaultOpen,
   required,
   selectClassName,
   error,
@@ -39,13 +43,15 @@ export default function FormSelect({
   return (
     <div className="space-y-2">
       <FormLabel label={label} required={required} />
-      <Select value={value ?? ""} onValueChange={(nextValue) => onChange?.(nextValue)}>
+      <Select defaultOpen={defaultOpen} value={value ?? ""} onValueChange={(nextValue) => onChange?.(nextValue)}>
         <SelectTrigger
           disabled={disabled}
           className={cn(
-            "w-full text-base h-11! mb-0 px-4 rounded-xl border border-border/60 text-foreground",
+            "w-full text-base h-11! px-4 rounded-xl border border-border/60 text-foreground",
             "bg-surface focus:bg-white outline-none transition-all  focus:ring-1!",
             error ? "focus:border-primary! focus:ring-primary!" : "focus:border-primary! focus:ring-primary!",
+            // Same look as a read-only FormInput: keep the fill, fade the text (not the whole control).
+            "disabled:opacity-100 disabled:text-foreground/60",
             selectClassName
           )}
         >
@@ -59,11 +65,7 @@ export default function FormSelect({
           ))}
         </SelectContent>
       </Select>
-      <div className="flex items-start h-4 pt-1">
-        {error && <span className="text-danger-red text-xs max-w-full">
-          {error}
-        </span>}
-      </div>
+      <FormError message={error} />
     </div>
   );
 }
