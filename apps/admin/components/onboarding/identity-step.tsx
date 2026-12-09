@@ -7,18 +7,14 @@ import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import CameraPlus from "@/components/icons/camera-plus";
 import FormInput from "@/components/shared/form-input";
-import FormSelect from "@/components/shared/form-select";
+import { FormCombobox } from "@/components/shared/form-combobox";
+import { useIndianStates } from "@/api/location/location.services";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormMultiSelect from "@/components/shared/form-multi-select";
 import { FormField } from "@/components/shared/form-field";
 import { PhoneInput } from "@/components/shared/phone-input";
 import { ADDRESS_MAX, identitySchema, type IdentityValues } from "./identity.schema";
 
-const REGIONS = [
-    { value: "Himachal Pradesh", label: "Himachal Pradesh" },
-    { value: "Uttarakhand", label: "Uttarakhand" },
-    { value: "Ladakh", label: "Ladakh" },
-];
 
 const LANGUAGES = [
     { label: "English", value: "en" },
@@ -48,6 +44,9 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
         mode: "onTouched",
     });
     const sameAddress = useWatch({ control, name: "permanentSameAsCurrent" });
+    const states = useIndianStates();
+    // The profile API stores the state as text, so the option value is the name.
+    const stateOptions = (states.data ?? []).map((state) => ({ value: state.name, label: state.name }));
 
     return (
         <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -86,7 +85,18 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <FormField control={control} name="state">
-                        {(field) => <FormSelect label="Region / State" placeholder="Select a region" options={REGIONS} required {...field} />}
+                        {(field) => (
+                            <FormCombobox
+                                label="Region / State"
+                                placeholder={states.isError ? "Couldn't load regions" : "Select a region"}
+                                searchPlaceholder="Search state or union territory…"
+                                emptyMessage="Only states and union territories are listed. For a district or town (e.g. Kullu), pick its state."
+                                options={stateOptions}
+                                loading={states.isPending}
+                                required
+                                {...field}
+                            />
+                        )}
                     </FormField>
                     <FormField control={control} name="languages">
                         {({ value, onChange, error }) => (

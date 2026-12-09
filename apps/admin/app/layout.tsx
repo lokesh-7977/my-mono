@@ -4,6 +4,7 @@ import "./globals.css";
 import { Toaster } from "sonner";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { AuthProvider } from "@/lib/auth/auth-context";
+import { QueryProvider } from "@/lib/query/query-provider";
 import { getServerSession } from "@/lib/auth/server-session";
 
 const bricolageGrotesque = Bricolage_Grotesque({
@@ -38,7 +39,9 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""}>
-          <AuthProvider initialSession={session}>{children}</AuthProvider>
+          <AuthProvider initialSession={session}>
+            <QueryProvider>{children}</QueryProvider>
+          </AuthProvider>
         </GoogleOAuthProvider>
         <Toaster position="top-center" />
       </body>
