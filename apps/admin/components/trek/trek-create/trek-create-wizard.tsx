@@ -152,7 +152,7 @@ export function TrekCreateWizard() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F6F8F6F2]">
+    <main className="min-h-screen bg-surface/95">
 
       {
         isItineraryEditorOpen && activeTab === TAB_NAMES.ITINERARY ? (

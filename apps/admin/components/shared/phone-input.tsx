@@ -223,7 +223,7 @@ export function PhoneInput({ label, value = "", onChange, placeholder, required,
       <FormLabel label={label} required={required} />
       <div
         className={cn(
-          "flex h-11 items-center rounded-xl border border-border/60 bg-[#F6F8F6] transition-all focus-within:bg-white focus-within:ring-1",
+          "flex h-11 items-center rounded-xl border border-border/60 bg-surface transition-all focus-within:bg-white focus-within:ring-1",
           error ? "focus-within:border-danger-red focus-within:ring-danger-red" : "focus-within:border-primary focus-within:ring-primary",
           // Focus moves into the picker's search box while it is open: keep the field highlighted.
           open && (error ? "border-danger-red bg-white ring-1 ring-danger-red" : "border-primary bg-white ring-1 ring-primary"),
@@ -242,7 +242,7 @@ export function PhoneInput({ label, value = "", onChange, placeholder, required,
               // same as FormInput. Keyboard focus also tints the button.
               className={cn(
                 "flex h-full shrink-0 cursor-pointer items-center gap-1.5 rounded-l-xl border-r border-border/60 pl-3 pr-2 text-sm font-medium text-foreground outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100",
-                open && "bg-[#F6F8F6]",
+                open && "bg-surface",
                 lockCountry && "cursor-default pr-3 hover:bg-transparent",
               )}
             >

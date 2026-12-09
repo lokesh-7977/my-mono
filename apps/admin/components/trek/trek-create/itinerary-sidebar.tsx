@@ -31,7 +31,7 @@ export default function ItinerarySidebar({
                 </div>
 
                 <div className="px-5 pb-5 pt-3">
-                    <label className="text-[13px] font-bold text-slate-600 mb-2.5 block">Select Type of Trek</label>
+                    <label className="text-meta font-bold text-slate-600 mb-2.5 block">Select Type of Trek</label>
                     <div className="flex gap-3">
                         {[
                             { id: 'multi', label: 'Multi Day', icon: Tent },

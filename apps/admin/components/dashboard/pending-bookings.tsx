@@ -15,7 +15,7 @@ export function PendingBookings() {
     <section className="flex h-full flex-col rounded-xl border border-zinc-200 bg-white">
       <div className="flex items-center justify-between border-b border-zinc-200 px-4 py-4">
         <h2 className="text-base font-bold text-foreground">Pending Bookings</h2>
-        <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-600">{PENDING_BOOKINGS.length} New</span>
+        <span className="rounded-full bg-orange-100 px-2 py-0.5 text-caption font-semibold text-orange-600">{PENDING_BOOKINGS.length} New</span>
       </div>
 
       <ul className="flex-1 divide-y divide-zinc-200">

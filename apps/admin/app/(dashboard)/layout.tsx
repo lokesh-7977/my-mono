@@ -6,7 +6,7 @@ import { DashboardTopbar } from "@/components/dashboard/dashboard-topbar";
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   await requireVendor();
   return (
-    <div className="flex min-h-screen bg-[#F6F8F6F2]">
+    <div className="flex min-h-screen bg-surface/95">
       <DashboardSidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <DashboardTopbar />

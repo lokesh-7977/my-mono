@@ -267,7 +267,7 @@ export default function TrekInclusionStep({ data, requiredFields, onChange, onNe
             <div className="bg-white border border-border/60 rounded-2xl p-8 shadow-sm mb-6">
                 {/* Package Details Section */}
                 <div className="mb-12">
-                    <h2 className="text-[22px] font-bold text-foreground mb-2 font-bricolage-grotesque">
+                    <h2 className="text-subheading font-bold text-foreground mb-2 font-bricolage-grotesque">
                         Package Details
                     </h2>
                     <div className="border-b border-border/40 w-full mb-6" />
@@ -335,7 +335,7 @@ export default function TrekInclusionStep({ data, requiredFields, onChange, onNe
 
                 {/* Trekker Requirements Section */}
                 <div>
-                    <h2 className="text-[22px] font-bold text-foreground mb-2 font-bricolage-grotesque">
+                    <h2 className="text-subheading font-bold text-foreground mb-2 font-bricolage-grotesque">
                         Trekker Requirements
                     </h2>
 
@@ -408,7 +408,7 @@ export default function TrekInclusionStep({ data, requiredFields, onChange, onNe
                 </div>
             </div>
 
-            <div className="bg-[#eff6ff] border border-[#bfdbfe] rounded-2xl p-5 flex items-start gap-3">
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 flex items-start gap-3">
                 <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
                 <div>
                     <h4 className="text-sm font-bold text-blue-900 mb-1">Pro Tip</h4>

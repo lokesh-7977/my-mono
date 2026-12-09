@@ -59,14 +59,14 @@ export function AvatarUpload({ value = "", onChange, title, description, require
           aria-label={shown ? "Change photo" : "Upload photo"}
           className={cn(
             "flex size-full cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-dashed bg-[#F2F2F2] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait",
-            message ? "border-danger-red" : shown ? "border-transparent" : "border-[#8E9EAB]",
+            message ? "border-danger-red" : shown ? "border-transparent" : "border-subtle",
           )}
         >
           {shown ? (
             // eslint-disable-next-line @next/next/no-img-element -- blob: preview or an uploaded file, not a static asset
             <img src={shown} alt="" className="size-full object-cover" />
           ) : (
-            <CameraPlus className="size-8 text-[#8E9EAB]" />
+            <CameraPlus className="size-8 text-subtle" />
           )}
           {isUploading && (
             <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-full bg-black/45 text-xs font-semibold text-white">

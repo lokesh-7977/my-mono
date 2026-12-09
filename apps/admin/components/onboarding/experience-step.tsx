@@ -56,7 +56,7 @@ export default function ExperienceStep({ }) {
                             key={idx}
                             className={cn(
                                 "text-xs font-medium px-2 py-1 rounded-md",
-                                "bg-[#D1F2E7] text-primary-600"
+                                "bg-primary-soft text-primary-600"
                             )}
                         >
                             {tag}
@@ -103,7 +103,7 @@ export default function ExperienceStep({ }) {
                     onChange={(val) => setLatestExp(val)}
                     placeholder="Briefly describe your most recent adventure..."
                     maxLength={2500}
-                    inputClassName="min-h-50 h-50 max-h-[600px] bg-[#F6F8F6]"
+                    inputClassName="min-h-50 h-50 max-h-[600px] bg-surface"
                     required
                 />
 

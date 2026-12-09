@@ -123,7 +123,7 @@ export default function FormMultiSelect({
             ref={triggerRef}
             tabIndex={disabled ? -1 : 0}
             className={cn(
-              "flex min-h-11 w-full items-center overflow-hidden justify-between rounded-xl border border-border/60 bg-[#F6F8F6] px-3 text-sm text-foreground",
+              "flex min-h-11 w-full items-center overflow-hidden justify-between rounded-xl border border-border/60 bg-surface px-3 text-sm text-foreground",
               "focus:bg-white focus:ring-1 outline-none transition-all ",
               disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
               error ? "focus:border-danger-red focus:ring-danger-red" : "focus:border-primary focus:ring-primary",
@@ -149,7 +149,7 @@ export default function FormMultiSelect({
                 <Badge
                   key={option.value}
                   variant="secondary"
-                  className="rounded-full font-medium px-3 py-3 gap-1 flex items-center bg-[#2B3B48] text-white hover:bg-[#2B3B48]/90"
+                  className="rounded-full font-medium px-3 py-3 gap-1 flex items-center bg-ink text-white hover:bg-ink/90"
                   onClick={(e) => e.stopPropagation()}
                 >
                   {option.color && (

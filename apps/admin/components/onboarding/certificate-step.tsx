@@ -137,7 +137,7 @@ export default function CertificateStep({
                                                 </div>
                                             </div>
                                             <div className="flex items-center gap-5 shrink-0 ml-4">
-                                                <button type="button" onClick={() => window.open(files[0].preview, '_blank')} className="text-[#8E9EAB] hover:text-foreground/80 transition-colors cursor-pointer">
+                                                <button type="button" onClick={() => window.open(files[0].preview, '_blank')} className="text-subtle hover:text-foreground/80 transition-colors cursor-pointer">
                                                     <Eye className="size-5" />
                                                 </button>
                                                 <button type="button" onClick={() => removeFile(0)} className="text-danger-red hover:text-red-600 transition-colors cursor-pointer">

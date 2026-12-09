@@ -23,7 +23,7 @@ export function StatCard({ icon: Icon, label, value, badge }: StatCardProps) {
           <Icon className="size-4.5" />
         </span>
         {badge && (
-          <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", BADGE_TONE[badge.tone])}>
+          <span className={cn("flex items-center gap-1 rounded-full px-2 py-0.5 text-caption font-semibold", BADGE_TONE[badge.tone])}>
             {badge.tone === "up" && badge.label.startsWith("+") && !badge.label.includes(" ") && <TrendingUp className="size-3" />}
             {badge.label}
           </span>

@@ -103,7 +103,7 @@ export const TrekBasicsForm = ({ data, requiredFields, onChange, onNext, onBack 
           {/* Difficulty Level */}
           <div className="space-y-2">
             <FormLabel label="Difficulty Level" required={requiredFields.includes("difficulty")} />
-            <div className="flex h-auto items-center gap-2 bg-[#F6F8F6] p-1 rounded-xl border border-border/60">
+            <div className="flex h-auto items-center gap-2 bg-surface p-1 rounded-xl border border-border/60">
               {DIFFICULTIES.map((level) => (
                 <button
                   key={level}
@@ -129,7 +129,7 @@ export const TrekBasicsForm = ({ data, requiredFields, onChange, onNext, onBack 
             onChange={(val) => onChange(prev => ({ ...prev, intro: val }))}
             placeholder="Describe the highlights of this trek..."
             maxLength={650}
-            inputClassName="h-32.5 resize-none bg-[#F6F8F6]"
+            inputClassName="h-32.5 resize-none bg-surface"
             required={requiredFields.includes("intro")}
           />
 
@@ -177,7 +177,7 @@ export const TrekBasicsForm = ({ data, requiredFields, onChange, onNext, onBack 
       </div>
 
       {/* Pro Tip */}
-      <div className="bg-[#eff6ff] border border-[#bfdbfe] rounded-2xl p-5 flex items-start gap-3">
+      <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 flex items-start gap-3">
         <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
         <div>
           <h4 className="text-sm font-bold text-blue-900 mb-1">Pro Tip</h4>

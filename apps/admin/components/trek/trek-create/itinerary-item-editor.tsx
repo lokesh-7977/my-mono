@@ -99,7 +99,7 @@ export default function ItineraryItemEditor({
                             Add Photo
                         </label>
                     ) : (
-                        <div className="border border-slate-200 flex gap-2.5 p-2 rounded-lg bg-white min-w-[320px] shadow-md shadow-foreground/5">
+                        <div className="border border-slate-200 flex gap-2.5 p-2 rounded-lg bg-white min-w-80 shadow-md shadow-foreground/5">
                             {/* eslint-disable-next-line */}
                             <img
                                 src={activeItem.image.url}
@@ -111,7 +111,7 @@ export default function ItineraryItemEditor({
                                     <span className="truncate max-w-40 text-foreground" >
                                         {activeItem.image.name}
                                     </span>
-                                    <span className="text-[10px] font-medium text-slate-400">
+                                    <span className="text-micro font-medium text-slate-400">
                                         {(activeItem.image.size / (1024 * 1024)).toFixed(2)} MB
                                     </span>
                                 </div>

@@ -44,7 +44,7 @@ export default function FormSelect({
           disabled={disabled}
           className={cn(
             "w-full text-base h-11! mb-0 px-4 rounded-xl border border-border/60 text-foreground",
-            "bg-[#F6F8F6] focus:bg-white outline-none transition-all  focus:ring-1!",
+            "bg-surface focus:bg-white outline-none transition-all  focus:ring-1!",
             error ? "focus:border-primary! focus:ring-primary!" : "focus:border-primary! focus:ring-primary!",
             selectClassName
           )}

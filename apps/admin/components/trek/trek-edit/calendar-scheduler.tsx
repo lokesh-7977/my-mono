@@ -71,9 +71,9 @@ export default function CalendarSchedular() {
                         classNames={{
                             months: "w-full",
                             month: "w-full relative overflow-hidden rounded-t-2xl",
-                            month_caption: "flex justify-center items-center w-full h-[56px] bg-[#F6F8F6]",
+                            month_caption: "flex justify-center items-center w-full h-14 bg-surface",
                             caption_label: "text-base font-bold text-foreground m-auto ",
-                            nav: "absolute w-full flex justify-between items-center top-0 left-0 h-[56px] z-10 rounded-t-2xl",
+                            nav: "absolute w-full flex justify-between items-center top-0 left-0 h-14 z-10 rounded-t-2xl",
                             button_previous: "cursor-pointer h-8 w-8 ml-2 bg-transparent flex items-center justify-center rounded-md hover:bg-slate-100 text-[#0D1B12] aria-disabled:opacity-40 aria-disabled:cursor-not-allowed",
                             button_next: "cursor-pointer h-8 w-8 mr-2 bg-transparent flex items-center justify-center rounded-md hover:bg-slate-100 text-[#0D1B12] aria-disabled:opacity-40 aria-disabled:cursor-not-allowed",
                             chevron: "size-5 fill-current",
@@ -143,10 +143,10 @@ const CustomDayButton = (props: CustomDayButtonProps) => {
             priceColor = "text-magic-green";
             break;
         case STATUS.sold_out.value:
-            buttonBg = "bg-[#EF7D00]/10 border-2 border-[#EF7D00] hover:bg-[#EF7D00]/10 text-[#EF7D00] hover:text-[#EF7D00]!"
+            buttonBg = "bg-warn-orange/10 border-2 border-warn-orange hover:bg-warn-orange/10 text-warn-orange hover:text-warn-orange!"
             dayColor = "text-foreground";
-            editBtnColor = "text-[#EF7D00]";
-            priceColor = "text-[#EF7D00]";
+            editBtnColor = "text-warn-orange";
+            priceColor = "text-warn-orange";
 
             break;
         default:

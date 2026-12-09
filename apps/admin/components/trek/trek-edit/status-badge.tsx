@@ -21,7 +21,7 @@ export function StatusBadge({ status, label, className }: StatusBadgeProps) {
 
     return (
         <span className={cn(
-            "text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm",
+            "text-micro uppercase font-bold px-1.5 py-0.5 rounded-sm",
             variantClass,
             className
         )}>

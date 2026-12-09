@@ -8,7 +8,7 @@ export default async function LoginPage() {
   if (await getServerSession()) redirect("/");
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#F6F8F6F2] px-4">
+    <main className="flex min-h-screen items-center justify-center bg-surface/95 px-4">
       <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-8 text-center">
         <Image src="/scoutripper-logo-dark.png" alt="Scoutripper" width={140} height={41} className="mb-3" priority />
         <h1 className="font-bricolage-grotesque text-2xl font-bold text-foreground">Partner portal</h1>

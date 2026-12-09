@@ -73,7 +73,7 @@ export default function DragDropFileUpload({
                         className,
                         dragActive
                             ? "border-primary bg-primary/5 scale-[0.99]"
-                            : "border-[#CFE7D7] bg-[#F6F8F6] hover:bg-primary/5 hover:border-primary/50"
+                            : "border-border-mint bg-surface hover:bg-primary/5 hover:border-primary/50"
                     )}
                     onDragEnter={handleDrag}
                     onDragLeave={handleDrag}
@@ -113,7 +113,7 @@ export default function DragDropFileUpload({
                         </p>
 
                         {size !== "small" && maxFiles > 1 && (
-                            <div className="mt-4 px-3 py-1 bg-white rounded-full border border-[#CFE7D7] text-[10px] uppercase font-bold text-slate-500 tracking-wider">
+                            <div className="mt-4 px-3 py-1 bg-white rounded-full border border-border-mint text-micro uppercase font-bold text-slate-500 tracking-wider">
                                 Up to {maxFiles - files?.length || 0} {maxFiles - files?.length === 1 ? "file" : "files"} allowed
                             </div>
                         )}
@@ -132,7 +132,7 @@ export default function DragDropFileUpload({
                             return (
                                 <div
                                     key={file.id}
-                                    className="relative group bg-white border border-[#CFE7D7] rounded-xl p-2.5 flex items-center gap-3 pr-10 hover:border-primary/40 hover:shadow-sm transition-all animate-in fade-in zoom-in-95 duration-200"
+                                    className="relative group bg-white border border-border-mint rounded-xl p-2.5 flex items-center gap-3 pr-10 hover:border-primary/40 hover:shadow-sm transition-all animate-in fade-in zoom-in-95 duration-200"
                                 >
                                     <div className="w-12 h-12 shrink-0 rounded-lg bg-slate-50 flex items-center justify-center overflow-hidden border border-slate-100">
                                         {isImage && file.preview ? (

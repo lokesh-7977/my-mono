@@ -71,7 +71,7 @@ export default function RoleStep() {
                             className={cn(
                                 "relative rounded-2xl p-4 border transition-all duration-200 flex flex-col h-full",
                                 isComingSoon ? "border-transparent bg-[#F9F9F9] opacity-70 cursor-not-allowed" : "cursor-pointer",
-                                isSelected ? "border-primary/50 bg-primary/10" : "border-transparent bg-[#F6F8F6F2] hover:border-border",
+                                isSelected ? "border-primary/50 bg-primary/10" : "border-transparent bg-surface/95 hover:border-border",
                                 !isSelected && !isComingSoon && "hover:bg-[#f1f1f1]"
                             )}
                         >
@@ -114,7 +114,7 @@ export default function RoleStep() {
                                             tag === "Coming Soon"
                                                 ? "bg-[#FFF0E6] text-[#F2994A]"
                                                 : isSelected
-                                                    ? "bg-[#D1F2E7] text-primary-600"
+                                                    ? "bg-primary-soft text-primary-600"
                                                     : "bg-primary-900/10 text-foreground"
                                         )}
                                     >

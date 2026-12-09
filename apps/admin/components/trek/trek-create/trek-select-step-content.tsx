@@ -30,7 +30,7 @@ export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepC
                     <div className="flex justify-between items-center">
                         <h2 className="text-2xl font-bold flex items-center gap-4">
                             {title}
-                            {isTrekLocked && <span className="text-[10px] opacity-60 font-medium flex items-center gap-1 uppercase white rounded-full py-[1.5px] px-2 bg-black w-fit text-white">
+                            {isTrekLocked && <span className="text-micro opacity-60 font-medium flex items-center gap-1 uppercase white rounded-full py-[1.5px] px-2 bg-black w-fit text-white">
                                 <LockKeyhole className="size-3 shrink-0" />
                                 <span className="pt-px">
                                     Locked
@@ -105,7 +105,7 @@ export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepC
                                 <div className="flex justify-between">
                                     <div className="flex flex-col justify-center">
                                         <span className="uppercase text-xs tracking-[1.2px]">Current Progression</span>
-                                        <span className="font-semibold text-[28px] leading-10">Trek Guide</span>
+                                        <span className="font-semibold text-title leading-10">Trek Guide</span>
                                     </div>
                                     <div className="flex flex-col justify-center text-right">
                                         <p>

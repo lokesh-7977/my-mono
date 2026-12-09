@@ -275,7 +275,7 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
                                 label={!schedule.status ? 'New' : getFormattedStatus(schedule.status)}
                             />
                             {schedule.isEdited && (
-                                <span className="bg-blue-100 text-blue-700 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded-sm">Edited</span>
+                                <span className="bg-blue-100 text-blue-700 text-micro uppercase font-bold px-1.5 py-0.5 rounded-sm">Edited</span>
                             )}
                         </div>
                     </div>
@@ -318,7 +318,7 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
                                 onChange={(e) => onUpdate({ price: e.target.value })}
                             />
                         </div>
-                        <p className="text-[11px] text-slate-400 mt-1">Includes 5% platform fee automatically.</p>
+                        <p className="text-caption text-slate-400 mt-1">Includes 5% platform fee automatically.</p>
                     </div>
 
                     <div>

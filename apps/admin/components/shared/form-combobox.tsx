@@ -54,7 +54,7 @@ export function FormCombobox({
             disabled={disabled}
             aria-expanded={open}
             className={cn(
-              "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/60 bg-[#F6F8F6] px-4 text-left text-base outline-none transition-all",
+              "flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border/60 bg-surface px-4 text-left text-base outline-none transition-all",
               "focus-visible:bg-white focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-60",
               open && "bg-white ring-1",
               error ? "focus-visible:border-danger-red focus-visible:ring-danger-red" : "focus-visible:border-primary focus-visible:ring-primary",

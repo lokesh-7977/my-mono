@@ -124,7 +124,7 @@ const TrekItemCard = ({
                         </p>
                     </div>
 
-                    {isLocked && <span className="text-[10px] mt-auto font-medium flex items-center gap-1 uppercase white rounded-full py-[1.5px] px-2 bg-black w-fit text-white">
+                    {isLocked && <span className="text-micro mt-auto font-medium flex items-center gap-1 uppercase white rounded-full py-[1.5px] px-2 bg-black w-fit text-white">
                         <LockKeyhole className="size-3 shrink-0" />
                         <span className="pt-px">
                             Locked

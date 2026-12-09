@@ -41,7 +41,7 @@ export default function TrekItineraryStep({ data, onNext, onOpenEditor, onBack }
                                 <Route className="w-8 h-8 text-primary/60" />
                             </div>
                             <h3 className="text-xl font-bold text-foreground mb-2">No Itinerary Added</h3>
-                            <p className="text-muted-foreground text-sm max-w-[320px] mb-6">
+                            <p className="text-muted-foreground text-sm max-w-80 mb-6">
                                 Outline the daily schedule to show travelers exactly what they will experience.
                             </p>
                             <Button onClick={onOpenEditor} className="bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 rounded-xl px-6 h-11 font-bold">
@@ -54,7 +54,7 @@ export default function TrekItineraryStep({ data, onNext, onOpenEditor, onBack }
                                 <AlertCircle className="w-8 h-8 text-amber-500" />
                             </div>
                             <h3 className="text-xl font-bold text-foreground mb-2">Itinerary is Incomplete</h3>
-                            <p className="text-muted-foreground text-sm max-w-[320px] mb-6">
+                            <p className="text-muted-foreground text-sm max-w-80 mb-6">
                                 Some itinerary days are missing required details (title, description, or photos). Please finish filling them out.
                             </p>
                             <Button onClick={onOpenEditor} className="bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/20 rounded-xl px-6 h-11 font-bold">
@@ -67,14 +67,14 @@ export default function TrekItineraryStep({ data, onNext, onOpenEditor, onBack }
                                 {/* Left Image */}
                                 <div className="relative shrink-0 h-50 w-55 rounded-[20px] overflow-hidden">
                                     <Image fill src={item.image?.url || ""} alt={item.title || `Day ${index + 1}`} className="w-full h-full object-cover" />
-                                    <div className="absolute top-4 left-4 bg-primary text-white text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">
+                                    <div className="absolute top-4 left-4 bg-primary text-white text-caption font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-sm">
                                         Day {String(index + 1).padStart(2, '0')}
                                     </div>
                                 </div>
 
                                 {/* Right Content */}
                                 <div className="flex flex-col justify-center w-full">
-                                    <h3 className="text-[22px] font-bold text-foreground mb-3 font-bricolage-grotesque">
+                                    <h3 className="text-subheading font-bold text-foreground mb-3 font-bricolage-grotesque">
                                         {item.title || "Untitled Day"}
                                     </h3>
 
@@ -105,7 +105,7 @@ export default function TrekItineraryStep({ data, onNext, onOpenEditor, onBack }
                                         )}
                                     </div>
 
-                                    <p className="text-slate-600 text-[15px] leading-relaxed line-clamp-3">
+                                    <p className="text-slate-600 text-body leading-relaxed line-clamp-3">
                                         {item.description || "No description provided."}
                                     </p>
                                 </div>
@@ -124,7 +124,7 @@ export default function TrekItineraryStep({ data, onNext, onOpenEditor, onBack }
                 </div>
             </div>
 
-            <div className="bg-[#eff6ff] border border-[#bfdbfe] rounded-2xl p-5 flex items-start gap-3">
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-5 flex items-start gap-3">
                 <Info className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
                 <div>
                     <h4 className="text-sm font-bold text-blue-900 mb-1">Pro Tip</h4>
