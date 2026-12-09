@@ -1,169 +1,191 @@
 "use client";
 
-import DragDropFileUpload from "@/components/shared/drag-drop-file-upload";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { PlusCircle, Trash2 } from "lucide-react";
+import { Button } from "@repo/ui/components/button";
 import FormInput from "@/components/shared/form-input";
 import FormLabel from "@/components/shared/form-label";
 import FormSelect from "@/components/shared/form-select";
-import { Button } from "@repo/ui/components/button";
-import { getYear } from "date-fns";
-import { Trash2, Eye, FileText, PlusCircle } from "lucide-react";
-import { useState } from "react";
+import FormDateInput from "@/components/shared/form-date-input";
+import FormSelectOrInput from "@/components/shared/form-select-or-input";
+import type { VendorType } from "@/api/onboarding/onboarding.types";
+import { FormField } from "@/components/shared/form-field";
+import { DocumentUpload } from "@/components/shared/document-upload";
+import { certificateSchema, newDocument, type CertificateValues } from "./certificate.schema";
+import {
+    DOCUMENT_SETTINGS,
+    addableTypeOptions,
+    allTypeOptions,
+    authorityIn,
+    isRequirement,
+    issueYearOptions,
+    issuerFieldFor,
+    nameFieldFor,
+    requiredTitle,
+    type NameOption,
+} from "./certificate.config";
 
-const region = [
-    { id: "1", title: "Himachal Pradesh" },
-    { id: "2", title: "Uttarakhand" },
-    { id: "3", title: "Ladakh" },
-]
+// Every rule (required blocks, name lists, issuers) comes from certificate.config.ts.
+const YEAR_OPTIONS = issueYearOptions();
+const ALL_TYPE_OPTIONS = allTypeOptions();
+const ADDABLE_TYPE_OPTIONS = addableTypeOptions();
 
-const BASE_ITEM = {
-    id: "",
-    certificationType: "",
-    issuingAuthority: "",
-    yearOfCertification: "",
-    file: null,
-    title: ""
+interface CertificateStepProps {
+    /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */
+    formId: string;
+    defaultValues: CertificateValues;
+    /** Called with valid values only. */
+    onSubmit: (values: CertificateValues) => void;
+    /** The vendor's role: decides suggested names on extra documents. */
+    role?: VendorType;
 }
 
-type UserCerts = {
-    certificationType: string,
-    issuingAuthority: string,
-    yearOfCertification: string,
-    file: File | null,
-    title?: string,
-    id?: string
-}
-
-type Props = {
-    requiredCerts?: string[];
-    initialCerts?: UserCerts[];
-}
-
-export default function CertificateStep({
-    requiredCerts = ["Identity Verification"],
-    initialCerts = []
-}: Props) {
-    const currentYear = getYear(new Date());
-    // const yearOptions = Array.from({ length: currentYear - 1970 + 1 }, (_, i) => {
-    const yearOptions = Array.from({ length: 50 }, (_, i) => {
-        const year = (currentYear - i).toString();
-        return { value: year, label: year };
+export default function CertificateStep({ formId, defaultValues, onSubmit, role }: CertificateStepProps) {
+    const { control, handleSubmit, setValue } = useForm<CertificateValues>({
+        resolver: zodResolver(certificateSchema),
+        defaultValues,
+        mode: "onTouched",
     });
+    const { fields, append, remove } = useFieldArray({ control, name: "documents", keyName: "key" });
+    const documents = useWatch({ control, name: "documents" });
+    /** Required blocks come first, so extra cards are numbered after them. */
+    const requiredCount = documents.filter((doc) => isRequirement(doc.requirement)).length;
 
-    const [relatedCerts, setRelatedCerts] = useState(() => {
-        if (initialCerts && initialCerts.length > 0) {
-            return initialCerts.map(cert => ({
-                ...BASE_ITEM,
-                ...cert,
-                id: cert.id || crypto.randomUUID()
-            }));
+    /** Set the name; a listed name with a fixed issuer (UIDAI, IMF…) fills it in, and leaving one clears it for typing. */
+    const pickName = (index: number, options: readonly NameOption[], previous: string, name: string) => {
+        // Clearing it (picking "Other", or back to the list) is not an answer yet: don't flag it as missing.
+        const answered = name !== "";
+        setValue(`documents.${index}.name`, name, { shouldValidate: answered, shouldTouch: answered });
+        const authority = authorityIn(options, name);
+        if (authority !== undefined || authorityIn(options, previous) !== undefined) {
+            setValue(`documents.${index}.issuingAuthority`, authority ?? "", { shouldValidate: authority !== undefined });
         }
-        return requiredCerts.map(title => ({ ...BASE_ITEM, title, id: crypto.randomUUID() }));
-    });
-
-    const updateCert = (id: string, patch: Partial<UserCerts>) =>
-        setRelatedCerts(prev => prev.map(c => (c.id === id ? { ...c, ...patch } : c)));
+    };
 
     return (
-        <>
-            <h4 className="text-sm font-semibold mb-3">Certification</h4>
+        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
+            <h4 className="mb-3 text-sm font-semibold">Documents</h4>
             <div className="space-y-5">
-                {relatedCerts.map((cert) => (
-                    <div key={cert.id} className="border border-border rounded-xl p-4 space-y-1.5">
-                        <div className="w-full flex items-center justify-between mb-3">
-                            <h5 className="font-semibold text-lg">{cert.title || "Additional Certification"}</h5>
-                            {cert.title ? (
-                                <span className="text-xs font-medium ml-auto bg-primary text-white rounded-full px-2.5 py-px">Required</span>
+                {fields.map((field, index) => {
+                    const doc = documents[index];
+                    const requirement = doc && isRequirement(doc.requirement) ? doc.requirement : null;
+                    const nameField = nameFieldFor(requirement, doc?.docType ?? "", role);
+                    const nameOptions = nameField.options;
+                    // Names another card already uses are hidden, so the same certificate isn't added twice (this card keeps its own).
+                    const usedElsewhere = new Set(DOCUMENT_SETTINGS.hideUsedNames ? documents.filter((_, i) => i !== index).map((other) => other.name) : []);
+                    const selectOptions = nameOptions.filter(({ value }) => !usedElsewhere.has(value)).map(({ value, label }) => ({ value, label }));
+                    const issuerField = issuerFieldFor(requirement, nameOptions, doc?.name ?? "");
+                    return (
+                    <div key={field.key} className="space-y-1.5 rounded-xl border border-border p-4">
+                        <div className="mb-3 flex w-full items-center justify-between">
+                            <h5 className="truncate text-lg font-semibold">
+                                {/* The type is in the select below; extra cards are told apart by name, or by number until named. */}
+                                {requirement ? requiredTitle(requirement) : doc?.name.trim() || `Additional Document ${index - requiredCount + 1}`}
+                            </h5>
+                            {requirement ? (
+                                <span className="ml-auto rounded-full bg-primary px-2.5 py-px text-xs font-medium text-white">Required</span>
                             ) : (
                                 <Button
-                                    variant={"ghost"}
-                                    size={"icon-sm"}
-                                    onClick={() => setRelatedCerts(prev => prev.filter(c => c.id !== cert.id))}
-                                    className="ml-auto text-danger-red hover:text-red-600 transition-colors cursor-pointer"
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label={`Remove document ${index + 1}`}
+                                    onClick={() => remove(index)}
+                                    className="ml-auto cursor-pointer text-danger-red transition-colors hover:text-red-600"
                                 >
                                     <Trash2 />
                                 </Button>
                             )}
                         </div>
-                        <div className="grid grid-cols-[1fr_1fr_0.7fr] gap-4">
-                            <FormSelect
-                                label="Certification"
-                                value={cert.certificationType}
-                                onChange={(val) => updateCert(cert.id, { certificationType: val })}
-                                required
-                                options={region.map(r => ({ value: r.id, label: r.title }))}
-                                placeholder="Select certificate type"
-                            />
-                            <FormInput
-                                label={"Issuing Authority"}
-                                value={cert.issuingAuthority}
-                                onChange={(val) => updateCert(cert.id, { issuingAuthority: val })}
-                                placeholder="e.g. Nehru Institute of Mountaineering"
-                                maxLength={100}
-                                required
-                            />
-                            <FormSelect
-                                label="Year of Certification"
-                                value={cert.yearOfCertification}
-                                onChange={(val) => updateCert(cert.id, { yearOfCertification: val })}
-                                required
-                                options={yearOptions}
-                                placeholder="Select Year"
-                            />
+
+                        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+                            <FormField control={control} name={`documents.${index}.docType`}>
+                                {(f) => (
+                                    <FormSelect
+                                        label="Document Type"
+                                        placeholder="Select document type"
+                                        options={requirement ? ALL_TYPE_OPTIONS : ADDABLE_TYPE_OPTIONS}
+                                        disabled={requirement !== null}
+                                        required
+                                        {...f}
+                                    />
+                                )}
+                            </FormField>
+                            <FormField control={control} name={`documents.${index}.name`}>
+                                {(f) =>
+                                    nameField.kind === "select" ? (
+                                        <FormSelect
+                                            label="Document Name"
+                                            placeholder={nameField.placeholder}
+                                            options={selectOptions}
+                                            required
+                                            value={f.value}
+                                            error={f.error}
+                                            onChange={(name) => pickName(index, nameOptions, f.value, name)}
+                                        />
+                                    ) : nameField.kind === "hybrid" ? (
+                                        <FormSelectOrInput
+                                            label="Document Name"
+                                            placeholder={nameField.placeholder}
+                                            inputPlaceholder={nameField.otherPlaceholder}
+                                            options={selectOptions}
+                                            maxLength={DOCUMENT_SETTINGS.nameMaxLength}
+                                            required
+                                            value={f.value}
+                                            error={f.error}
+                                            onChange={(name) => pickName(index, nameOptions, f.value, name)}
+                                        />
+                                    ) : (
+                                        <FormInput label="Document Name" placeholder={nameField.placeholder} maxLength={DOCUMENT_SETTINGS.nameMaxLength} required {...f} />
+                                    )
+                                }
+                            </FormField>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-[1.4fr_0.8fr_1fr]">
+                            <FormField control={control} name={`documents.${index}.issuingAuthority`}>
+                                {(f) => (
+                                    <FormInput
+                                        label="Issuing Authority"
+                                        placeholder={issuerField.placeholder}
+                                        maxLength={DOCUMENT_SETTINGS.issuerMaxLength}
+                                        readOnly={issuerField.readOnly}
+                                        required
+                                        {...f}
+                                    />
+                                )}
+                            </FormField>
+                            <FormField control={control} name={`documents.${index}.issueYear`}>
+                                {(f) => <FormSelect label="Year of Issue" placeholder="Select year" options={YEAR_OPTIONS} required {...f} />}
+                            </FormField>
+                            <FormField control={control} name={`documents.${index}.expiryDate`}>
+                                {(f) => <FormDateInput label="Expiry Date" placeholder="No expiry" {...f} />}
+                            </FormField>
                         </div>
 
                         <div className="space-y-2">
-                            <FormLabel label="Upload Certificate" required />
-                            <DragDropFileUpload
-                                initialFiles={[]}
-                                size="small"
-                                maxFiles={1}
-                                acceptedFileTypes={["application/pdf", "image/jpeg", "image/png", "image/webp"]}
-                            //   onFilesChange={(newFiles) => onChange(prev => ({ ...prev, gallery: newFiles }))}
-                            >
-                                {({ files, removeFile }) => (
-                                    files.length > 0 && (
-                                        <div className="flex items-center justify-between border border-border rounded-lg p-3 mt-4 bg-white shadow-sm">
-                                            <div className="flex items-center gap-4 overflow-hidden">
-                                                <div className="bg-primary rounded-lg size-10 flex items-center justify-center shrink-0">
-                                                    <FileText className="text-white size-6" />
-                                                </div>
-                                                <div className="flex flex-col overflow-hidden">
-                                                    <span className="text-sm font-semibold text-foreground truncate">
-                                                        {files[0].name}
-                                                    </span>
-                                                    <span className="text-xs font-medium text-foreground/60 mt-0.5">
-                                                        {(files[0].size / (1024 * 1024)).toFixed(1)} MB
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center gap-5 shrink-0 ml-4">
-                                                <button type="button" onClick={() => window.open(files[0].preview, '_blank')} className="text-subtle hover:text-foreground/80 transition-colors cursor-pointer">
-                                                    <Eye className="size-5" />
-                                                </button>
-                                                <button type="button" onClick={() => removeFile(0)} className="text-danger-red hover:text-red-600 transition-colors cursor-pointer">
-                                                    <Trash2 className="size-5" />
-                                                </button>
-                                            </div>
-                                        </div>
-                                    )
-                                )}
-                            </DragDropFileUpload>
-
+                            <FormLabel label="Upload Document" required />
+                            <FormField control={control} name={`documents.${index}.file`}>
+                                {(f) => <DocumentUpload purpose={DOCUMENT_SETTINGS.uploadPurpose} {...f} />}
+                            </FormField>
                         </div>
                     </div>
-                ))}
+                    );
+                })}
 
-                <div className="flex justify-end mt-2">
+                <div className="mt-2 flex justify-end">
                     <Button
-                        variant={"outline"}
-                        onClick={() => setRelatedCerts(prev => [...prev, { ...BASE_ITEM, id: crypto.randomUUID() }])}
-                        className="flex items-center gap-2 px-4 h-10! border-primary text-primary bg-primary/10 hover:bg-primary hover:text-white cursor-pointer transition-colors font-semibold text-sm!"
+                        type="button"
+                        variant="outline"
+                        onClick={() => append(newDocument())}
+                        className="flex h-10! cursor-pointer items-center gap-2 border-primary bg-primary/10 px-4 text-sm! font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
                     >
                         <PlusCircle className="size-4" />
-                        Add Certification
+                        Add Document
                     </Button>
                 </div>
             </div>
-        </>
-    )
+        </form>
+    );
 }

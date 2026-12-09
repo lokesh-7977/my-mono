@@ -16,6 +16,7 @@ import { useCreateExperience, useCreateVendorProfile, useUpdateOnboardingProfile
 import { ApiError } from "@/api/service/api-handler";
 import { ROLE_DEFAULTS, type RoleValues } from "./role.schema";
 import { findRole } from "./onboarding-roles";
+import { withRequiredDocuments, type CertificateValues } from "./certificate.schema";
 import { EXPERIENCE_DEFAULTS, toExperienceInput, toExpertiseInput, type ExperienceValues } from "./experience.schema";
 import { useUser } from "@/lib/auth/auth-context";
 
@@ -44,6 +45,9 @@ export function OnboardingWizard() {
     /** The experience posted in this visit (description + photos), so Back and Continue don't post it twice. */
     const [savedExperience, setSavedExperience] = useState<string | null>(null);
     const [experienceError, setExperienceError] = useState<string | null>(null);
+    // Not saved yet: the certification API needs a certificate number and has no document type
+    // (to be agreed before wiring; see the onboarding checklist).
+    const [certificates, setCertificates] = useState<CertificateValues>({ documents: [] });
     // Kept here so values survive going Back and forward again (the API has no GET to reload them yet).
     const [identity, setIdentity] = useState<IdentityValues>(() => {
         const [firstName = "", ...rest] = (user.name ?? "").split(" ");
@@ -52,7 +56,7 @@ export function OnboardingWizard() {
         return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email, avatarUrl: user.avatarUrl ?? "" };
     });
     /** Steps converted to react-hook-form submit their own form; the rest still just advance. */
-    const stepHasForm = currentStep === STEPS.IDENTITY || currentStep === STEPS.ROLE || currentStep === STEPS.EXPERIENCE;
+    const stepHasForm = ([STEPS.IDENTITY, STEPS.ROLE, STEPS.EXPERIENCE, STEPS.UPLOAD_CERTIFICATE] as number[]).includes(currentStep);
     const stepSaving =
         currentStep === STEPS.IDENTITY ? saveProfile.isPending
             : currentStep === STEPS.ROLE ? createVendor.isPending
@@ -165,7 +169,9 @@ export function OnboardingWizard() {
                                 onChangeRole={handlePrevious}
                             />
                         )}
-                        {currentStep === STEPS.UPLOAD_CERTIFICATE && <CertificateStep />}
+                        {currentStep === STEPS.UPLOAD_CERTIFICATE && (
+                            <CertificateStep formId={STEP_FORM_ID} defaultValues={withRequiredDocuments(certificates, role.vendorType)} onSubmit={setCertificates} role={role.vendorType} />
+                        )}
                         <FormFooter
                             formId={stepHasForm ? STEP_FORM_ID : undefined}
                             onContinue={stepHasForm ? undefined : handleNext}
