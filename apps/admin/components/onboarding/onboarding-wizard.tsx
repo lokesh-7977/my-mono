@@ -11,7 +11,8 @@ import RoleStep from "./role-step";
 import ExperienceStep from "./experience-step";
 import CertificateStep from "./certificate-step";
 import { STEPS, STEP_METADATA } from "./onboarding-steps";
-import { IDENTITY_DEFAULTS, type IdentityValues } from "./identity.schema";
+import { IDENTITY_DEFAULTS, toProfileInput, type IdentityValues } from "./identity.schema";
+import { useUpdateOnboardingProfile } from "@/api/onboarding/onboarding.services";
 import { useUser } from "@/lib/auth/auth-context";
 
 /** The current step's <form id>, so the footer and Next buttons can submit it. */
@@ -21,10 +22,13 @@ export function OnboardingWizard() {
     const [currentStep, setCurrentStep] = useState<number>(STEPS.IDENTITY);
     const [skippedSteps,] = useState<number[]>([]);
     const user = useUser();
-    // Kept here so values survive going Back and forward again. Saved to the API once onboarding is wired.
+    const saveProfile = useUpdateOnboardingProfile();
+    // Kept here so values survive going Back and forward again (the API has no GET to reload them yet).
     const [identity, setIdentity] = useState<IdentityValues>(() => {
         const [firstName = "", ...rest] = (user.name ?? "").split(" ");
-        return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email };
+        // The session carries only name, email and photo; the rest needs GET /api/onboarding/profile
+        // (apps/docs/checklists/onboarding/onboarding-profile-checklist.md §3).
+        return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email, avatarUrl: user.avatarUrl ?? "" };
     });
     /** Steps converted to react-hook-form submit their own form; the rest still just advance. */
     const stepHasForm = currentStep === STEPS.IDENTITY;
@@ -45,7 +49,7 @@ export function OnboardingWizard() {
         });
     };
 
-    return <main className="min-h-screen bg-[#F6F8F6F2] flex flex-col">
+    return <main className="min-h-screen bg-surface/95 flex flex-col">
         {/* Not a vendor yet, so the dashboard is closed: exit to the main site. */}
         <FocusTopbar exitHref={WEB_URL} vendorTools={false} />
         <div className="flex flex-1 w-full mx-auto">
@@ -64,9 +68,14 @@ export function OnboardingWizard() {
                             <IdentityStep
                                 formId={STEP_FORM_ID}
                                 defaultValues={identity}
-                                onSubmit={(values) => {
+                                onSubmit={async (values) => {
                                     setIdentity(values);
-                                    handleNext();
+                                    try {
+                                        await saveProfile.mutateAsync(toProfileInput(values));
+                                        handleNext();
+                                    } catch {
+                                        // Shown by FormFooter via saveProfile.error.
+                                    }
                                 }}
                             />
                         )}
@@ -77,6 +86,8 @@ export function OnboardingWizard() {
                             formId={stepHasForm ? STEP_FORM_ID : undefined}
                             onContinue={stepHasForm ? undefined : handleNext}
                             onBack={currentStep === STEPS.IDENTITY ? undefined : handlePrevious}
+                            pending={stepHasForm && saveProfile.isPending}
+                            error={stepHasForm ? saveProfile.error?.message : null}
                         />
 
                     </div>
@@ -90,7 +101,7 @@ export function OnboardingWizard() {
                         Previous
                     </Button>
                     <Button
-                        disabled={currentStep === STEPS.UPLOAD_CERTIFICATE}
+                        disabled={currentStep === STEPS.UPLOAD_CERTIFICATE || (stepHasForm && saveProfile.isPending)}
                         {...(stepHasForm ? { type: "submit" as const, form: STEP_FORM_ID } : { onClick: handleNext })}
                     >
                         Next

@@ -1,9 +1,8 @@
 "use client";
 
-import { useForm, useWatch } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockKeyhole } from "lucide-react";
-import { Checkbox } from "@repo/ui/components/checkbox";
 import FormInput from "@/components/shared/form-input";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { useIndianStates } from "@/api/location/location.services";
@@ -45,7 +44,6 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
         defaultValues,
         mode: "onTouched",
     });
-    const sameAddress = useWatch({ control, name: "permanentSameAsCurrent" });
     const states = useIndianStates();
     // The profile API stores the state as text, so the option value is the name.
     const stateOptions = (states.data ?? []).map((state) => ({ value: state.name, label: state.name }));
@@ -79,7 +77,7 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                         {(field) => <PhoneInput label="Mobile Number" placeholder="Mobile number" lockCountry={LOCK_PHONE_COUNTRY} required {...field} />}
                     </FormField>
                     <FormField control={control} name="email">
-                        {(field) => <FormInput label="Email" placeholder="Email" required {...field} />}
+                        {(field) => <FormInput label="Email" placeholder="Email" readOnly {...field} />}
                     </FormField>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -110,39 +108,15 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                             label="Current Address"
                             placeholder="Your current address where you live..."
                             maxLength={ADDRESS_MAX}
-                            inputClassName="h-32.5 resize-none bg-[#F6F8F6]"
+                            inputClassName="h-32.5 resize-none bg-surface"
                             required
                             {...field}
                         />
                     )}
                 </FormField>
-
-                <FormField control={control} name="permanentSameAsCurrent">
-                    {({ value, onChange }) => (
-                        <div className="flex items-center gap-2 pb-3">
-                            <Checkbox checked={value} onCheckedChange={(checked) => onChange(checked === true)} id="isSame" className="cursor-pointer bg-[#F6F8F6]" />
-                            <label htmlFor="isSame">Permanent Address is same as current address.</label>
-                        </div>
-                    )}
-                </FormField>
-
-                {!sameAddress && (
-                    <FormField control={control} name="permanentAddress">
-                        {(field) => (
-                            <FormTextArea
-                                label="Permanent Address"
-                                placeholder="Your permanent address..."
-                                maxLength={ADDRESS_MAX}
-                                inputClassName="h-32.5 resize-none bg-[#F6F8F6]"
-                                required
-                                {...field}
-                            />
-                        )}
-                    </FormField>
-                )}
             </div>
 
-            <div className="w-full text-xs font-semibold rounded-xl p-4 border border-[#EF7D00] bg-[#EF7D00]/10">
+            <div className="w-full text-xs font-semibold rounded-xl p-4 border border-warn-orange bg-warn-orange/10">
                 <LockKeyhole className="size-3.5 inline mr-2 mb-0.5 shrink-0" />
                 Your data is securely stored and encrypted. We only share your contact details with confirmed trekkers for coordination purposes.
             </div>

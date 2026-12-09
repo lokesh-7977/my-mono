@@ -7,20 +7,26 @@ interface FormFooterProps {
     onContinue?: () => void;
     /** Hidden on the first step. */
     onBack?: () => void;
+    /** Saving: disables the button and changes its label. */
+    pending?: boolean;
+    /** Save failure, shown above the buttons. */
+    error?: string | null;
 }
 
-export default function FormFooter({ formId, onContinue, onBack }: FormFooterProps) {
+export default function FormFooter({ formId, onContinue, onBack, pending, error }: FormFooterProps) {
     return (
         <div className="pt-15">
+            {error && <p role="alert" className="text-danger-red text-sm pb-3">{error}</p>}
             <div className="border-t border-border w-full pt-4 flex items-center justify-between">
                 {onBack ? (
                     <Button type="button" variant={"ghost"} onClick={onBack} className="h-11 px-4 cursor-pointer">Back</Button>
                 ) : <span />}
                 <Button
                     {...(formId ? { type: "submit" as const, form: formId } : { type: "button" as const, onClick: onContinue })}
+                    disabled={pending}
                     className="h-11 px-4 cursor-pointer group transition-all duration-200"
                 >
-                    Save and Continue
+                    {pending ? "Saving…" : "Save and Continue"}
                     <ArrowRight className="size-4 stroke-3 group-hover:translate-x-1 transition-all duration-150 ease-out" />
                 </Button>
             </div>

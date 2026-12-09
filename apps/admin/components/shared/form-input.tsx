@@ -12,9 +12,11 @@ interface FormInputProps {
     unit?: string;
     required?: boolean;
     error?: string;
+    /** Shown but not editable (e.g. the login email). */
+    readOnly?: boolean;
 }
 
-export default function FormInput({ label, value, onChange, placeholder, inputClassName, maxLength, type = "text", unit, required, error }: FormInputProps) {
+export default function FormInput({ label, value, onChange, placeholder, inputClassName, maxLength, type = "text", unit, required, error, readOnly }: FormInputProps) {
     return (
         <div className="space-y-2">
             <FormLabel label={label} required={required} />
@@ -36,12 +38,14 @@ export default function FormInput({ label, value, onChange, placeholder, inputCl
                         }}
                         placeholder={placeholder}
                         className={cn(
-                            "w-full h-11! rounded-xl border border-border/60 bg-[#F6F8F6] focus:bg-white focus:ring-1 outline-none transition-all text-foreground",
+                            "w-full h-11! rounded-xl border border-border/60 bg-surface focus:bg-white focus:ring-1 outline-none transition-all text-foreground",
                             error ? "focus:border-danger-red focus:ring-danger-red" : "focus:border-primary focus:ring-primary ",
                             unit ? "pl-4 pr-12" : "px-4",
+                            readOnly && "text-foreground/60 cursor-not-allowed caret-transparent focus:bg-surface focus:ring-0 focus:border-border/60",
                             inputClassName
                         )}
                         maxLength={maxLength}
+                        readOnly={readOnly}
                     />
                     {unit && <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-muted-foreground uppercase pointer-events-none">
                         {unit}
