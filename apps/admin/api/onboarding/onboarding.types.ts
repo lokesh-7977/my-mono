@@ -53,3 +53,34 @@ export interface VendorProfile {
   bio: string | null;
   verificationStatus: VendorVerificationStatus;
 }
+
+/** Body of PATCH /api/onboarding/vendor-profile/expertise. Replaces all three fields. */
+export interface UpdateVendorExpertiseInput {
+  experienceYears: number;
+  treksLed: number;
+  /** State names, e.g. ["Uttarakhand", "Himachal Pradesh"]. */
+  regionsWorkedIn: string[];
+}
+
+export interface VendorExpertise {
+  id: string;
+  userId: string;
+  experienceYears: number | null;
+  treksLed: number | null;
+  regionsWorkedIn: string[];
+}
+
+/** Body of POST /api/onboarding/experiences. Each call adds one experience; there is no edit yet. */
+export interface CreateExperienceInput {
+  description: string;
+  /** Confirmed upload URLs, at least one. */
+  imageUrls: string[];
+}
+
+export interface Experience {
+  id: string;
+  userId: string;
+  description: string;
+  imageUrls: string[];
+  verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
+}

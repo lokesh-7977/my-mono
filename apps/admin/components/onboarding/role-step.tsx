@@ -7,39 +7,7 @@ import { cn } from "@repo/ui/lib/utils";
 import TrekkerIcon from "@/components/icons/trekker-icon";
 import { FormField } from "@/components/shared/form-field";
 import { roleSchema, type RoleValues } from "./role.schema";
-
-const ROLES: { id: RoleValues["vendorType"]; title: string; description: string; tags: string[] }[] = [
-    {
-        id: "TREK_LEADER",
-        title: "Trek Leader",
-        description: "IMF / NIM certified. Leads groups on Himalayan trails. Creates and sells named trek packages.",
-        tags: ["BMC/IMF certified", "2 Years Exp", "10% commission"],
-    },
-    {
-        id: "LOCAL_TRAIL_GUIDE",
-        title: "Local Trail Guide",
-        description: "Deep local trail knowledge. Assists certified leaders or leads day treks on specific verified trails.",
-        tags: ["Trail specialist", "Specific trails only", "10% commission"],
-    },
-    {
-        id: "MOUNTAINEER",
-        title: "Mountaineer",
-        description: "Technical climber and expedition leader. High-altitude, technical routes, peak summits, glacier work.",
-        tags: ["Technical routes", "Expedition leader", "IMF affiliation preferred"],
-    },
-    {
-        id: "EXPERIENCE_ORGANIZER",
-        title: "Experience Organiser",
-        description: "Creates and hosts multi-day trips, weekend getaways, cultural treks, and curated Himalayan experiences.",
-        tags: ["Multi-day trips", "Cultural experiences", "Trip planning required"],
-    },
-    {
-        id: "ACTIVITY_HOST",
-        title: "Activity Host",
-        description: "Hosts specific outdoor activities - rock climbing, rappelling, kayaking, camping, yoga retreats, bird watching.",
-        tags: ["Day activities", "Skill-based hosting", "Activity insurance required"],
-    },
-];
+import { ROLES } from "./onboarding-roles";
 
 interface RoleStepProps {
     /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */

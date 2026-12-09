@@ -12,13 +12,19 @@ import ExperienceStep from "./experience-step";
 import CertificateStep from "./certificate-step";
 import { STEPS, STEP_METADATA } from "./onboarding-steps";
 import { IDENTITY_DEFAULTS, toProfileInput, type IdentityValues } from "./identity.schema";
-import { useCreateVendorProfile, useUpdateOnboardingProfile } from "@/api/onboarding/onboarding.services";
+import { useCreateExperience, useCreateVendorProfile, useUpdateOnboardingProfile, useUpdateVendorExpertise } from "@/api/onboarding/onboarding.services";
 import { ApiError } from "@/api/service/api-handler";
 import { ROLE_DEFAULTS, type RoleValues } from "./role.schema";
+import { findRole } from "./onboarding-roles";
+import { EXPERIENCE_DEFAULTS, toExperienceInput, toExpertiseInput, type ExperienceValues } from "./experience.schema";
 import { useUser } from "@/lib/auth/auth-context";
 
 /** The current step's <form id>, so the footer and Next buttons can submit it. */
 const STEP_FORM_ID = "onboarding-step";
+
+/** Until the API can read and change the role (onboarding-profile-checklist.md §4). */
+const ROLE_UNCONFIRMED_NOTICE =
+    "You chose a role on an earlier visit, and it can't be changed here yet. If this isn't the role you picked then, contact us and we'll update it.";
 
 export function OnboardingWizard() {
     const [currentStep, setCurrentStep] = useState<number>(STEPS.IDENTITY);
@@ -30,6 +36,14 @@ export function OnboardingWizard() {
     /** The role saved to the API in this visit. The API can only create it, not change it. */
     const [savedRole, setSavedRole] = useState<RoleValues["vendorType"] | null>(null);
     const [roleError, setRoleError] = useState<string | null>(null);
+    /** The profile already existed (409), so the stored role may differ from the one picked now. */
+    const [roleUnconfirmed, setRoleUnconfirmed] = useState(false);
+    const saveExpertise = useUpdateVendorExpertise();
+    const createExperience = useCreateExperience();
+    const [experience, setExperience] = useState<ExperienceValues>(EXPERIENCE_DEFAULTS);
+    /** The experience posted in this visit (description + photos), so Back and Continue don't post it twice. */
+    const [savedExperience, setSavedExperience] = useState<string | null>(null);
+    const [experienceError, setExperienceError] = useState<string | null>(null);
     // Kept here so values survive going Back and forward again (the API has no GET to reload them yet).
     const [identity, setIdentity] = useState<IdentityValues>(() => {
         const [firstName = "", ...rest] = (user.name ?? "").split(" ");
@@ -38,9 +52,15 @@ export function OnboardingWizard() {
         return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email, avatarUrl: user.avatarUrl ?? "" };
     });
     /** Steps converted to react-hook-form submit their own form; the rest still just advance. */
-    const stepHasForm = currentStep === STEPS.IDENTITY || currentStep === STEPS.ROLE;
-    const stepSaving = currentStep === STEPS.IDENTITY ? saveProfile.isPending : currentStep === STEPS.ROLE && createVendor.isPending;
-    const stepError = currentStep === STEPS.IDENTITY ? saveProfile.error?.message : currentStep === STEPS.ROLE ? roleError : null;
+    const stepHasForm = currentStep === STEPS.IDENTITY || currentStep === STEPS.ROLE || currentStep === STEPS.EXPERIENCE;
+    const stepSaving =
+        currentStep === STEPS.IDENTITY ? saveProfile.isPending
+            : currentStep === STEPS.ROLE ? createVendor.isPending
+                : currentStep === STEPS.EXPERIENCE && (saveExpertise.isPending || createExperience.isPending);
+    const stepError =
+        currentStep === STEPS.IDENTITY ? saveProfile.error?.message
+            : currentStep === STEPS.ROLE ? roleError
+                : currentStep === STEPS.EXPERIENCE ? experienceError : null;
 
     const saveRole = async (values: RoleValues) => {
         setRole(values);
@@ -59,9 +79,33 @@ export function OnboardingWizard() {
                 setRoleError(err instanceof Error ? err.message : "Could not save your role. Try again.");
                 return;
             }
+            setRoleUnconfirmed(true);
         }
         setSavedRole(values.vendorType);
         handleNext();
+    };
+
+    const saveExperience = async (values: ExperienceValues) => {
+        setExperience(values);
+        setExperienceError(null);
+        const post = toExperienceInput(values);
+        const signature = JSON.stringify(post);
+        if (savedExperience && savedExperience !== signature) {
+            // No edit endpoint yet: a second POST would add a duplicate experience.
+            setExperienceError("Your adventure is already saved and can't be edited yet. Contact us if you need to change it.");
+            return;
+        }
+        try {
+            // Overwrites, so it is safe to send again when coming back to this step.
+            await saveExpertise.mutateAsync(toExpertiseInput(values));
+            if (!savedExperience) {
+                await createExperience.mutateAsync(post);
+                setSavedExperience(signature);
+            }
+            handleNext();
+        } catch (err) {
+            setExperienceError(err instanceof Error ? err.message : "Could not save your experience. Try again.");
+        }
     };
 
     const handlePrevious = () => {
@@ -111,7 +155,16 @@ export function OnboardingWizard() {
                             />
                         )}
                         {currentStep === STEPS.ROLE && <RoleStep formId={STEP_FORM_ID} defaultValues={role} onSubmit={saveRole} />}
-                        {currentStep === STEPS.EXPERIENCE && <ExperienceStep />}
+                        {currentStep === STEPS.EXPERIENCE && (
+                            <ExperienceStep
+                                formId={STEP_FORM_ID}
+                                defaultValues={experience}
+                                onSubmit={saveExperience}
+                                role={findRole(role.vendorType)}
+                                roleNotice={roleUnconfirmed ? ROLE_UNCONFIRMED_NOTICE : undefined}
+                                onChangeRole={handlePrevious}
+                            />
+                        )}
                         {currentStep === STEPS.UPLOAD_CERTIFICATE && <CertificateStep />}
                         <FormFooter
                             formId={stepHasForm ? STEP_FORM_ID : undefined}
