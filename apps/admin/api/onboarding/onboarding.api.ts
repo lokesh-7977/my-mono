@@ -124,3 +124,8 @@ export async function updateCertification(id: string, input: Partial<CreateCerti
 export async function deleteCertification(id: string, accessToken: string): Promise<void> {
   await apiRequest<unknown>({ url: onboardingEndpoints.certification(id).endpoint, method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } });
 }
+
+/** Send the vendor profile for staff review. 400 lists missing required documents, or says it was already submitted. */
+export async function submitOnboarding(accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: onboardingEndpoints.submit.endpoint, method: "POST", headers: { Authorization: `Bearer ${accessToken}` } });
+}

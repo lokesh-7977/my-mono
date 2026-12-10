@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth/auth-context";
-import { createCertification, createExperience, deleteCertification, getCertifications, updateCertification, getExperiences, updateExperience, createVendorProfile, getOnboardingProfile, getVendorProfile, updateOnboardingProfile, updateVendorExpertise, updateVendorRole } from "./onboarding.api";
+import { createCertification, createExperience, deleteCertification, getCertifications, updateCertification, getExperiences, updateExperience, createVendorProfile, getOnboardingProfile, getVendorProfile, updateOnboardingProfile, updateVendorExpertise, updateVendorRole, submitOnboarding } from "./onboarding.api";
 import { onboardingEndpoints } from "./onboarding.endpoints";
 import type {
   CreateCertificationInput,
@@ -135,5 +135,15 @@ export function useSaveVendorRole() {
       ),
     // First save: the cache held null, so load the full profile.
     onSettled: (_profile, _error, { exists }) => (exists ? undefined : queryClient.invalidateQueries({ queryKey: vendorProfileKey })),
+  });
+}
+
+/** POST /api/onboarding/submit, then reload the vendor profile (its status becomes PENDING, which locks editing). */
+export function useSubmitOnboarding() {
+  const { getAccessToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, void>({
+    mutationFn: async () => submitOnboarding(await getAccessToken()),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: vendorProfileKey }),
   });
 }
