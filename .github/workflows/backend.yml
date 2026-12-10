@@ -31,6 +31,11 @@ jobs:
           bash -n deploy/oracle/release.sh
           sudo install -d /etc/scout-api/tls
           sudo install -m 644 deploy/oracle/ci.env /etc/scout-api/api.env
+          sudo install -m 644 deploy/oracle/ci-mongo.env /etc/scout-api/mongo.env
+          sudo install -d /etc/scout-api/mongo
+          openssl rand -base64 756 | sudo tee /etc/scout-api/mongo/keyfile >/dev/null
+          sudo chown 999:999 /etc/scout-api/mongo/keyfile
+          sudo chmod 400 /etc/scout-api/mongo/keyfile
           API_IMAGE=scout-api:ci docker compose -f deploy/oracle/compose.yaml config -q
       - name: 2. Generate Prisma client and compile backend
         uses: docker/build-push-action@v6

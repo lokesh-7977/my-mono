@@ -1,8 +1,34 @@
 name: scout-backend
 services:
+  mongo:
+    image: mongo:8
+    # Prisma needs a replica set for transactions and nested writes, so this
+    # runs a single-node replica set. The key file enables internal auth,
+    # which MongoDB requires when a replica set has access control on.
+    command: ["--replSet", "rs0", "--keyFile", "/etc/mongo/keyfile", "--bind_ip_all"]
+    env_file: ${MONGO_ENV_FILE:-/etc/scout-api/mongo.env}
+    volumes:
+      - mongo-data:/data/db
+      - ${MONGO_KEYFILE:-/etc/scout-api/mongo/keyfile}:/etc/mongo/keyfile:ro
+    # Initiates the replica set on first boot; healthy once this node is primary.
+    healthcheck:
+      test: >
+        mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD"
+        --authenticationDatabase admin
+        --eval "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) }
+        quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
   api:
     image: ${API_IMAGE:?Set the API image digest}
     env_file: ${API_ENV_FILE:-/etc/scout-api/api.env}
+    depends_on:
+      mongo:
+        condition: service_healthy
     restart: unless-stopped
     init: true
     security_opt: [no-new-privileges:true]
@@ -16,3 +42,8 @@ services:
       api:
         condition: service_healthy
     restart: unless-stopped
+
+# Named volume: survives redeploys and rollbacks because the project name is
+# fixed. `docker compose down` keeps it; only `down -v` deletes the data.
+volumes:
+  mongo-data:
