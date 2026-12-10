@@ -67,7 +67,8 @@ export function DocumentUpload({ value = null, onChange, purpose, error }: Docum
                         </div>
                         <div className="flex flex-col overflow-hidden">
                             <span className="truncate text-sm font-semibold text-foreground">{value.name}</span>
-                            <span className="mt-0.5 text-xs font-medium text-foreground/60">{formatSize(value.size)}</span>
+                            {/* 0 = unknown (a file saved earlier: the API keeps only its URL). */}
+                            {value.size > 0 && <span className="mt-0.5 text-xs font-medium text-foreground/60">{formatSize(value.size)}</span>}
                         </div>
                     </div>
                     <div className="ml-4 flex shrink-0 items-center gap-5">
