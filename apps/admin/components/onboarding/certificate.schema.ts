@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Certification, CreateCertificationInput, VendorType } from "@/api/onboarding/onboarding.types";
-import { DOCUMENT_SETTINGS, isDocumentType, isRequirement, nameFieldFor, requiredDocType, requirementsFor } from "./certificate.config";
+import { DOCUMENT_SETTINGS, fixedName, isDocumentType, isRequirement, nameFieldFor, requiredDocType, requirementsFor } from "./certificate.config";
 import type { CertificationChanges } from "@/api/onboarding/onboarding.services";
 import { sameJson } from "@/lib/same-json";
 
@@ -65,7 +65,7 @@ export const newDocument = (): DocumentValues => ({
  */
 export function withRequiredDocuments(values: CertificateValues, role: VendorType | undefined): CertificateValues {
   const required = requirementsFor(role).map(
-    (requirement) => values.documents.find((doc) => doc.requirement === requirement) ?? { ...newDocument(), requirement, docType: requiredDocType(requirement) },
+    (requirement) => values.documents.find((doc) => doc.requirement === requirement) ?? { ...newDocument(), requirement, docType: requiredDocType(requirement), name: fixedName(requirement) },
   );
   return { documents: [...required, ...values.documents.filter((doc) => !doc.requirement)] };
 }

@@ -50,7 +50,7 @@ export interface RequiredDocumentRule {
   title: string;
   docType: DocumentTypeKey;
   roles: RoleScope;
-  /** The name is a strict dropdown of these (no "Other"). */
+  /** The name is a strict dropdown of these (no "Other"). A single option is filled in and locked. */
   names: { placeholder: string; options: readonly NameOption[] };
   /** The issuer always comes from the picked name: read-only, with this placeholder until one is picked. */
   issuerFromName?: { placeholder: string };
@@ -65,13 +65,13 @@ const IDENTITY_DOCUMENTS = [
   { value: "PAN Card", label: "PAN Card", authority: "Income Tax Department" },
 ] as const satisfies readonly NameOption[];
 
-const MOUNTAINEERING_CERTIFICATIONS = [
-  { value: "BMC/AMC", label: "BMC/AMC" },
-  { value: "IMF", label: "IMF", authority: "Indian Mountaineering Foundation" },
-  { value: "Mountaineering Institute", label: "Mountaineering Institute" },
-] as const satisfies readonly NameOption[];
+const BMC = { value: "BMC", label: "BMC" } as const satisfies NameOption;
+const AMC = { value: "AMC", label: "AMC" } as const satisfies NameOption;
+const SEARCH_AND_RESCUE = { value: "Search and Rescue", label: "Search and Rescue" } as const satisfies NameOption;
+const WILDERNESS_FIRST_AID = { value: "Wilderness First Aid", label: "Wilderness First Aid" } as const satisfies NameOption;
 
-const TREKKING_ROLES = ["TREK_LEADER", "MOUNTAINEER"] as const satisfies readonly VendorType[];
+const TREK_LEADER = ["TREK_LEADER"] as const satisfies readonly VendorType[];
+const MOUNTAINEER = ["MOUNTAINEER"] as const satisfies readonly VendorType[];
 
 // ---------------------------------------------------------------------------
 // Rules
@@ -84,12 +84,13 @@ export const DOCUMENT_TYPES = {
     label: "Professional Certification",
     addable: true,
     textPlaceholder: "e.g. Basic Mountaineering Course",
+    // Trek Leaders: AMC or "Other" (BMC is their required block). Mountaineers have both as required blocks, so they type.
     suggestions: [
       {
-        roles: TREKKING_ROLES,
+        roles: TREK_LEADER,
         placeholder: "Select certification",
         otherPlaceholder: "Type the certification name",
-        options: MOUNTAINEERING_CERTIFICATIONS,
+        options: [AMC],
       },
     ],
   },
@@ -97,12 +98,13 @@ export const DOCUMENT_TYPES = {
     label: "Safety & Training",
     addable: true,
     textPlaceholder: "e.g. Avalanche Safety Course",
+    // Optional for Trek Leaders; Mountaineers have both as required blocks, so they type.
     suggestions: [
       {
-        roles: TREKKING_ROLES,
+        roles: TREK_LEADER,
         placeholder: "Select training",
         otherPlaceholder: "Type the training name",
-        options: [{ value: "Wilderness First Aid", label: "Wilderness First Aid" }],
+        options: [SEARCH_AND_RESCUE, WILDERNESS_FIRST_AID],
       },
     ],
   },
@@ -122,11 +124,29 @@ export const REQUIRED_DOCUMENTS = {
     names: { placeholder: "Select ID document", options: IDENTITY_DOCUMENTS },
     issuerFromName: { placeholder: "Set by the ID document" },
   },
-  MOUNTAINEERING: {
-    title: "Mountaineering Certification",
+  BMC: {
+    title: "Basic Mountaineering Course (BMC)",
     docType: "PROFESSIONAL_CERTIFICATION",
-    roles: TREKKING_ROLES,
-    names: { placeholder: "Select certification", options: MOUNTAINEERING_CERTIFICATIONS },
+    roles: [...TREK_LEADER, ...MOUNTAINEER],
+    names: { placeholder: "BMC", options: [BMC] },
+  },
+  AMC: {
+    title: "Advanced Mountaineering Course (AMC)",
+    docType: "PROFESSIONAL_CERTIFICATION",
+    roles: MOUNTAINEER,
+    names: { placeholder: "AMC", options: [AMC] },
+  },
+  SEARCH_AND_RESCUE: {
+    title: "Search and Rescue",
+    docType: "SAFETY_TRAINING",
+    roles: MOUNTAINEER,
+    names: { placeholder: "Search and Rescue", options: [SEARCH_AND_RESCUE] },
+  },
+  WILDERNESS_FIRST_AID: {
+    title: "Wilderness First Aid",
+    docType: "SAFETY_TRAINING",
+    roles: MOUNTAINEER,
+    names: { placeholder: "Wilderness First Aid", options: [WILDERNESS_FIRST_AID] },
   },
 } as const satisfies Record<string, RequiredDocumentRule>;
 
@@ -168,6 +188,11 @@ export const requirementsFor = (role: VendorType | undefined): Requirement[] =>
 
 export const requiredTitle = (requirement: Requirement) => requiredRule(requirement).title;
 export const requiredDocType = (requirement: Requirement) => requiredRule(requirement).docType;
+/** The name a required block is fixed to, when its list has a single option ("" otherwise). */
+export const fixedName = (requirement: Requirement) => {
+  const { options } = requiredRule(requirement).names;
+  return options.length === 1 ? options[0]!.value : "";
+};
 
 /** How a card's Document Name field behaves. */
 export type NameField =

@@ -22,6 +22,7 @@ import {
     issueYearOptions,
     issuerFieldFor,
     nameFieldFor,
+    fixedName,
     requiredTitle,
     type NameOption,
 } from "./certificate.config";
@@ -65,7 +66,6 @@ export default function CertificateForm({ formId, defaultValues, onSubmit, role 
 
     return (
         <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
-            <h4 className="mb-3 text-sm font-semibold">Documents</h4>
             <div className="space-y-5">
                 {fields.map((field, index) => {
                     const doc = documents[index];
@@ -77,100 +77,102 @@ export default function CertificateForm({ formId, defaultValues, onSubmit, role 
                     const selectOptions = nameOptions.filter(({ value }) => !usedElsewhere.has(value)).map(({ value, label }) => ({ value, label }));
                     const issuerField = issuerFieldFor(requirement, nameOptions, doc?.name ?? "");
                     return (
-                    <div key={field.key} className="space-y-1.5 rounded-xl border border-border p-4">
-                        <div className="mb-3 flex w-full items-center justify-between">
-                            <h5 className="truncate text-lg font-semibold">
-                                {/* The type is in the select below; extra cards are told apart by name, or by number until named. */}
-                                {requirement ? requiredTitle(requirement) : doc?.name.trim() || `Additional Document ${index - requiredCount + 1}`}
-                            </h5>
-                            {requirement ? (
-                                <span className="ml-auto rounded-full bg-primary px-2.5 py-px text-xs font-medium text-white">Required</span>
-                            ) : (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    aria-label={`Remove document ${index + 1}`}
-                                    onClick={() => remove(index)}
-                                    className="ml-auto cursor-pointer text-danger-red transition-colors hover:text-red-600"
-                                >
-                                    <Trash2 />
-                                </Button>
-                            )}
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
-                            <FormField control={control} name={`documents.${index}.docType`}>
-                                {(f) => (
-                                    <FormSelect
-                                        label="Document Type"
-                                        placeholder="Select document type"
-                                        options={requirement ? ALL_TYPE_OPTIONS : ADDABLE_TYPE_OPTIONS}
-                                        disabled={requirement !== null}
-                                        required
-                                        {...f}
-                                    />
+                        <div key={field.key} className="space-y-1.5 rounded-xl border border-border p-4">
+                            <div className="mb-3 flex w-full items-center justify-between">
+                                <h5 className="truncate text-lg font-semibold">
+                                    {/* The type is in the select below; extra cards are told apart by name, or by number until named. */}
+                                    {requirement ? requiredTitle(requirement) : doc?.name.trim() || `Additional Document ${index - requiredCount + 1}`}
+                                </h5>
+                                {requirement ? (
+                                    <span className="ml-auto rounded-full bg-primary px-2.5 py-px text-xs font-medium text-white">Required</span>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label={`Remove document ${index + 1}`}
+                                        onClick={() => remove(index)}
+                                        className="ml-auto cursor-pointer text-danger-red transition-colors hover:text-red-600"
+                                    >
+                                        <Trash2 />
+                                    </Button>
                                 )}
-                            </FormField>
-                            <FormField control={control} name={`documents.${index}.name`}>
-                                {(f) =>
-                                    nameField.kind === "select" ? (
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+                                <FormField control={control} name={`documents.${index}.docType`}>
+                                    {(f) => (
                                         <FormSelect
-                                            label="Document Name"
-                                            placeholder={nameField.placeholder}
-                                            options={selectOptions}
+                                            label="Document Type"
+                                            placeholder="Select document type"
+                                            options={requirement ? ALL_TYPE_OPTIONS : ADDABLE_TYPE_OPTIONS}
+                                            disabled={requirement !== null}
                                             required
-                                            value={f.value}
-                                            error={f.error}
-                                            onChange={(name) => pickName(index, nameOptions, f.value, name)}
+                                            {...f}
                                         />
-                                    ) : nameField.kind === "hybrid" ? (
-                                        <FormSelectOrInput
-                                            label="Document Name"
-                                            placeholder={nameField.placeholder}
-                                            inputPlaceholder={nameField.otherPlaceholder}
-                                            options={selectOptions}
-                                            maxLength={DOCUMENT_SETTINGS.nameMaxLength}
+                                    )}
+                                </FormField>
+                                <FormField control={control} name={`documents.${index}.name`}>
+                                    {(f) =>
+                                        nameField.kind === "select" ? (
+                                            <FormSelect
+                                                label="Document Name"
+                                                placeholder={nameField.placeholder}
+                                                options={selectOptions}
+                                                // A block with a single listed name (BMC, AMC…) is filled in and locked.
+                                                disabled={requirement !== null && fixedName(requirement) !== ""}
+                                                required
+                                                value={f.value}
+                                                error={f.error}
+                                                onChange={(name) => pickName(index, nameOptions, f.value, name)}
+                                            />
+                                        ) : nameField.kind === "hybrid" ? (
+                                            <FormSelectOrInput
+                                                label="Document Name"
+                                                placeholder={nameField.placeholder}
+                                                inputPlaceholder={nameField.otherPlaceholder}
+                                                options={selectOptions}
+                                                maxLength={DOCUMENT_SETTINGS.nameMaxLength}
+                                                required
+                                                value={f.value}
+                                                error={f.error}
+                                                onChange={(name) => pickName(index, nameOptions, f.value, name)}
+                                            />
+                                        ) : (
+                                            <FormInput label="Document Name" placeholder={nameField.placeholder} maxLength={DOCUMENT_SETTINGS.nameMaxLength} required {...f} />
+                                        )
+                                    }
+                                </FormField>
+                            </div>
+
+                            <div className="grid grid-cols-1 gap-x-4 md:grid-cols-[1.4fr_0.8fr_1fr]">
+                                <FormField control={control} name={`documents.${index}.issuingAuthority`}>
+                                    {(f) => (
+                                        <FormInput
+                                            label="Issuing Authority"
+                                            placeholder={issuerField.placeholder}
+                                            maxLength={DOCUMENT_SETTINGS.issuerMaxLength}
+                                            readOnly={issuerField.readOnly}
                                             required
-                                            value={f.value}
-                                            error={f.error}
-                                            onChange={(name) => pickName(index, nameOptions, f.value, name)}
+                                            {...f}
                                         />
-                                    ) : (
-                                        <FormInput label="Document Name" placeholder={nameField.placeholder} maxLength={DOCUMENT_SETTINGS.nameMaxLength} required {...f} />
-                                    )
-                                }
-                            </FormField>
-                        </div>
+                                    )}
+                                </FormField>
+                                <FormField control={control} name={`documents.${index}.issueYear`}>
+                                    {(f) => <FormSelect label="Year of Issue" placeholder="Select year" options={YEAR_OPTIONS} required {...f} />}
+                                </FormField>
+                                <FormField control={control} name={`documents.${index}.expiryDate`}>
+                                    {(f) => <FormDateInput label="Expiry Date" placeholder="No expiry" {...f} />}
+                                </FormField>
+                            </div>
 
-                        <div className="grid grid-cols-1 gap-x-4 md:grid-cols-[1.4fr_0.8fr_1fr]">
-                            <FormField control={control} name={`documents.${index}.issuingAuthority`}>
-                                {(f) => (
-                                    <FormInput
-                                        label="Issuing Authority"
-                                        placeholder={issuerField.placeholder}
-                                        maxLength={DOCUMENT_SETTINGS.issuerMaxLength}
-                                        readOnly={issuerField.readOnly}
-                                        required
-                                        {...f}
-                                    />
-                                )}
-                            </FormField>
-                            <FormField control={control} name={`documents.${index}.issueYear`}>
-                                {(f) => <FormSelect label="Year of Issue" placeholder="Select year" options={YEAR_OPTIONS} required {...f} />}
-                            </FormField>
-                            <FormField control={control} name={`documents.${index}.expiryDate`}>
-                                {(f) => <FormDateInput label="Expiry Date" placeholder="No expiry" {...f} />}
-                            </FormField>
+                            <div className="space-y-2">
+                                <FormLabel label="Upload Document" required />
+                                <FormField control={control} name={`documents.${index}.file`}>
+                                    {(f) => <DocumentUpload purpose={DOCUMENT_SETTINGS.uploadPurpose} {...f} />}
+                                </FormField>
+                            </div>
                         </div>
-
-                        <div className="space-y-2">
-                            <FormLabel label="Upload Document" required />
-                            <FormField control={control} name={`documents.${index}.file`}>
-                                {(f) => <DocumentUpload purpose={DOCUMENT_SETTINGS.uploadPurpose} {...f} />}
-                            </FormField>
-                        </div>
-                    </div>
                     );
                 })}
 
