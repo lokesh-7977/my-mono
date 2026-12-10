@@ -920,6 +920,7 @@ model Media {
   owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
 
   @@index([ownerId])
+  @@index([url])
 }
 
 

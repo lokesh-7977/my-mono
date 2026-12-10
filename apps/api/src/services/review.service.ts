@@ -1,6 +1,7 @@
 import { createReview, deleteReview, findBookingForReview, findReviewById, findReviewsByPackageId, findReviewsByTeamId, findReviewsByVendorId, findReviewSummaryByPackageId, findReviewSummaryByTeamId, findReviewSummaryByVendorId, updateReview } from "../repositories/review.repository.js";
 import type { CreateReviewInput, CreateReviewResponse, GetReviewsResponse, ReviewListItem, ReviewPaginationQuery, ReviewSummary, UpdateReviewInput, UpdateReviewResponse } from "../types/review.js";
 import { CustomError } from "../utils/custom-error.js";
+import { assertOwnUploads } from "./media-ownership.service.js";
 import type { UserRole } from "@mono/database";
 
 
@@ -45,6 +46,8 @@ export const createReviewService = async (
   const packageId =
     booking.schedule.package.id;
 
+  await assertOwnUploads(userId, input.imageUrls ?? [], "REVIEW_IMAGE");
+
   return createReview({
     userId,
     packageId,
@@ -84,6 +87,10 @@ export const updateReviewService = async (
       "You are not allowed to update this review",
       403,
     );
+  }
+
+  if (input.imageUrls) {
+    await assertOwnUploads(userId, input.imageUrls, "REVIEW_IMAGE", review.imageUrls);
   }
 
   return updateReview(

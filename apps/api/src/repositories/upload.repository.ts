@@ -25,3 +25,9 @@ export const markMediaUploaded = (
 export const deleteMediaById = async (id: string): Promise<void> => {
   await prisma.media.delete({ where: { id } });
 };
+
+export const findMediaByUrls = (
+  urls: string[],
+): Promise<MediaResponse[]> => {
+  return prisma.media.findMany({ where: { url: { in: urls } } });
+};

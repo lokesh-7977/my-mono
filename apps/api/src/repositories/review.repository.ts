@@ -101,6 +101,7 @@ export const findReviewById = async (
       userId: true,
       packageId: true,
       bookingId: true,
+      imageUrls: true,
     },
   });
 };

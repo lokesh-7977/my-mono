@@ -51,6 +51,7 @@ import {
 } from "../repositories/package.repository.js";
 import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
+import { assertOwnUploads } from "./media-ownership.service.js";
 import { DIFFICULTY_RANK, VENDOR_CAPABILITY } from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
@@ -209,6 +210,17 @@ export const updatePackageBasicsService = async (
     if (!location) {
       throw new CustomError("Location not found", 404);
     }
+  }
+
+  if (data.galleryImages?.length) {
+    // New photos must be the vendor's own confirmed uploads; photos already on
+    // the package or on its master trek (staff uploads) may be kept or reused.
+    const trek = await findMasterTrekById(existingPackage.masterTrekId);
+    await assertOwnUploads(userId, data.galleryImages, "PACKAGE_GALLERY", [
+      ...existingPackage.galleryImages,
+      ...(trek?.galleryImages ?? []),
+      trek?.coverImageUrl,
+    ]);
   }
 
   return updatePackageBasics(packageId, data);
