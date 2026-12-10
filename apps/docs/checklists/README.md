@@ -8,6 +8,8 @@ Backend handover checklists for the public pages, plus the frontend integration 
   - [`location/location-lookup-checklist.md`](./location/location-lookup-checklist.md) — location ids on other forms, staging seed of all states, precomputed ancestor paths (proposal).
   - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — client decisions (certificate number, year of issue, resolved permanent address), locking all of onboarding on submit, regions worked in as location ids, and onboarding status in the session.
   - [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md) — the "popular" product decision (2g).
+  - [`package/all-packages-listing-checklist.md`](./package/all-packages-listing-checklist.md) — the web "All Packages" page: one listing across all master treks with search, filters (location, price, duration, difficulty, eco rating), sort and Load More, sharing the per-trek card.
+  - [`package/package-wishlist-checklist.md`](./package/package-wishlist-checklist.md) — saving packages (the heart on every card): model, save/remove/list endpoints, `isWishlisted` on cards.
 - [`done/`](./done/) — implemented checklists, kept for their decisions ("Resolution" sections): [`location/`](./done/location/), [`master-trek/`](./done/master-trek/), [`admin/`](./done/admin/), [`onboarding/`](./done/onboarding/), [`package/`](./done/package/).
 
 When backend ships a checklist, set its **Status** to Implemented, add a "Resolution" section, and move it to the matching folder under `done/`. When most of it ships, split it: the implemented part (with its Resolution) goes under `done/`, and only the open items stay here.
