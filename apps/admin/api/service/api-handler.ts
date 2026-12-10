@@ -78,16 +78,3 @@ export async function apiRequestPage<T>(config: AxiosRequestConfig): Promise<Api
     throw err;
   }
 }
-
-/** Every page of a cursor-paginated list, for short reference lists (e.g. the states of India). */
-export async function apiRequestAll<T>(config: AxiosRequestConfig, maxPages = 20): Promise<T[]> {
-  const items: T[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < maxPages; page++) {
-    const result: ApiPage<T> = await apiRequestPage<T>({ ...config, params: { ...config.params, ...(cursor ? { cursor } : {}) } });
-    items.push(...result.items);
-    if (!result.hasNextPage || !result.nextCursor) break;
-    cursor = result.nextCursor;
-  }
-  return items;
-}
