@@ -150,10 +150,20 @@ export function OnboardingReview() {
                         </div>
 
                         <aside className="space-y-4 lg:sticky lg:top-5">
-                            {status === "PENDING" ? (
+                            {/* Submit only while the profile can still change (none yet, DRAFT or REJECTED); any other status is locked. */}
+                            {!editable ? (
                                 <div className="rounded-2xl border border-border bg-white p-5">
-                                    <p className="flex items-center gap-2 font-semibold"><Clock className="size-5 text-primary" />Submitted for review</p>
-                                    <p className="mt-2 text-sm text-foreground/70">Our team is verifying your profile and documents. You&apos;ll get an email within 24–72 hours.</p>
+                                    {status === "APPROVED" ? (
+                                        <>
+                                            <p className="flex items-center gap-2 font-semibold"><CheckCircle2 className="size-5 text-magic-green" />Profile approved</p>
+                                            <p className="mt-2 text-sm text-foreground/70">You&apos;re a verified partner. Sign in again if the dashboard doesn&apos;t open.</p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <p className="flex items-center gap-2 font-semibold"><Clock className="size-5 text-primary" />Submitted for review</p>
+                                            <p className="mt-2 text-sm text-foreground/70">Our team is verifying your profile and documents. You&apos;ll get an email within 24–72 hours.</p>
+                                        </>
+                                    )}
                                 </div>
                             ) : (
                                 <>
