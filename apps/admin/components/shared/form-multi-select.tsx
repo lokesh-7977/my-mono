@@ -19,6 +19,7 @@ import {
 } from "@repo/ui/components/popover";
 import FormLabel from "./form-label";
 import FormError from "./form-error";
+import { LoadMoreRow, useDropdownSearch, type RemoteOptions } from "./remote-list";
 
 export interface FormMultiSelectOption {
   value: string;
@@ -38,6 +39,10 @@ interface FormMultiSelectProps {
   onCreateNew?: () => void;
   createNewLabel?: string;
   error?: string;
+  /** Options searched and paged on the server; turns off filtering here. */
+  remote?: RemoteOptions;
+  /** Labels for selected values that aren't among the loaded options (e.g. saved ones on a later page). Falls back to the value. */
+  selectedLabels?: Record<string, string>;
 }
 
 export default function FormMultiSelect({
@@ -52,8 +57,18 @@ export default function FormMultiSelect({
   onCreateNew,
   createNewLabel = "Create new tag",
   error,
+  remote,
+  selectedLabels,
 }: FormMultiSelectProps) {
   const [open, setOpen] = useState(false);
+  const { search, changeSearch, resetSearch } = useDropdownSearch(remote);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    // Start each opening from the full list.
+    if (!next) resetSearch();
+  };
+  /** Options picked in this session, so their chips keep a label after a search or page drops them from the options. */
+  const [picked, setPicked] = useState<Record<string, FormMultiSelectOption>>({});
   const triggerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const targetScroll = useRef(0);
@@ -107,8 +122,13 @@ export default function FormMultiSelect({
   }, []);
 
   const selectedOptions = useMemo(
-    () => options.filter((option) => values.includes(option.value)),
-    [values, options]
+    () =>
+      values.map(
+        (value) =>
+          options.find((option) => option.value === value) ??
+          picked[value] ?? { value, label: selectedLabels?.[value] ?? value },
+      ),
+    [values, options, picked, selectedLabels]
   );
 
   const handleUnselect = (value: string) => {
@@ -118,7 +138,7 @@ export default function FormMultiSelect({
   return (
     <div className="space-y-2">
       <FormLabel label={label} required={required} />
-      <Popover open={open} onOpenChange={setOpen} modal>
+      <Popover open={open} onOpenChange={changeOpen} modal>
         <PopoverTrigger asChild>
           <div
             ref={triggerRef}
@@ -131,11 +151,11 @@ export default function FormMultiSelect({
               selectClassName
             )}
             onPointerDown={(e) => { e.preventDefault(); }}
-            onClick={() => !disabled && setOpen(!open)}
+            onClick={() => !disabled && changeOpen(!open)}
             onKeyDown={(e) => {
               if (!disabled && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
-                setOpen((prev) => !prev);
+                changeOpen(!open);
               }
             }}
           >
@@ -193,8 +213,8 @@ export default function FormMultiSelect({
             triggerRef.current?.focus();
           }}
         >
-          <Command>
-            <CommandInput placeholder="Search..." />
+          <Command shouldFilter={!remote}>
+            <CommandInput placeholder="Search..." value={search} onValueChange={changeSearch} />
             <CommandList>
               <CommandEmpty>No results found.</CommandEmpty>
 
@@ -203,7 +223,7 @@ export default function FormMultiSelect({
                   <CommandItem
                     onSelect={() => {
                       onCreateNew();
-                      setOpen(false);
+                      changeOpen(false);
                     }}
                     className="flex items-center gap-2 text-primary cursor-pointer font-medium"
                   >
@@ -224,6 +244,7 @@ export default function FormMultiSelect({
                         if (isSelected) {
                           onChange(values.filter((v) => v !== option.value));
                         } else {
+                          setPicked((prev) => ({ ...prev, [option.value]: option }));
                           onChange([...values, option.value]);
                         }
                       }}
@@ -243,6 +264,7 @@ export default function FormMultiSelect({
                   );
                 })}
               </CommandGroup>
+              <LoadMoreRow remote={remote} optionCount={options.length} />
             </CommandList>
           </Command>
         </PopoverContent>

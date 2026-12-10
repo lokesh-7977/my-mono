@@ -7,6 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui/components/pop
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@repo/ui/components/command";
 import FormLabel from "./form-label";
 import FormError from "./form-error";
+import { LoadMoreRow, useDropdownSearch, type RemoteOptions } from "./remote-list";
 
 export interface FormComboboxOption {
   value: string;
@@ -26,6 +27,10 @@ interface FormComboboxProps {
   required?: boolean;
   disabled?: boolean;
   error?: string;
+  /** Options searched and paged on the server; turns off filtering here. */
+  remote?: RemoteOptions;
+  /** Label for a value that isn't among the loaded options (e.g. a saved one on a later page). */
+  selectedLabel?: string;
 }
 
 /** FormSelect with a search box: for lists long enough to need filtering. */
@@ -41,14 +46,25 @@ export function FormCombobox({
   required,
   disabled,
   error,
+  remote,
+  selectedLabel,
 }: FormComboboxProps) {
   const [open, setOpen] = useState(false);
-  const selected = options.find((option) => option.value === value);
+  /** Label of the option picked in this session, in case a later search drops it from the options. */
+  const [pickedLabel, setPickedLabel] = useState<string>();
+  const shownLabel = options.find((option) => option.value === value)?.label ?? (value ? pickedLabel ?? selectedLabel : undefined);
+
+  const { search, changeSearch, resetSearch } = useDropdownSearch(remote);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    // Start each opening from the full list.
+    if (!next) resetSearch();
+  };
 
   return (
     <div className="space-y-2">
       <FormLabel label={label} required={required} />
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover open={open} onOpenChange={changeOpen}>
         <PopoverTrigger asChild>
           <button
             type="button"
@@ -62,13 +78,13 @@ export function FormCombobox({
               open && (error ? "border-danger-red ring-danger-red" : "border-primary ring-primary"),
             )}
           >
-            <span className={cn("truncate", selected ? "text-foreground" : "text-muted-foreground")}>{selected?.label ?? placeholder}</span>
+            <span className={cn("truncate", shownLabel ? "text-foreground" : "text-muted-foreground")}>{shownLabel ?? placeholder}</span>
             {loading ? <Loader2 className="size-4 shrink-0 animate-spin text-zinc-400" /> : <ChevronDown className="size-4 shrink-0 opacity-50" />}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
-          <Command>
-            <CommandInput placeholder={searchPlaceholder} />
+          <Command shouldFilter={!remote}>
+            <CommandInput placeholder={searchPlaceholder} value={search} onValueChange={changeSearch} />
             <CommandList className="max-h-70">
               <CommandEmpty className="px-4 py-6 text-center text-sm text-zinc-500">{loading ? "Loading…" : emptyMessage}</CommandEmpty>
               <CommandGroup>
@@ -78,8 +94,9 @@ export function FormCombobox({
                     value={option.label}
                     data-checked={option.value === value}
                     onSelect={() => {
+                      setPickedLabel(option.label);
                       onChange?.(option.value);
-                      setOpen(false);
+                      changeOpen(false);
                     }}
                     className="h-11 cursor-pointer px-4"
                   >
@@ -87,6 +104,7 @@ export function FormCombobox({
                   </CommandItem>
                 ))}
               </CommandGroup>
+              <LoadMoreRow remote={remote} optionCount={options.length} />
             </CommandList>
           </Command>
         </PopoverContent>
