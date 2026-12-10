@@ -66,7 +66,7 @@ The Experience step saves years, treks led and regions with `PATCH /vendor-profi
 
 ## 6. Documents (Upload Certificate step) — blocks saving
 
-The step collects, per document: type, name, issuing authority, year of issue, optional expiry date and one uploaded file. The rules per role (required Identity Proof for everyone, required Mountaineering Certification for Trek Leaders and Mountaineers) are in [`../../context/onboarding/document-rules.md`](../../context/onboarding/document-rules.md).
+The step collects, per document: type, name, issuing authority, year of issue, optional expiry date and one uploaded file. The rules per role (required Identity Proof for everyone; BMC for Trek Leaders; BMC, AMC, Search and Rescue and Wilderness First Aid for Mountaineers) are in [`../../context/onboarding/document-rules.md`](../../context/onboarding/document-rules.md).
 
 The step already posts each document to `POST /api/onboarding/certifications` when the vendor continues, but **every request is rejected (400) until `certificateNumber` stops being required**:
 
@@ -90,6 +90,17 @@ The step already posts each document to `POST /api/onboarding/certifications` wh
 - [x] `GET /api/onboarding/certifications` (current user's documents), plus `PATCH` and `DELETE /api/onboarding/certifications/{id}`, owner only, while the vendor profile is `DRAFT` or `REJECTED`. Without these, going back and forth on the step adds duplicates, like experiences (§5).
 - [x] Check `certificateUrl` against our uploads (purpose `CERTIFICATE`, owned by the user; admin access checklist §8).
 - [x] On `POST /onboarding/submit`, reject (400 with a list) when a required document for the vendor's role is missing — the rules in the context doc above. The form enforces it, but the API must not trust the form.
+- [ ] **Update the required documents (rules changed 2026-12-10).** `REQUIRED_DOCUMENTS` in `apps/api/src/utils/onboarding-documents.ts` still lists "Mountaineering Certification" with names `BMC/AMC`, `IMF`, `Mountaineering Institute`, so a vendor who uploads the new documents is refused on submit. The new rules (details in the context doc):
+
+  | Label | `documentType` | Roles | Name |
+  |---|---|---|---|
+  | Identity Proof | `IDENTITY_PROOF` | all | `Aadhaar Card` or `PAN Card` (unchanged) |
+  | Basic Mountaineering Course (BMC) | `PROFESSIONAL_CERTIFICATION` | Trek Leader, Mountaineer | `BMC` |
+  | Advanced Mountaineering Course (AMC) | `PROFESSIONAL_CERTIFICATION` | Mountaineer | `AMC` |
+  | Search and Rescue | `SAFETY_TRAINING` | Mountaineer | `Search and Rescue` |
+  | Wilderness First Aid | `SAFETY_TRAINING` | Mountaineer | `Wilderness First Aid` |
+
+  Also update the IMF row in `apps/api/src/scripts/seed-staging.ts` if staging should pass submit.
 
 **Done when** a Trek Leader can save an Aadhaar card and an IMF certificate with their types, reload, see both, edit one and delete an extra one.
 

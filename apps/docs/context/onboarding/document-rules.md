@@ -34,32 +34,34 @@ Upload Certificate step
 │       ├── Document Name ...... text (unless a role rule below says otherwise)
 │       └── Issuing Authority .. text
 │
-└── TREK LEADER, MOUNTAINEER
+├── TREK LEADER
+│   │
+│   ├── [Required] Basic Mountaineering Course (BMC)
+│   │   ├── Document Type ...... Professional Certification (locked)
+│   │   └── Document Name ...... BMC (locked)
+│   │
+│   ├── [Optional] Additional Document, type = Professional Certification
+│   │   └── Document Name ...... hybrid
+│   │       ├── AMC
+│   │       └── Other ─────────► vendor types the name
+│   │
+│   └── [Optional] Additional Document, type = Safety & Training
+│       └── Document Name ...... hybrid
+│           ├── Search and Rescue
+│           ├── Wilderness First Aid
+│           └── Other ─────────► vendor types the name
+│
+└── MOUNTAINEER
     │
-    ├── [Required] Mountaineering Certification ─ can't be removed
-    │   ├── Document Type ...... Professional Certification (locked)
-    │   ├── Document Name ...... dropdown (strict)
-    │   │   ├── BMC/AMC
-    │   │   ├── IMF
-    │   │   └── Mountaineering Institute
-    │   └── Issuing Authority .. text, except:
-    │       └── IMF ───────────► Indian Mountaineering Foundation (read-only)
+    ├── [Required] Basic Mountaineering Course (BMC) ── Professional Certification, name BMC (locked)
+    ├── [Required] Advanced Mountaineering Course (AMC) ─ Professional Certification, name AMC (locked)
+    ├── [Required] Search and Rescue ────────────── Safety & Training, name locked
+    ├── [Required] Wilderness First Aid ─────────── Safety & Training, name locked
     │
-    ├── [Optional] Additional Document, type = Professional Certification
-    │   ├── Document Name ...... hybrid (dropdown + "Other" → text)
-    │   │   ├── BMC/AMC
-    │   │   ├── IMF
-    │   │   ├── Mountaineering Institute
-    │   │   └── Other ─────────► vendor types the name
-    │   └── Issuing Authority .. text, except:
-    │       └── IMF ───────────► Indian Mountaineering Foundation (read-only)
-    │
-    └── [Optional] Additional Document, type = Safety & Training
-        ├── Document Name ...... hybrid (dropdown + "Other" → text)
-        │   ├── Wilderness First Aid
-        │   └── Other ─────────► vendor types the name
-        └── Issuing Authority .. text
+    └── [Optional] Additional Documents ─────────── every type, name is text
 ```
+
+Required blocks with a single listed name have it filled in and locked. Issuing Authority is free text on every block except Identity Proof.
 
 Roles without a branch (Local Trail Guide, Experience Organiser, Activity Host) get only the **All roles** rules.
 
@@ -79,10 +81,10 @@ Every document card
 
 | Behaviour | What the vendor sees | Used for |
 |---|---|---|
-| **Dropdown (strict)** | Fixed list; nothing else accepted | Required blocks |
+| **Dropdown (strict)** | Fixed list; nothing else accepted. A single option is filled in and locked | Required blocks |
 | **Hybrid** | List plus "Other"; "Other" turns the field into a text box (a chevron goes back to the list) | Extra documents of a type that has suggestions for the role |
 | **Text** | Free text | Everything else |
-| **Issuer from name** | Issuing Authority is filled in and read-only | Names with a fixed issuer (Aadhaar, PAN, IMF) |
+| **Issuer from name** | Issuing Authority is filled in and read-only | Names with a fixed issuer (Aadhaar, PAN) |
 
 ## How to add a rule
 
@@ -110,14 +112,10 @@ If staff should manage these options, a single public endpoint could return the 
       "textPlaceholder": "e.g. Basic Mountaineering Course",
       "suggestions": [
         {
-          "roles": ["TREK_LEADER", "MOUNTAINEER"],
+          "roles": ["TREK_LEADER"],
           "placeholder": "Select certification",
           "otherPlaceholder": "Type the certification name",
-          "options": [
-            { "value": "BMC/AMC", "label": "BMC/AMC" },
-            { "value": "IMF", "label": "IMF", "authority": "Indian Mountaineering Foundation" },
-            { "value": "Mountaineering Institute", "label": "Mountaineering Institute" }
-          ]
+          "options": [{ "value": "AMC", "label": "AMC" }]
         }
       ]
     },
@@ -127,10 +125,13 @@ If staff should manage these options, a single public endpoint could return the 
       "textPlaceholder": "e.g. Avalanche Safety Course",
       "suggestions": [
         {
-          "roles": ["TREK_LEADER", "MOUNTAINEER"],
+          "roles": ["TREK_LEADER"],
           "placeholder": "Select training",
           "otherPlaceholder": "Type the training name",
-          "options": [{ "value": "Wilderness First Aid", "label": "Wilderness First Aid" }]
+          "options": [
+            { "value": "Search and Rescue", "label": "Search and Rescue" },
+            { "value": "Wilderness First Aid", "label": "Wilderness First Aid" }
+          ]
         }
       ]
     }
@@ -150,12 +151,13 @@ If staff should manage these options, a single public endpoint could return the 
       },
       "issuerFromName": { "placeholder": "Set by the ID document" }
     },
-    "MOUNTAINEERING": {
-      "title": "Mountaineering Certification",
+    "BMC": {
+      "title": "Basic Mountaineering Course (BMC)",
       "docType": "PROFESSIONAL_CERTIFICATION",
       "roles": ["TREK_LEADER", "MOUNTAINEER"],
-      "names": { "placeholder": "Select certification", "options": [ /* BMC/AMC, IMF, Mountaineering Institute */ ] }
+      "names": { "placeholder": "BMC", "options": [{ "value": "BMC", "label": "BMC" }] }
     }
+    // … AMC, SEARCH_AND_RESCUE, WILDERNESS_FIRST_AID (MOUNTAINEER only)
   },
   "settings": { "hideUsedNames": true, "nameMaxLength": 100, "issuerMaxLength": 100, "issueYears": 50, "uploadPurpose": "CERTIFICATE" }
 }
@@ -171,4 +173,4 @@ What the backend would also need:
 ## Open questions
 
 - Should "Other" also be offered on required blocks (for example a mountaineering course not in the list)? Today they are strict.
-- Should a typed name that matches a listed one (for example typing "IMF" after "Other") count as a duplicate? Today only names picked from the list are hidden from other cards.
+- Should a typed name that matches a listed one (for example typing "AMC" after "Other") count as a duplicate? Today only names picked from the list are hidden from other cards.
