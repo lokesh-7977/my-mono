@@ -37,8 +37,10 @@ export const googleLogin = async (c: Context): Promise<Response> => {
         return ApiResponse.success(
             "Google login successful",
             {
+                id: result.id,
                 name: result.name,
                 email: result.email,
+                role: result.role,
                 avatarUrl: result.avatarUrl,
                 accessToken: result.accessToken,
             },
@@ -129,57 +131,29 @@ export const getCurrentUser = async (c: Context): Promise<Response> => {
 };
 
 
+/**
+ * Works with an expired or missing access token: the session is found from
+ * the refreshToken cookie (or a valid access token), and the cookie is always
+ * cleared, so a reload after logout stays logged out.
+ */
 export const logout = async (
     c: Context,
 ): Promise<Response> => {
+    const refreshToken = getCookie(c, "refreshToken");
+
+    // Clear before building the response, so the header is always sent.
+    setRefresh.clearRefreshTokenCookie(c);
+
     try {
-        const userId = c.get("userId") as string | undefined;
-        const sessionId = c.get("sessionId") as string | undefined;
-
-        if (!userId || !sessionId) {
-            logger.warn(
-                "Logout attempt without authenticated session",
-            );
-
-            return ApiResponse.error(
-                "Unauthorized",
-                401,
-            ).send(c);
-        }
-
-        const result = await AuthService.logout({
-            userId,
-            sessionId,
+        await AuthService.logout({
+            refreshToken,
+            sessionId: c.get("sessionId") as string | undefined,
         });
-
-        setRefresh.clearRefreshTokenCookie(c);
-
-        logger.info(
-            { userId, sessionId },
-            "Logout successful",
-        );
-
-        return ApiResponse.success(
-            result.message,
-        ).send(c);
     } catch (error) {
-        logger.error(
-            { error },
-            "Logout failed",
-        );
-
-        if (error instanceof CustomError) {
-            return ApiResponse.error(
-                error.message,
-                error.statusCode,
-            ).send(c);
-        }
-
-        return ApiResponse.error(
-            "An error occurred during logout",
-            500,
-        ).send(c);
+        logger.error({ error }, "Logout: session revoke failed");
     }
+
+    return ApiResponse.success("Logged out successfully").send(c);
 };
 
 
@@ -207,10 +181,12 @@ export const refresh = async (
             refreshToken,
         );
 
-        setRefresh.setRefreshTokenCookie(
-            c,
-            result.refreshToken,
-        );
+        if (result.refreshToken) {
+            setRefresh.setRefreshTokenCookie(
+                c,
+                result.refreshToken,
+            );
+        }
 
         logger.info(
             "Token refreshed successfully",

@@ -107,35 +107,32 @@ export const googleLogin = async (
 
 
 
+/**
+ * Revokes the session named by the refresh-token cookie, or by the access
+ * token when there is no usable cookie. Never fails: logging out of a session
+ * that is already gone still succeeds, so the caller can always clear the
+ * cookie.
+ */
 export const logout = async (
     data: LogoutData,
 ): Promise<MessageResponse> => {
-    const session = await AuthRepository.revokeSession(
-        data.sessionId,
-        data.userId,
-    );
+    let sessionId = data.sessionId;
 
-    if (!session) {
-        logger.warn(
-            {
-                userId: data.userId,
-                sessionId: data.sessionId,
-            },
-            "Logout failed: session not found",
-        );
-
-        throw new CustomError(
-            "Session not found",
-            404,
-        );
+    if (data.refreshToken) {
+        try {
+            sessionId = (await JwtService.verifyRefreshToken(data.refreshToken)).sessionId;
+        } catch {
+            // Expired or malformed cookie: fall back to the access token's session.
+        }
     }
 
+    const session = sessionId
+        ? await AuthRepository.revokeSessionById(sessionId)
+        : null;
+
     logger.info(
-        {
-            userId: data.userId,
-            sessionId: data.sessionId,
-        },
-        "User logged out successfully",
+        { sessionId, revoked: Boolean(session) },
+        "User logged out",
     );
 
     return {
@@ -143,182 +140,122 @@ export const logout = async (
     };
 };
 
-export const refresh = async (
-    refreshToken: string,
-): Promise<RefreshResponse> => {
-    let payload;
+/** How long a refresh token stays accepted after it has been rotated. */
+export const REFRESH_GRACE_MS = 30_000;
 
-    try {
-        payload = await JwtService.verifyRefreshToken(
-            refreshToken,
-        );
-    } catch {
-        logger.warn(
-            "Refresh failed: invalid or expired refresh token",
-        );
-
-        throw new CustomError(
-            "Invalid or expired refresh token",
-            401,
-        );
-    }
-
-    const {
-        id: userId,
-        sessionId,
-        role,
-    } = payload;
-
-    const session =
-        await AuthRepository.findSessionById(sessionId);
-
-    if (!session) {
-        logger.warn(
-            { userId, sessionId },
-            "Refresh failed: session not found",
-        );
-
-        throw new CustomError(
-            "Session not found",
-            401,
-        );
-    }
-
-    if (session.userId !== userId) {
-        logger.warn(
-            { userId, sessionId },
-            "Refresh failed: invalid session ownership",
-        );
-
-        throw new CustomError(
-            "Invalid session",
-            401,
-        );
-    }
-
-    if (session.isRevoked) {
-        logger.warn(
-            { userId, sessionId },
-            "Refresh failed: session revoked",
-        );
-
-        throw new CustomError(
-            "Session has been revoked",
-            401,
-        );
-    }
-
-    if (session.expiresAt <= new Date()) {
-        logger.warn(
-            { userId, sessionId },
-            "Refresh failed: session expired",
-        );
-
-        throw new CustomError(
-            "Session has expired",
-            401,
-        );
-    }
-
-    const isValid = await argon2.verify(
-        session.refreshTokenHash,
-        refreshToken,
-    );
-
-    if (!isValid) {
-        logger.warn(
-            { userId, sessionId },
-            "Refresh failed: token hash mismatch",
-        );
-
-        throw new CustomError(
-            "Invalid refresh token",
-            401,
-        );
-    }
-
-    const newRefreshToken =
-        await JwtService.signRefreshToken({
-            id: userId,
-            sessionId,
-            role,
-        });
-
-    const newAccessToken =
-        await JwtService.signAccessToken({
-            id: userId,
-            sessionId,
-            role,
-        });
-
-    const newRefreshTokenHash =
-        await argon2.hash(newRefreshToken);
-
-    const newExpiresAt = new Date(
-        Date.now() + 7 * 24 * 60 * 60 * 1000,
-    );
-
-    await AuthRepository.updateSession(
-        sessionId,
-        newRefreshTokenHash,
-        newExpiresAt,
-    );
-
-    logger.info(
-        { userId, sessionId },
-        "Refresh token rotated successfully",
-    );
-
-    return {
-        accessToken: newAccessToken,
-        refreshToken: newRefreshToken,
-    };
-};
-
-export const verifySession = async (refreshToken: string) => {
+/**
+ * Checks a refresh token against its session and loads the user, so callers
+ * always sign tokens with the user's current role. `current` is false when
+ * the token was replaced by a rotation less than REFRESH_GRACE_MS ago.
+ */
+const loadRefreshSession = async (refreshToken: string) => {
     let payload;
 
     try {
         payload = await JwtService.verifyRefreshToken(refreshToken);
     } catch {
+        logger.warn("Refresh failed: invalid or expired refresh token");
         throw new CustomError("Invalid or expired refresh token", 401);
     }
 
-    const { id: userId, sessionId, role } = payload;
-
+    const { id: userId, sessionId } = payload;
     const session = await AuthRepository.findSessionById(sessionId);
 
     if (!session || session.userId !== userId) {
+        logger.warn({ userId, sessionId }, "Refresh failed: session not found");
         throw new CustomError("Invalid session", 401);
     }
 
     if (session.isRevoked) {
+        logger.warn({ userId, sessionId }, "Refresh failed: session revoked");
         throw new CustomError("Session has been revoked", 401);
     }
 
     if (session.expiresAt <= new Date()) {
+        logger.warn({ userId, sessionId }, "Refresh failed: session expired");
         throw new CustomError("Session has expired", 401);
     }
 
-    const isValid = await argon2.verify(
-        session.refreshTokenHash,
-        refreshToken,
-    );
+    const current = await argon2.verify(session.refreshTokenHash, refreshToken);
 
-    if (!isValid) {
-        throw new CustomError("Invalid refresh token", 401);
+    if (!current) {
+        const inGrace =
+            session.previousRefreshTokenHash != null &&
+            session.rotatedAt != null &&
+            Date.now() - session.rotatedAt.getTime() <= REFRESH_GRACE_MS &&
+            (await argon2.verify(session.previousRefreshTokenHash, refreshToken));
+
+        if (!inGrace) {
+            logger.warn({ userId, sessionId }, "Refresh failed: token hash mismatch");
+            throw new CustomError("Invalid refresh token", 401);
+        }
     }
 
     const user = await AuthRepository.findById(userId);
 
-    if (!user || user.isDeleted) {
-        throw new CustomError("User not found", 404);
+    if (!user || user.isDeleted || user.status !== "ACTIVE") {
+        logger.warn(
+            { userId, sessionId, status: user?.status },
+            "Refresh failed: user missing or disabled",
+        );
+        throw new CustomError("Account is disabled", 401);
     }
 
+    return { session, user, current };
+};
+
+/**
+ * Issues a new access token signed with the user's current role and rotates
+ * the refresh token. A request carrying the token that a concurrent request
+ * has just rotated gets an access token but no new refresh token: the cookie
+ * set by the other request is already the newest one.
+ */
+export const refresh = async (
+    refreshToken: string,
+): Promise<RefreshResponse> => {
+    const { session, user, current } = await loadRefreshSession(refreshToken);
+    const claims = { id: user.id, sessionId: session.id, role: user.role };
+    const accessToken = await JwtService.signAccessToken(claims);
+
+    if (!current) {
+        logger.info(
+            { userId: user.id, sessionId: session.id },
+            "Refresh within rotation grace period",
+        );
+        return { accessToken };
+    }
+
+    const newRefreshToken = await JwtService.signRefreshToken(claims);
+    const rotated = await AuthRepository.rotateSessionToken(
+        session.id,
+        session.refreshTokenHash,
+        await argon2.hash(newRefreshToken),
+        getSessionExpiry(),
+    );
+
+    if (!rotated) {
+        return { accessToken };
+    }
+
+    logger.info(
+        { userId: user.id, sessionId: session.id, role: user.role },
+        "Refresh token rotated successfully",
+    );
+
+    return {
+        accessToken,
+        refreshToken: newRefreshToken,
+    };
+};
+
+/** Non-rotating session check used on every page load. */
+export const verifySession = async (refreshToken: string) => {
+    const { session, user } = await loadRefreshSession(refreshToken);
+
     const accessToken = await JwtService.signAccessToken({
-        id: userId,
-        sessionId,
-        role,
+        id: user.id,
+        sessionId: session.id,
+        role: user.role,
     });
 
     return {

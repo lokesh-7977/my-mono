@@ -44,8 +44,10 @@ export interface AuthUserResponse {
   refreshToken: string;
 }
 export type LogoutData = {
-  sessionId: string;
-  userId: string;
+  /** The refreshToken cookie, when sent. */
+  refreshToken?: string;
+  /** The session from a valid access token, when sent. */
+  sessionId?: string;
 };
 
 export type MessageResponse = {
@@ -54,5 +56,6 @@ export type MessageResponse = {
 
 export type RefreshResponse = {
   accessToken: string;
-  refreshToken: string;
+  /** Absent when a concurrent refresh already rotated the token. */
+  refreshToken?: string;
 };

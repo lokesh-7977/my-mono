@@ -5,7 +5,7 @@ import {
 
 import { googleLogin, logout, refresh, getCurrentUser, getSession } from "../controllers/auth.controller.js"
 
-import { authMiddleware } from "../middlewares/auth.middleware.js";
+import { authMiddleware, optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
 
 export const authRoutes = new OpenAPIHono();
 
@@ -86,6 +86,7 @@ authRoutes.openapi(
         path: "/logout",
         tags: ["Auth"],
         summary: "Logout current session",
+        description: "Identifies the session from the refreshToken cookie, or from the access token when one is sent. Succeeds even when the access token has expired or the session is already gone, and always clears the cookie.",
         security: [
             {
                 bearerAuth: [],
@@ -100,24 +101,8 @@ authRoutes.openapi(
                 },
                 description: "Logged out successfully",
             },
-            401: {
-                content: {
-                    "application/json": {
-                        schema: ErrorSchema,
-                    },
-                },
-                description: "Unauthorized",
-            },
-            404: {
-                content: {
-                    "application/json": {
-                        schema: ErrorSchema,
-                    },
-                },
-                description: "Session not found",
-            },
         },
-        middleware: [authMiddleware],
+        middleware: [optionalAuthMiddleware],
     }),
     logout as any,
 );

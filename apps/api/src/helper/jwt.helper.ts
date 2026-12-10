@@ -42,12 +42,16 @@ export const setRefreshTokenCookie = (
         // server can read this cookie on page requests and resolve the
         // session server-side, avoiding a client-side auth-state flash.
         path: "/",
+        domain: config.COOKIE_DOMAIN,
         maxAge: REFRESH_TOKEN_MAX_AGE,
     });
 };
 
 export const clearRefreshTokenCookie = (c: Context): void => {
+    // Must match the domain the cookie was set with, or it is not removed.
     deleteCookie(c, "refreshToken", {
         path: "/",
+        domain: config.COOKIE_DOMAIN,
+        secure: config.NODE_ENV === "production",
     });
 };

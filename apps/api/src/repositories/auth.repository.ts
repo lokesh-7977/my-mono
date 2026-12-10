@@ -25,31 +25,15 @@ export const findById = async (id: string) => {
     return prisma.user.findUnique({ where: { id } });
 };
 
-export const revokeSession = async (
-    sessionId: string,
-    userId: string,
-) => {
-    const session = await prisma.session.findFirst({
-        where: {
-            id: sessionId,
-            userId,
-        },
+/** Marks the session revoked. Returns null when it does not exist. */
+export const revokeSessionById = async (sessionId: string) => {
+    const { count } = await prisma.session.updateMany({
+        where: { id: sessionId },
+        data: { isRevoked: true },
     });
 
-    if (!session) {
-        return null;
-    }
-
-    return prisma.session.update({
-        where: {
-            id: sessionId,
-        },
-        data: {
-            isRevoked: true,
-        },
-    });
+    return count > 0 ? { id: sessionId } : null;
 };
-
 
 export const findSessionById = async (
     sessionId: string,
@@ -61,18 +45,27 @@ export const findSessionById = async (
     });
 };
 
-export const updateSession = async (
+/**
+ * Stores the new refresh token hash and keeps the replaced one, so a request
+ * that raced this rotation can still be answered during the grace period.
+ * The update only applies when the stored hash is still the one that was
+ * verified, so two concurrent rotations cannot both win.
+ */
+export const rotateSessionToken = async (
     sessionId: string,
+    expectedHash: string,
     refreshTokenHash: string,
     expiresAt: Date,
 ) => {
-    return prisma.session.update({
-        where: {
-            id: sessionId,
-        },
+    const { count } = await prisma.session.updateMany({
+        where: { id: sessionId, refreshTokenHash: expectedHash },
         data: {
             refreshTokenHash,
+            previousRefreshTokenHash: expectedHash,
+            rotatedAt: new Date(),
             expiresAt,
         },
     });
+
+    return count > 0;
 };

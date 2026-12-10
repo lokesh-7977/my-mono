@@ -53,6 +53,12 @@ const envSchema = z.object({
 
     WEB_ORIGIN: z.string().default("http://localhost:3002"),
     ADMIN_ORIGIN: z.string().default("http://localhost:3001"),
+
+    /**
+     * Domain for the refreshToken cookie, e.g. ".scoutripper.com", so web and
+     * admin on sibling subdomains share one login. Unset = host-only cookie.
+     */
+    COOKIE_DOMAIN: z.string().trim().min(1).optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);

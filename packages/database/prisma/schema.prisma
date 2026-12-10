@@ -336,6 +336,10 @@ model Session {
   id               String   @id @map("_id")
   userId           String
   refreshTokenHash String
+  // Hash of the token replaced by the last rotation, accepted until
+  // rotatedAt + a short grace period so concurrent refreshes don't log out.
+  previousRefreshTokenHash String?
+  rotatedAt                DateTime?
   expiresAt        DateTime
   ipAddress        String?
   userAgent        String?
