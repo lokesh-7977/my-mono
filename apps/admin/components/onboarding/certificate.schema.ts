@@ -1,12 +1,16 @@
 import { z } from "zod";
-import type { CreateCertificationInput, VendorType } from "@/api/onboarding/onboarding.types";
+import type { Certification, CreateCertificationInput, VendorType } from "@/api/onboarding/onboarding.types";
 import { DOCUMENT_SETTINGS, isDocumentType, isRequirement, nameFieldFor, requiredDocType, requirementsFor } from "./certificate.config";
+import type { CertificationChanges } from "@/api/onboarding/onboarding.services";
+import { sameJson } from "@/lib/same-json";
 
 /** Validation for the Upload Certificate step. The rules themselves live in certificate.config.ts. */
 const documentSchema = z
   .object({
     /** Local row id (useFieldArray key), not sent. */
     id: z.string(),
+    /** The saved document's id, or "" for a document not saved yet. */
+    serverId: z.string(),
     /** A REQUIRED_DOCUMENTS key for required blocks, "" for extra documents. */
     requirement: z.string(),
     /** A DOCUMENT_TYPES key, or "" until the vendor picks one. */
@@ -44,6 +48,7 @@ export type DocumentValues = CertificateValues["documents"][number];
 /** A blank extra document. */
 export const newDocument = (): DocumentValues => ({
   id: crypto.randomUUID(),
+  serverId: "",
   requirement: "",
   docType: "",
   name: "",
@@ -80,3 +85,69 @@ export function toCertificationInput(doc: DocumentValues): CreateCertificationIn
     documentType: doc.docType,
   };
 }
+
+/** "…/01a2-….pdf" → "01a2-….pdf": a readable name for a saved file (the API keeps only its URL). */
+const fileNameFromUrl = (url: string) => decodeURIComponent(url.split("/").pop() ?? "") || "Document";
+
+/** A saved document → a card (an extra one; withSavedRequirements assigns required blocks). */
+function documentFromSaved(saved: Certification): DocumentValues {
+  return {
+    id: saved.id,
+    serverId: saved.id,
+    requirement: "",
+    docType: saved.documentType ?? "OTHER",
+    name: saved.title,
+    issuingAuthority: saved.issuingOrganization,
+    issueYear: saved.issuedAt ? String(new Date(saved.issuedAt).getUTCFullYear()) : "",
+    expiryDate: saved.expiresAt ? saved.expiresAt.slice(0, 10) : "",
+    // Size isn't stored; 0 means unknown (the uploader hides it).
+    file: { url: saved.certificateUrl, name: fileNameFromUrl(saved.certificateUrl), size: 0 },
+  };
+}
+
+/**
+ * Saved documents → the step's cards for a role. Each required block takes the
+ * first saved document of its type with one of its listed names; the rest are
+ * extra documents. Missing required blocks are added blank.
+ */
+export function certificatesFromSaved(saved: Certification[], role: VendorType | undefined): CertificateValues {
+  const documents = saved.map(documentFromSaved);
+  for (const requirement of requirementsFor(role)) {
+    const names = nameFieldFor(requirement, requiredDocType(requirement), role).options;
+    const match = documents.find((doc) => !doc.requirement && doc.docType === requiredDocType(requirement) && names.some((option) => option.value === doc.name));
+    if (match) match.requirement = requirement;
+  }
+  return withRequiredDocuments({ documents }, role);
+}
+
+/** What a saved document would send, to tell whether its card changed. */
+export const savedCertificationInput = (saved: Certification) => toCertificationInput(documentFromSaved(saved));
+
+/**
+ * Compare the cards with the saved documents: new cards are created, changed
+ * ones updated (by id), and saved documents with no card removed. A new card
+ * that matches an unclaimed saved document (left by a save that failed halfway)
+ * is treated as that document, so it isn't posted twice.
+ */
+export function diffCertifications(saved: Certification[], values: CertificateValues): CertificationChanges {
+  const claimed = new Set(values.documents.map((doc) => doc.serverId).filter(Boolean));
+  const changes: CertificationChanges = { create: [], update: [], remove: [] };
+  for (const doc of values.documents) {
+    const input = toCertificationInput(doc);
+    const label = doc.name || "document";
+    if (doc.serverId) {
+      const original = saved.find((item) => item.id === doc.serverId);
+      if (!original || !sameJson(savedCertificationInput(original), input)) changes.update.push({ label, id: doc.serverId, input });
+      continue;
+    }
+    const twin = saved.find((item) => !claimed.has(item.id) && sameJson(savedCertificationInput(item), input));
+    if (twin) claimed.add(twin.id);
+    else changes.create.push({ label, input });
+  }
+  for (const item of saved) {
+    if (!claimed.has(item.id)) changes.remove.push({ label: item.title, id: item.id });
+  }
+  return changes;
+}
+
+export const hasChanges = (changes: CertificationChanges) => changes.create.length + changes.update.length + changes.remove.length > 0;

@@ -2,7 +2,7 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { RotateCcw, TriangleAlert } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { Button } from "@repo/ui/components/button";
 import TrekkerIcon from "@/components/icons/trekker-icon";
@@ -17,7 +17,7 @@ import { useIndianStates } from "@/api/location/location.services";
 import { DESCRIPTION_MAX, MAX_PHOTOS, experienceSchema, type ExperienceValues } from "./experience.schema";
 import type { RoleOption } from "./onboarding-roles";
 
-interface ExperienceStepProps {
+interface ExperienceFormProps {
     /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */
     formId: string;
     defaultValues: ExperienceValues;
@@ -27,11 +27,9 @@ interface ExperienceStepProps {
     role?: RoleOption;
     /** Back to the Role step. */
     onChangeRole: () => void;
-    /** Shown under the role card when the saved role may differ from it. */
-    roleNotice?: string;
 }
 
-export default function ExperienceStep({ formId, defaultValues, onSubmit, role, onChangeRole, roleNotice }: ExperienceStepProps) {
+export default function ExperienceForm({ formId, defaultValues, onSubmit, role, onChangeRole }: ExperienceFormProps) {
     const { control, handleSubmit } = useForm<ExperienceValues>({
         resolver: zodResolver(experienceSchema),
         defaultValues,
@@ -63,12 +61,6 @@ export default function ExperienceStep({ formId, defaultValues, onSubmit, role, 
                             </span>
                         ))}
                     </div>
-                    {roleNotice && (
-                        <p role="status" className="mt-4 flex gap-2 rounded-xl border border-warn-orange bg-warn-orange/10 p-3 text-xs font-semibold text-foreground">
-                            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn-orange" />
-                            {roleNotice}
-                        </p>
-                    )}
                 </div>
             )}
 

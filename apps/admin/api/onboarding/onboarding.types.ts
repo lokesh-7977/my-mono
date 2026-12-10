@@ -54,11 +54,11 @@ export type VendorType = "TREK_LEADER" | "LOCAL_TRAIL_GUIDE" | "MOUNTAINEER" | "
 
 export type VendorVerificationStatus = "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
 
-/** Body of POST /api/onboarding/vendor-profile. Create only: a second call returns 409. */
+/** Body of POST /api/onboarding/vendor-profile. Create only: a second call returns 409 (change the role with PATCH). */
 export interface CreateVendorProfileInput {
   vendorType: VendorType;
-  /** Required by the API; the Experience step sets the real value later. */
-  experienceYears: number;
+  /** Optional; the Experience step sets it through PATCH /vendor-profile/expertise. */
+  experienceYears?: number;
   companyName?: string;
   website?: string;
   bio?: string;
@@ -73,6 +73,23 @@ export interface VendorProfile {
   website: string | null;
   bio: string | null;
   verificationStatus: VendorVerificationStatus;
+}
+
+/** Roles can change while the profile is DRAFT or REJECTED; after submitting they are locked. */
+export const ROLE_EDITABLE_STATUSES: readonly VendorVerificationStatus[] = ["DRAFT", "REJECTED"];
+
+/** GET /api/onboarding/vendor-profile: role, expertise, eligibility and review status. */
+export interface VendorProfileDetail extends VendorProfile {
+  treksLed: number | null;
+  regionsWorkedIn: string[];
+  isAgeEligible: boolean;
+  hasRequiredExperience: boolean;
+  hasFirstAidCertification: boolean;
+  hasSmartphoneAndWhatsApp: boolean;
+  agreesToInsuranceTerms: boolean;
+  agreesToSafetyStandards: boolean;
+  submittedAt: string | null;
+  rejectionReason: string | null;
 }
 
 /** Body of PATCH /api/onboarding/vendor-profile/expertise. Replaces all three fields. */
@@ -104,29 +121,27 @@ export interface Experience {
   description: string;
   imageUrls: string[];
   verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
+  createdAt: string;
 }
 
-/**
- * Body of POST /api/onboarding/certifications.
- * Not sent yet: the API still requires certificateNumber and has no documentType
- * (apps/docs/checklists/onboarding/onboarding-profile-checklist.md §6).
- */
+/** Body of POST /api/onboarding/certifications (PATCH takes any subset). */
 export interface CreateCertificationInput {
   title: string;
   issuingOrganization: string;
-  /** Required by the API today; optional once §6 is decided with the client. */
+  /** Optional until the client decides whether to collect it (onboarding-profile-checklist.md §6). */
   certificateNumber?: string;
   certificateUrl: string;
   /** ISO datetime. */
   issuedAt: string;
   expiresAt?: string;
-  /** Not accepted by the API yet (§6). */
-  documentType?: string;
+  /** A DOCUMENT_TYPES key from certificate.config.ts. */
+  documentType: string;
 }
 
 export interface Certification {
   id: string;
   userId: string;
+  documentType: string | null;
   title: string;
   issuingOrganization: string;
   certificateNumber: string | null;
@@ -134,4 +149,5 @@ export interface Certification {
   issuedAt: string | null;
   expiresAt: string | null;
   verificationStatus: "PENDING" | "APPROVED" | "REJECTED";
+  createdAt: string;
 }

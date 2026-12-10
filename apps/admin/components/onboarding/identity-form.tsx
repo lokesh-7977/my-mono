@@ -19,7 +19,7 @@ import { ADDRESS_MAX, identitySchema, type IdentityValues } from "./identity.sch
 /** Indian mobile numbers only for now; set to false to let vendors pick any country. */
 const LOCK_PHONE_COUNTRY = true;
 
-interface IdentityStepProps {
+interface IdentityFormProps {
     /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */
     formId: string;
     defaultValues: IdentityValues;
@@ -27,7 +27,7 @@ interface IdentityStepProps {
     onSubmit: (values: IdentityValues) => void;
 }
 
-export default function IdentityStep({ formId, defaultValues, onSubmit }: IdentityStepProps) {
+export default function IdentityForm({ formId, defaultValues, onSubmit }: IdentityFormProps) {
     const { control, handleSubmit } = useForm<IdentityValues>({
         resolver: zodResolver(identitySchema),
         defaultValues,

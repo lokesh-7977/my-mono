@@ -1,7 +1,7 @@
 /**
  * Onboarding documents: every rule in one place.
  *
- * The Upload Certificate step (certificate-step.tsx) and its schema
+ * The Upload Certificate step (steps/certificate-step.tsx, certificate-form.tsx) and its schema
  * (certificate.schema.ts) only read this file. To change what a vendor must
  * upload or what a field offers, edit the data below, then update the tree in
  * apps/docs/context/onboarding/document-rules.md.

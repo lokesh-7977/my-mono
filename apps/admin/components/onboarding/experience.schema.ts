@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { CreateExperienceInput, UpdateVendorExpertiseInput } from "@/api/onboarding/onboarding.types";
+import type { CreateExperienceInput, Experience, UpdateVendorExpertiseInput, VendorProfileDetail } from "@/api/onboarding/onboarding.types";
 
 export const DESCRIPTION_MAX = 2500;
 export const MAX_PHOTOS = 3;
@@ -45,4 +45,15 @@ export function toExpertiseInput(values: ExperienceValues): UpdateVendorExpertis
 
 export function toExperienceInput(values: ExperienceValues): CreateExperienceInput {
   return { description: values.description, imageUrls: values.imageUrls };
+}
+
+/** Saved expertise (vendor profile) and the latest experience → form values. */
+export function experienceFromSaved(profile: VendorProfileDetail | null | undefined, latest: Experience | undefined): ExperienceValues {
+  return {
+    experienceYears: profile?.experienceYears != null ? String(profile.experienceYears) : "",
+    treksLed: profile?.treksLed != null ? String(profile.treksLed) : "",
+    regionsWorkedIn: profile?.regionsWorkedIn ?? [],
+    description: latest?.description ?? "",
+    imageUrls: latest?.imageUrls ?? [],
+  };
 }

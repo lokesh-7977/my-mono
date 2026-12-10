@@ -31,7 +31,7 @@ const YEAR_OPTIONS = issueYearOptions();
 const ALL_TYPE_OPTIONS = allTypeOptions();
 const ADDABLE_TYPE_OPTIONS = addableTypeOptions();
 
-interface CertificateStepProps {
+interface CertificateFormProps {
     /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */
     formId: string;
     defaultValues: CertificateValues;
@@ -41,7 +41,7 @@ interface CertificateStepProps {
     role?: VendorType;
 }
 
-export default function CertificateStep({ formId, defaultValues, onSubmit, role }: CertificateStepProps) {
+export default function CertificateForm({ formId, defaultValues, onSubmit, role }: CertificateFormProps) {
     const { control, handleSubmit, setValue } = useForm<CertificateValues>({
         resolver: zodResolver(certificateSchema),
         defaultValues,

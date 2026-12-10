@@ -2,22 +2,24 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check } from "lucide-react";
+import { Check, LockKeyhole } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import TrekkerIcon from "@/components/icons/trekker-icon";
 import { FormField } from "@/components/shared/form-field";
 import { roleSchema, type RoleValues } from "./role.schema";
 import { ROLES } from "./onboarding-roles";
 
-interface RoleStepProps {
+interface RoleFormProps {
     /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */
     formId: string;
     defaultValues: Partial<RoleValues>;
     /** Called with valid values only. */
     onSubmit: (values: RoleValues) => void;
+    /** Onboarding is submitted: the role shows but can't change. */
+    locked?: boolean;
 }
 
-export default function RoleStep({ formId, defaultValues, onSubmit }: RoleStepProps) {
+export default function RoleForm({ formId, defaultValues, onSubmit, locked = false }: RoleFormProps) {
     const { control, handleSubmit } = useForm<RoleValues>({
         resolver: zodResolver(roleSchema),
         defaultValues,
@@ -33,7 +35,13 @@ export default function RoleStep({ formId, defaultValues, onSubmit }: RoleStepPr
                             Select Your Role <span className="text-destructive">*</span>
                         </h3>
 
-                        <div role="radiogroup" aria-labelledby="role-label" aria-invalid={!!error} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {locked && (
+                            <p role="status" className="mb-4 flex items-center gap-2 rounded-xl border border-border bg-surface p-3 text-sm font-medium text-foreground/80">
+                                <LockKeyhole className="size-4 shrink-0" />
+                                Your onboarding is submitted, so your role can&apos;t be changed. Contact us if it needs updating.
+                            </p>
+                        )}
+                        <div role="radiogroup" aria-labelledby="role-label" aria-invalid={!!error} aria-disabled={locked} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                             {ROLES.map((role) => {
                                 const isSelected = value === role.id;
                                 return (
@@ -42,10 +50,13 @@ export default function RoleStep({ formId, defaultValues, onSubmit }: RoleStepPr
                                         type="button"
                                         role="radio"
                                         aria-checked={isSelected}
-                                        onClick={() => onChange(role.id)}
+                                        disabled={locked && !isSelected}
+                                        onClick={() => !locked && onChange(role.id)}
                                         className={cn(
-                                            "relative rounded-2xl p-4 border transition-all duration-200 flex flex-col h-full text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                                            isSelected ? "border-primary/50 bg-primary/10" : "border-transparent bg-surface/95 hover:border-border hover:bg-[#f1f1f1]",
+                                            "relative rounded-2xl p-4 border transition-all duration-200 flex flex-col h-full text-left outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                                            locked ? "cursor-default" : "cursor-pointer",
+                                            locked && !isSelected && "opacity-50",
+                                            isSelected ? "border-primary/50 bg-primary/10" : cn("border-transparent bg-surface/95", !locked && "hover:border-border hover:bg-[#f1f1f1]"),
                                         )}
                                     >
                                         <div className="flex justify-between items-center mb-4 w-full">
