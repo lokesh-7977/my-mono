@@ -3,6 +3,11 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/api/auth/auth.api";
+import { getVendorProfile } from "@/api/onboarding/onboarding.api";
+import { ROLE_EDITABLE_STATUSES } from "@/api/onboarding/onboarding.types";
+import { ONBOARDING_REVIEW_PATH } from "@/components/onboarding/onboarding-steps";
+
+const ONBOARDING_PATH = "/onboarding";
 
 /**
  * The signed-in user for this request, from the refreshToken cookie.
@@ -30,7 +35,23 @@ export async function requireSession() {
  */
 export async function requireVendor() {
   const session = await requireSession();
-  if (session.user.role === "USER") redirect("/onboarding");
+  if (session.user.role === "USER") redirect(await onboardingEntry(session.accessToken));
+  return session;
+}
+
+/**
+ * Where a trekker's onboarding starts: the wizard while the profile can still be
+ * edited (none yet, DRAFT or REJECTED), the review page once it is submitted.
+ */
+async function onboardingEntry(accessToken: string) {
+  const profile = await getVendorProfile(accessToken).catch(() => null);
+  return profile && !ROLE_EDITABLE_STATUSES.includes(profile.verificationStatus) ? ONBOARDING_REVIEW_PATH : ONBOARDING_PATH;
+}
+
+/** The wizard itself: after submitting, the profile is locked, so the vendor goes to the review page (which shows the status). */
+export async function requireEditableOnboarding() {
+  const session = await requireOnboarding();
+  if ((await onboardingEntry(session.accessToken)) === ONBOARDING_REVIEW_PATH) redirect(ONBOARDING_REVIEW_PATH);
   return session;
 }
 
