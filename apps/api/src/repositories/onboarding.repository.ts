@@ -2,42 +2,61 @@ import { prisma } from "../utils/prisma.js";
 import { uuidv7 } from "uuidv7";
 import type {
   UpdateUserProfileData,
-  OnboardingProfileResponse,
   CreateVendorProfileInput,
   VendorProfileResponse,
+  VendorProfileDetailResponse,
   UpdateVendorEligibilityInput,
   VendorEligibilityResponse,
   UpdateVendorExpertiseInput,
   VendorExpertiseResponse,
   CreateUserExperienceInput,
+  UpdateUserExperienceInput,
   UserExperienceResponse,
   CreateUserCertificationInput,
+  UpdateUserCertificationInput,
   UserCertificationResponse,
   VendorSubmitResponse,
 } from "../types/index.js";
+import type { VendorType } from "@mono/database";
+
+/** Stored profile fields; the service resolves languages and location. */
+const profileSelect = {
+  id: true,
+  email: true,
+  name: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  address: true,
+  permanentAddress: true,
+  permanentSameAsCurrent: true,
+  locationId: true,
+  city: true,
+  state: true,
+  country: true,
+  pinCode: true,
+  languages: true,
+  avatarUrl: true,
+  bio: true,
+} as const;
+
+export type StoredOnboardingProfile = Awaited<ReturnType<typeof findOnboardingProfile>>;
+
+export const findOnboardingProfile = async (userId: string) => {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: profileSelect,
+  });
+};
 
 export const updateOnboardingProfile = async (
   userId: string,
   data: UpdateUserProfileData,
-): Promise<OnboardingProfileResponse> => {
+) => {
   return prisma.user.update({
-    where: {
-      id: userId,
-    },
+    where: { id: userId },
     data,
-    select: {
-      id: true,
-      name: true,
-      phone: true,
-      address: true,
-      city: true,
-      state: true,
-      country: true,
-      pinCode: true,
-      languages: true,
-      avatarUrl: true,
-      bio: true,
-    },
+    select: profileSelect,
   });
 };
 
@@ -49,6 +68,17 @@ export const findUserById = async (userId: string) => {
   });
 };
 
+const vendorProfileSelect = {
+  id: true,
+  userId: true,
+  vendorType: true,
+  experienceYears: true,
+  companyName: true,
+  website: true,
+  bio: true,
+  verificationStatus: true,
+} as const;
+
 export const createVendorProfile = async (
   userId: string,
   data: CreateVendorProfileInput,
@@ -58,21 +88,23 @@ export const createVendorProfile = async (
       id: uuidv7(),
       userId,
       vendorType: data.vendorType,
-      experienceYears: data.experienceYears,
+      experienceYears: data.experienceYears ?? null,
       companyName: data.companyName,
       website: data.website,
       bio: data.bio,
     },
-    select: {
-      id: true,
-      userId: true,
-      vendorType: true,
-      experienceYears: true,
-      companyName: true,
-      website: true,
-      bio: true,
-      verificationStatus: true,
-    },
+    select: vendorProfileSelect,
+  });
+};
+
+export const updateVendorType = async (
+  userId: string,
+  vendorType: VendorType,
+): Promise<VendorProfileResponse> => {
+  return prisma.vendorProfile.update({
+    where: { userId },
+    data: { vendorType },
+    select: vendorProfileSelect,
   });
 };
 
@@ -80,6 +112,27 @@ export const findVendorProfileByUserId = async (userId: string) => {
   return prisma.vendorProfile.findUnique({
     where: {
       userId,
+    },
+  });
+};
+
+export const findVendorProfileDetail = async (
+  userId: string,
+): Promise<VendorProfileDetailResponse | null> => {
+  return prisma.vendorProfile.findUnique({
+    where: { userId },
+    select: {
+      ...vendorProfileSelect,
+      treksLed: true,
+      regionsWorkedIn: true,
+      isAgeEligible: true,
+      hasRequiredExperience: true,
+      hasFirstAidCertification: true,
+      hasSmartphoneAndWhatsApp: true,
+      agreesToInsuranceTerms: true,
+      agreesToSafetyStandards: true,
+      submittedAt: true,
+      rejectionReason: true,
     },
   });
 };
@@ -125,6 +178,15 @@ export const updateVendorExpertise = async (
   });
 };
 
+const experienceSelect = {
+  id: true,
+  userId: true,
+  description: true,
+  imageUrls: true,
+  verificationStatus: true,
+  createdAt: true,
+} as const;
+
 export const createUserExperience = async (
   userId: string,
   data: CreateUserExperienceInput,
@@ -136,15 +198,59 @@ export const createUserExperience = async (
       description: data.description,
       imageUrls: data.imageUrls,
     },
-    select: {
-      id: true,
-      userId: true,
-      description: true,
-      imageUrls: true,
-      verificationStatus: true,
-    },
+    select: experienceSelect,
   });
 };
+
+/** Self-submitted experiences only: trip-generated ones are not editable here. */
+export const findUserExperiences = async (
+  userId: string,
+): Promise<UserExperienceResponse[]> => {
+  return prisma.userExperience.findMany({
+    where: { userId, source: "SELF_SUBMITTED" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: experienceSelect,
+  });
+};
+
+export const findUserExperienceById = async (id: string) => {
+  return prisma.userExperience.findUnique({
+    where: { id },
+    select: { ...experienceSelect, source: true },
+  });
+};
+
+export const updateUserExperience = async (
+  id: string,
+  data: UpdateUserExperienceInput,
+): Promise<UserExperienceResponse> => {
+  return prisma.userExperience.update({
+    where: { id },
+    data,
+    select: experienceSelect,
+  });
+};
+
+export const deleteUserExperience = async (id: string): Promise<void> => {
+  await prisma.userExperience.delete({ where: { id } });
+};
+
+const certificationSelect = {
+  id: true,
+  userId: true,
+  documentType: true,
+  title: true,
+  issuingOrganization: true,
+  certificateNumber: true,
+  certificateUrl: true,
+  issuedAt: true,
+  expiresAt: true,
+  verificationStatus: true,
+  createdAt: true,
+} as const;
+
+const toDate = (value: string | undefined) =>
+  value === undefined ? undefined : new Date(value);
 
 export const createUserCertification = async (
   userId: string,
@@ -154,29 +260,57 @@ export const createUserCertification = async (
     data: {
       id: uuidv7(),
       userId,
+      documentType: data.documentType,
       title: data.title,
       issuingOrganization: data.issuingOrganization,
-      certificateNumber: data.certificateNumber,
+      certificateNumber: data.certificateNumber ?? null,
       certificateUrl: data.certificateUrl,
-      issuedAt: data.issuedAt
-        ? new Date(data.issuedAt)
-        : null,
-      expiresAt: data.expiresAt
-        ? new Date(data.expiresAt)
-        : null,
+      issuedAt: toDate(data.issuedAt) ?? null,
+      expiresAt: toDate(data.expiresAt) ?? null,
     },
-    select: {
-      id: true,
-      userId: true,
-      title: true,
-      issuingOrganization: true,
-      certificateNumber: true,
-      certificateUrl: true,
-      issuedAt: true,
-      expiresAt: true,
-      verificationStatus: true,
-    },
+    select: certificationSelect,
   });
+};
+
+export const findUserCertifications = async (
+  userId: string,
+): Promise<UserCertificationResponse[]> => {
+  return prisma.userCertification.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: certificationSelect,
+  });
+};
+
+export const findUserCertificationById = async (id: string) => {
+  return prisma.userCertification.findUnique({
+    where: { id },
+    select: certificationSelect,
+  });
+};
+
+export const updateUserCertification = async (
+  id: string,
+  data: UpdateUserCertificationInput,
+): Promise<UserCertificationResponse> => {
+  const { issuedAt, expiresAt, ...rest } = data;
+
+  return prisma.userCertification.update({
+    where: { id },
+    data: {
+      ...rest,
+      ...(issuedAt !== undefined && { issuedAt: new Date(issuedAt) }),
+      ...(expiresAt !== undefined && { expiresAt: new Date(expiresAt) }),
+      // An edited document needs checking again.
+      verificationStatus: "PENDING",
+      verifiedAt: null,
+    },
+    select: certificationSelect,
+  });
+};
+
+export const deleteUserCertification = async (id: string): Promise<void> => {
+  await prisma.userCertification.delete({ where: { id } });
 };
 
 export const submitVendorProfile = async (
@@ -198,8 +332,3 @@ export const submitVendorProfile = async (
     },
   });
 };
-
-
-
-
-

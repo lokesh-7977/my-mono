@@ -156,6 +156,16 @@ enum MediaPurpose {
   ICON
 }
 
+/// Onboarding document types (keys of the admin certificate.config.ts).
+enum DocumentType {
+  IDENTITY_PROOF
+  PROFESSIONAL_CERTIFICATION
+  SAFETY_TRAINING
+  PROFESSIONAL_LICENSE
+  INSURANCE
+  OTHER
+}
+
 enum MediaStatus {
   PENDING
   UPLOADED
@@ -173,8 +183,20 @@ model User {
   status    UserStatus @default(ACTIVE)
   isDeleted Boolean    @default(false)
 
+  // Stored separately from `name` so the onboarding form reads back what
+  // was typed; `name` stays "first last" for every other screen.
+  firstName String?
+  lastName  String?
+
   phone     String?
+  // Current address. Permanent address is separate, unless the vendor ticks
+  // "same as current" (then permanentAddress is null).
   address   String?
+  permanentAddress       String?
+  permanentSameAsCurrent Boolean @default(false)
+  // Home region from the Location tree (state, district or town). state,
+  // city and country are derived from it for display when it is set.
+  locationId String?
   city      String?
   state     String?
   country   String?
@@ -385,6 +407,7 @@ model UserCertification {
   id     String @id @map("_id")
   userId String
 
+  documentType        DocumentType?
   title               String
   issuingOrganization String
   certificateNumber   String?

@@ -42,12 +42,14 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
   [
     "#17 vendor profile",
     CreateVendorProfileSchema,
-    [...req("vendorType", "experienceYears"), ...opt("companyName", "website", "bio")],
+    // experienceYears optional: onboarding-profile-checklist.md §4.
+    [...req("vendorType"), ...opt("experienceYears", "companyName", "website", "bio")],
   ],
   [
     "#21 certification",
     CreateUserCertificationSchema,
-    [...req("title", "issuingOrganization", "certificateNumber", "certificateUrl", "issuedAt"), ...opt("expiresAt")],
+    // certificateNumber optional, documentType added: onboarding-profile-checklist.md §6.
+    [...req("documentType", "title", "issuingOrganization", "certificateUrl", "issuedAt"), ...opt("certificateNumber", "expiresAt")],
   ],
   ["#28 team vendor search", SearchTeamVendorQuerySchema, opt("q", "search", "limit", "cursor")],
   [

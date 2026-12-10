@@ -6,6 +6,10 @@ import {
   UpdateVendorExpertiseSchema,
   CreateUserExperienceSchema,
   CreateUserCertificationSchema,
+  UpdateVendorRoleSchema,
+  UpdateUserExperienceSchema,
+  UpdateUserCertificationSchema,
+  OnboardingItemIdParamSchema,
 } from "../validators/onboarding.validator.js";
 import {
   updateOnboardingProfile,
@@ -15,6 +19,15 @@ import {
   createUserExperience,
   createUserCertification,
   submitVendorProfile,
+  getOnboardingProfile,
+  getVendorProfile,
+  updateVendorRole,
+  listUserExperiences,
+  updateUserExperience,
+  deleteUserExperience,
+  listUserCertifications,
+  updateUserCertification,
+  deleteUserCertification,
 } from "../controllers/onboarding.controller.js";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 
@@ -496,5 +509,188 @@ onboardingRoutes.openapi(
   submitVendorProfile as any,
 );
 
+// --- Read-back and edit endpoints (onboarding-profile-checklist.md §3-§6) ---
 
+const json = (schema: typeof ErrorSchema | typeof SuccessSchema) => ({
+  content: { "application/json": { schema } },
+});
 
+const commonErrors = {
+  401: { ...json(ErrorSchema), description: "Unauthorized" },
+  500: { ...json(ErrorSchema), description: "Internal server error" },
+};
+
+const jsonBody = (schema: z.ZodType) => ({
+  body: { required: true, content: { "application/json": { schema } } },
+});
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/profile",
+    tags: ["Onboarding"],
+    summary: "Get my onboarding profile",
+    description: "Same shape as the PATCH response: firstName and lastName as stored, read-only email, both addresses, the stored location with its chain, and languages as { code, name }.",
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: { ...json(SuccessSchema), description: "Onboarding profile fetched successfully" },
+      404: { ...json(ErrorSchema), description: "User not found" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  getOnboardingProfile as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/vendor-profile",
+    tags: ["Onboarding"],
+    summary: "Get my vendor profile",
+    description: "Role, expertise, eligibility and verificationStatus.",
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: { ...json(SuccessSchema), description: "Vendor profile fetched successfully" },
+      404: { ...json(ErrorSchema), description: "Vendor profile not found" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  getVendorProfile as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "patch",
+    path: "/vendor-profile",
+    tags: ["Onboarding"],
+    summary: "Change my vendor role",
+    description: "Allowed while the vendor profile is DRAFT or REJECTED; 409 once onboarding is submitted (PENDING) or APPROVED.",
+    security: [{ bearerAuth: [] }],
+    request: jsonBody(UpdateVendorRoleSchema),
+    responses: {
+      200: { ...json(SuccessSchema), description: "Vendor role updated successfully" },
+      400: { ...json(ErrorSchema), description: "Invalid request body" },
+      404: { ...json(ErrorSchema), description: "Vendor profile not found" },
+      409: { ...json(ErrorSchema), description: "Role locked after submitting onboarding" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  updateVendorRole as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/experiences",
+    tags: ["Onboarding"],
+    summary: "List my experiences (newest first)",
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: { ...json(SuccessSchema), description: "Experiences fetched successfully" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  listUserExperiences as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "patch",
+    path: "/experiences/{id}",
+    tags: ["Onboarding"],
+    summary: "Edit my experience",
+    description: "Owner only, while the experience is unverified (PENDING).",
+    security: [{ bearerAuth: [] }],
+    request: { params: OnboardingItemIdParamSchema, ...jsonBody(UpdateUserExperienceSchema) },
+    responses: {
+      200: { ...json(SuccessSchema), description: "Experience updated successfully" },
+      400: { ...json(ErrorSchema), description: "Invalid request body or image" },
+      404: { ...json(ErrorSchema), description: "Experience not found" },
+      409: { ...json(ErrorSchema), description: "Experience already reviewed" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  updateUserExperience as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "delete",
+    path: "/experiences/{id}",
+    tags: ["Onboarding"],
+    summary: "Delete my experience",
+    description: "Owner only, while the experience is unverified (PENDING).",
+    security: [{ bearerAuth: [] }],
+    request: { params: OnboardingItemIdParamSchema },
+    responses: {
+      200: { ...json(SuccessSchema), description: "Experience deleted successfully" },
+      404: { ...json(ErrorSchema), description: "Experience not found" },
+      409: { ...json(ErrorSchema), description: "Experience already reviewed" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  deleteUserExperience as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/certifications",
+    tags: ["Onboarding"],
+    summary: "List my onboarding documents",
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: { ...json(SuccessSchema), description: "Documents fetched successfully" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  listUserCertifications as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "patch",
+    path: "/certifications/{id}",
+    tags: ["Onboarding"],
+    summary: "Edit my onboarding document",
+    description: "Owner only, while the vendor profile is DRAFT or REJECTED. An edited document goes back to PENDING review.",
+    security: [{ bearerAuth: [] }],
+    request: { params: OnboardingItemIdParamSchema, ...jsonBody(UpdateUserCertificationSchema) },
+    responses: {
+      200: { ...json(SuccessSchema), description: "Document updated successfully" },
+      400: { ...json(ErrorSchema), description: "Invalid request body or file" },
+      404: { ...json(ErrorSchema), description: "Document or vendor profile not found" },
+      409: { ...json(ErrorSchema), description: "Documents locked after submitting onboarding" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  updateUserCertification as any,
+);
+
+onboardingRoutes.openapi(
+  createRoute({
+    method: "delete",
+    path: "/certifications/{id}",
+    tags: ["Onboarding"],
+    summary: "Delete my onboarding document",
+    description: "Owner only, while the vendor profile is DRAFT or REJECTED.",
+    security: [{ bearerAuth: [] }],
+    request: { params: OnboardingItemIdParamSchema },
+    responses: {
+      200: { ...json(SuccessSchema), description: "Document deleted successfully" },
+      404: { ...json(ErrorSchema), description: "Document or vendor profile not found" },
+      409: { ...json(ErrorSchema), description: "Documents locked after submitting onboarding" },
+      ...commonErrors,
+    },
+    middleware: [authMiddleware],
+  }),
+  deleteUserCertification as any,
+);

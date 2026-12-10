@@ -1,34 +1,55 @@
 import type { z } from "@hono/zod-openapi";
+import type { DocumentType, VendorType, VendorVerificationStatus, VerificationStatus } from "@mono/database";
+import type { LocationAncestor } from "./location.js";
 import type {
   UpdateOnboardingProfileSchema,
   CreateVendorProfileSchema,
+  UpdateVendorRoleSchema,
   UpdateVendorEligibilitySchema,
   UpdateVendorExpertiseSchema,
   CreateUserExperienceSchema,
+  UpdateUserExperienceSchema,
   CreateUserCertificationSchema,
+  UpdateUserCertificationSchema,
 } from "../validators/onboarding.validator.js";
 
 export type UpdateOnboardingProfileInput =
   z.infer<typeof UpdateOnboardingProfileSchema>;
 
+/** Same shape from GET and PATCH /api/onboarding/profile. */
 export type OnboardingProfileResponse = {
   id: string;
+  /** Read-only: changing a login email needs its own verified flow. */
+  email: string;
   name: string | null;
+  firstName: string | null;
+  lastName: string | null;
   phone: string | null;
+  /** Current address. */
   address: string | null;
+  permanentSameAsCurrent: boolean;
+  /** null when permanentSameAsCurrent is true. */
+  permanentAddress: string | null;
   city: string | null;
   state: string | null;
   country: string | null;
   pinCode: string | null;
-  languages: string[];
+  /** The stored home region with its chain from the country down (itself last). */
+  location: { id: string; name: string; type: string; chain: LocationAncestor[] } | null;
+  languages: Array<{ code: string; name: string }>;
   avatarUrl: string | null;
   bio: string | null;
 };
 
 export type UpdateUserProfileData = {
   name: string;
+  firstName: string;
+  lastName: string;
   phone?: string;
   address?: string;
+  permanentAddress?: string | null;
+  permanentSameAsCurrent?: boolean;
+  locationId?: string;
   city?: string;
   state?: string;
   country?: string;
@@ -41,6 +62,8 @@ export type UpdateUserProfileData = {
 export type CreateVendorProfileInput =
   z.infer<typeof CreateVendorProfileSchema>;
 
+export type UpdateVendorRoleInput = z.infer<typeof UpdateVendorRoleSchema>;
+
 export type VendorProfileResponse = {
   id: string;
   userId: string;
@@ -48,19 +71,22 @@ export type VendorProfileResponse = {
   companyName: string | null;
   website: string | null;
   bio: string | null;
-  vendorType:
-    | "TREK_LEADER"
-    | "LOCAL_TRAIL_GUIDE"
-    | "MOUNTAINEER"
-    | "EXPERIENCE_ORGANIZER"
-    | "ACTIVITY_HOST"
-    | "CAMP_OPERATOR"
-    | null;
-  verificationStatus:
-    | "DRAFT"
-    | "PENDING"
-    | "APPROVED"
-    | "REJECTED";
+  vendorType: VendorType | null;
+  verificationStatus: VendorVerificationStatus;
+};
+
+/** GET /api/onboarding/vendor-profile: role, expertise, eligibility and status. */
+export type VendorProfileDetailResponse = VendorProfileResponse & {
+  treksLed: number | null;
+  regionsWorkedIn: string[];
+  isAgeEligible: boolean;
+  hasRequiredExperience: boolean;
+  hasFirstAidCertification: boolean;
+  hasSmartphoneAndWhatsApp: boolean;
+  agreesToInsuranceTerms: boolean;
+  agreesToSafetyStandards: boolean;
+  submittedAt: Date | null;
+  rejectionReason: string | null;
 };
 
 export type UpdateVendorEligibilityInput =
@@ -91,46 +117,41 @@ export type VendorExpertiseResponse = {
 export type CreateUserExperienceInput =
   z.infer<typeof CreateUserExperienceSchema>;
 
+export type UpdateUserExperienceInput =
+  z.infer<typeof UpdateUserExperienceSchema>;
+
 export type UserExperienceResponse = {
   id: string;
   userId: string;
   description: string;
   imageUrls: string[];
-  verificationStatus:
-    | "PENDING"
-    | "APPROVED"
-    | "REJECTED";
+  verificationStatus: VerificationStatus;
+  createdAt: Date;
 };
 
 export type CreateUserCertificationInput =
   z.infer<typeof CreateUserCertificationSchema>;
 
+export type UpdateUserCertificationInput =
+  z.infer<typeof UpdateUserCertificationSchema>;
+
 export type UserCertificationResponse = {
   id: string;
   userId: string;
+  documentType: DocumentType | null;
   title: string;
   issuingOrganization: string;
   certificateNumber: string | null;
   certificateUrl: string;
   issuedAt: Date | null;
   expiresAt: Date | null;
-  verificationStatus:
-    | "PENDING"
-    | "APPROVED"
-    | "REJECTED";
+  verificationStatus: VerificationStatus;
+  createdAt: Date;
 };
 
 export type VendorSubmitResponse = {
   id: string;
   userId: string;
-  verificationStatus:
-    | "DRAFT"
-    | "PENDING"
-    | "APPROVED"
-    | "REJECTED";
+  verificationStatus: VendorVerificationStatus;
   submittedAt: Date | null;
 };
-
-
-
-
