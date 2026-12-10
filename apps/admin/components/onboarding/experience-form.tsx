@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { RotateCcw } from "lucide-react";
@@ -14,6 +15,7 @@ import FormLabel from "@/components/shared/form-label";
 import { FormField } from "@/components/shared/form-field";
 import { ImageUploadGrid } from "@/components/shared/image-upload-grid";
 import { useIndianStates } from "@/api/location/location.services";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { DESCRIPTION_MAX, MAX_PHOTOS, experienceSchema, type ExperienceValues } from "./experience.schema";
 import type { RoleOption } from "./onboarding-roles";
 
@@ -35,8 +37,10 @@ export default function ExperienceForm({ formId, defaultValues, onSubmit, role, 
         defaultValues,
         mode: "onTouched",
     });
-    const states = useIndianStates();
-    // Stored as text on the vendor profile, so the option value is the name.
+    // Searched on the server, 20 at a time; more load as the list scrolls.
+    const [regionSearch, setRegionSearch] = useState("");
+    const states = useIndianStates(useDebouncedValue(regionSearch.trim()));
+    // Stored as text on the vendor profile, so the option value is the name (and saved chips label themselves).
     const regionOptions = (states.data ?? []).map((state) => ({ value: state.name, label: state.name }));
 
     return (
@@ -80,6 +84,7 @@ export default function ExperienceForm({ formId, defaultValues, onSubmit, role, 
                             label="Region you've worked in"
                             placeholder={states.isError ? "Couldn't load regions" : "Select regions"}
                             options={regionOptions}
+                            remote={{ onSearchChange: setRegionSearch, hasMore: states.hasNextPage, onLoadMore: states.fetchNextPage, loadingMore: states.isFetchingNextPage }}
                             required
                             values={value}
                             onChange={onChange}

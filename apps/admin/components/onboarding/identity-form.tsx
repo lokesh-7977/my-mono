@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockKeyhole } from "lucide-react";
@@ -8,6 +9,8 @@ import FormInput from "@/components/shared/form-input";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { useIndianStates } from "@/api/location/location.services";
 import { useLanguages } from "@/api/language/language.services";
+import { useOnboardingProfile } from "@/api/onboarding/onboarding.services";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormMultiSelect from "@/components/shared/form-multi-select";
 import { FormField } from "@/components/shared/form-field";
@@ -34,9 +37,13 @@ export default function IdentityForm({ formId, defaultValues, onSubmit }: Identi
         mode: "onTouched",
     });
     const sameAddress = useWatch({ control, name: "permanentSameAsCurrent" });
-    const states = useIndianStates();
+    // Searched on the server, 20 at a time; more load as the list scrolls.
+    const [stateSearch, setStateSearch] = useState("");
+    const states = useIndianStates(useDebouncedValue(stateSearch.trim()));
     // The API stores a location id and derives state and country from it.
     const stateOptions = (states.data ?? []).map((state) => ({ value: state.id, label: state.name }));
+    // The saved state may sit on a later page: name it from the saved profile (already cached by the step).
+    const savedState = useOnboardingProfile().data?.location?.chain.find((place) => place.type === "STATE")?.name;
     // Managed by staff (GET /api/language); the profile stores the codes.
     const languages = useLanguages();
     const languageOptions = (languages.data ?? []).map((language) => ({ value: language.code, label: language.name }));
@@ -84,6 +91,8 @@ export default function IdentityForm({ formId, defaultValues, onSubmit }: Identi
                                 emptyMessage="Only states and union territories are listed. For a district or town (e.g. Kullu), pick its state."
                                 options={stateOptions}
                                 loading={states.isPending}
+                                remote={{ onSearchChange: setStateSearch, hasMore: states.hasNextPage, onLoadMore: states.fetchNextPage, loadingMore: states.isFetchingNextPage }}
+                                selectedLabel={savedState}
                                 required
                                 {...field}
                             />
