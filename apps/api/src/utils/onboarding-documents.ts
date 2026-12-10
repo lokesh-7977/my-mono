@@ -19,10 +19,28 @@ export const REQUIRED_DOCUMENTS: Array<{
     names: ["Aadhaar Card", "PAN Card"],
   },
   {
-    label: "Mountaineering Certification",
+    label: "Basic Mountaineering Course (BMC)",
     documentType: "PROFESSIONAL_CERTIFICATION",
     roles: ["TREK_LEADER", "MOUNTAINEER"],
-    names: ["BMC/AMC", "IMF", "Mountaineering Institute"],
+    names: ["BMC"],
+  },
+  {
+    label: "Advanced Mountaineering Course (AMC)",
+    documentType: "PROFESSIONAL_CERTIFICATION",
+    roles: ["MOUNTAINEER"],
+    names: ["AMC"],
+  },
+  {
+    label: "Search and Rescue",
+    documentType: "SAFETY_TRAINING",
+    roles: ["MOUNTAINEER"],
+    names: ["Search and Rescue"],
+  },
+  {
+    label: "Wilderness First Aid",
+    documentType: "SAFETY_TRAINING",
+    roles: ["MOUNTAINEER"],
+    names: ["Wilderness First Aid"],
   },
 ];
 

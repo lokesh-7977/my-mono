@@ -132,11 +132,11 @@ describe("documents", () => {
     await expect(Service.deleteUserCertificationService("u1", "c1")).rejects.toMatchObject({ statusCode: 404 });
   });
 
-  it("submit rejects a trek leader without identity proof and mountaineering certification", async () => {
+  it("submit rejects a trek leader without identity proof and BMC", async () => {
     vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("DRAFT"));
     await expect(Service.submitVendorProfileService("u1")).rejects.toMatchObject({
       statusCode: 400,
-      message: "Missing required documents: Identity Proof, Mountaineering Certification",
+      message: "Missing required documents: Identity Proof, Basic Mountaineering Course (BMC)",
     });
   });
 
