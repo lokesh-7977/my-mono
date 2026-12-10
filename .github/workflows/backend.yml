@@ -1,0 +1,137 @@
+name: Backend CI and Oracle deployment
+on:
+  pull_request:
+    branches: [main]
+    paths: &backend_paths
+      - apps/api/**
+      - packages/database/**
+      - packages/typescript-config/**
+      - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - deploy/oracle/**
+      - .github/workflows/backend.yml
+  push:
+    branches: [main]
+    paths: *backend_paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Build, test and smoke-test the backend
+    runs-on: ${{ vars.OCI_ARCH == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: 1. Validate deployment files
+        run: |
+          bash -n deploy/oracle/release.sh
+          sudo install -d /etc/scout-api/tls
+          sudo install -m 644 deploy/oracle/ci.env /etc/scout-api/api.env
+          API_IMAGE=scout-api:ci docker compose -f deploy/oracle/compose.yaml config -q
+      - name: 2. Generate Prisma client and compile backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: build
+          tags: scout-api:tests
+          load: true
+          cache-from: type=gha,scope=api-build
+          cache-to: type=gha,mode=max,scope=api-build
+      - name: 3. Run API tests
+        run: docker run --rm --env-file deploy/oracle/ci.env scout-api:tests pnpm --filter api test
+      - name: 4. Build production image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          tags: scout-api:ci
+          load: true
+          cache-from: |
+            type=gha,scope=api-build
+            type=gha,scope=api-runtime
+          cache-to: type=gha,mode=max,scope=api-runtime
+      - name: 5. Test the image through Nginx over HTTPS
+        env:
+          API_IMAGE: scout-api:ci
+        run: |
+          sudo openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -addext subjectAltName=DNS:localhost -keyout /etc/scout-api/tls/privkey.pem \
+            -out /etc/scout-api/tls/fullchain.pem
+          docker compose -f deploy/oracle/compose.yaml up -d --wait --wait-timeout 120
+          curl -fsS --cacert /etc/scout-api/tls/fullchain.pem https://localhost/ | grep -F 'Welcome to Scout API'
+          curl -fsS --cacert /etc/scout-api/tls/fullchain.pem https://localhost/openapi.json | jq -e '.paths["/api/location"] // .paths["/api/location/"]'
+      - name: Save verified release image
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: docker save scout-api:ci | gzip -1 > "${RUNNER_TEMP}/backend.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: backend-image
+          path: ${{ runner.temp }}/backend.tar.gz
+          retention-days: 1
+          compression-level: 0
+
+  publish:
+    name: 6. Publish the verified image
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+      contents: read
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: backend-image}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: push
+        run: |
+          docker load -i backend.tar.gz
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}/api"
+          docker tag scout-api:ci "$repo:$GITHUB_SHA"
+          docker push "$repo:$GITHUB_SHA"
+          image=$(docker image inspect --format '{{json .RepoDigests}}' "$repo:$GITHUB_SHA" | jq -er --arg repo "$repo" '.[] | select(startswith($repo + "@sha256:"))')
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: 7. Deploy to Oracle and verify HTTPS
+    needs: publish
+    runs-on: ubuntu-24.04
+    environment: production
+    concurrency:
+      group: oracle-backend-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          OCI_HOST: ${{ vars.OCI_HOST }}
+          OCI_USER: ${{ vars.OCI_USER }}
+          API_HOSTNAME: ${{ vars.API_HOSTNAME }}
+          DEPLOY_KEY: ${{ secrets.OCI_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.OCI_KNOWN_HOSTS }}
+          IMAGE: ${{ needs.publish.outputs.image }}
+        run: |
+          [[ $OCI_HOST =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ $OCI_USER =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ $API_HOSTNAME =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          install -d -m 700 ~/.ssh
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/oracle
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          remote="$OCI_USER@$OCI_HOST"
+          opts=(-i ~/.ssh/oracle -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+          release="scout-backend/releases/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          ssh "${opts[@]}" "$remote" "mkdir -p '$release'"
+          scp "${opts[@]}" deploy/oracle/{release.sh,compose.yaml,nginx.conf} "$remote:$release/"
+          ssh "${opts[@]}" "$remote" "bash '$release/release.sh' '$IMAGE' '$API_HOSTNAME'"
+          curl --fail --silent --show-error --retry 4 --max-time 10 "https://$API_HOSTNAME/" | grep -F 'Welcome to Scout API'
