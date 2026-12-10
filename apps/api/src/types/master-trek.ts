@@ -54,10 +54,14 @@ export type MasterTrekListItemResponse =
     };
   }>;
 
+/** Trek counts per status, for the same search. */
+export type TrekStatusCounts = Record<"DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED", number>;
+
 export type GetAllMasterTreksResponse = {
   treks: MasterTrekListItemResponse[];
   nextCursor: string | null;
   hasNextPage: boolean;
+  counts: TrekStatusCounts;
 };
 
 export type MasterTrekVendorListItemResponse =
@@ -71,6 +75,12 @@ export type GetAllMasterTreksVendorResponse = {
   treks: MasterTrekVendorListItemResponse[];
   nextCursor: string | null;
   hasNextPage: boolean;
+  /**
+   * "Active" = ACTIVE (a vendor can build a package on it; the only status
+   * listed here). "Inactive" = INACTIVE (paused by staff). DRAFT and ARCHIVED
+   * treks are never shown to vendors and are not counted.
+   */
+  counts: { active: number; inactive: number };
 };
 
 export type MasterTrekVendorResponse =

@@ -1,6 +1,13 @@
 import { z } from "@hono/zod-openapi";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
-import { Difficulty } from "@mono/database";
+import { Difficulty, TrekStatus } from "@mono/database";
+import { TableQuerySchema } from "../utils/table-page.js";
+
+/** Admin trek list: optional status filter; staff see every status by default. */
+export const MasterTrekAdminListQuerySchema = TableQuerySchema.extend({
+  status: z.enum(TrekStatus).optional().openapi({ description: "Only treks with this status" }),
+});
+export type MasterTrekAdminListQuery = z.infer<typeof MasterTrekAdminListQuerySchema>;
 
 
 export const ActivityInputSchema = z.object({

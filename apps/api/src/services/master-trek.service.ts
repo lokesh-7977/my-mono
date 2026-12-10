@@ -11,6 +11,7 @@ import {
   getMasterTrekByIdAdmin,
   deleteMasterTrekById,
   getAllMasterTreksAdmin,
+  countMasterTreksByStatus,
   getAllMasterTreksVendor,
   getMasterTrekByIdVendor,
   getAllMasterTreksUser,
@@ -20,7 +21,7 @@ import {
 
 import type { CreateMasterTrekRequest, GetAllMasterTreksResponse, GetAllMasterTreksUserResponse, GetAllMasterTreksVendorResponse, MasterTrekByIdResponse, MasterTrekUserListItemResponse, MasterTrekUserResponse, MasterTrekVendorResponse, UpdateMasterTrekRequest } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
-import type { MasterTrek } from "@mono/database";
+import type { MasterTrek, TrekStatus } from "@mono/database";
 import { uuidv7 } from "uuidv7";
 
 
@@ -514,13 +515,12 @@ export const getAllMasterTreksAdminService = async (
   limit: number,
   cursor?: string,
   search?: string,
+  status?: TrekStatus,
 ): Promise<GetAllMasterTreksResponse> => {
-  const treks =
-    await getAllMasterTreksAdmin(
-      limit,
-      cursor,
-      search,
-    );
+  const [treks, counts] = await Promise.all([
+    getAllMasterTreksAdmin(limit, cursor, search, status),
+    countMasterTreksByStatus(search),
+  ]);
 
   const hasNextPage =
     treks.length > limit;
@@ -538,6 +538,7 @@ export const getAllMasterTreksAdminService = async (
     treks: data,
     nextCursor,
     hasNextPage,
+    counts: { DRAFT: 0, ACTIVE: 0, INACTIVE: 0, ARCHIVED: 0, ...counts },
   };
 };
 
@@ -547,12 +548,10 @@ export const getAllMasterTreksVendorService = async (
   cursor?: string,
   search?: string,
 ): Promise<GetAllMasterTreksVendorResponse> => {
-  const treks =
-    await getAllMasterTreksVendor(
-      limit,
-      cursor,
-      search,
-    );
+  const [treks, counts] = await Promise.all([
+    getAllMasterTreksVendor(limit, cursor, search),
+    countMasterTreksByStatus(search),
+  ]);
 
   const hasNextPage =
     treks.length > limit;
@@ -570,6 +569,7 @@ export const getAllMasterTreksVendorService = async (
     treks: data,
     nextCursor,
     hasNextPage,
+    counts: { active: counts.ACTIVE ?? 0, inactive: counts.INACTIVE ?? 0 },
   };
 };
 
@@ -708,7 +708,7 @@ export const getMasterTrekByIdUserService = async (
 ): Promise<MasterTrekUserResponse & LocationContext> => {
   const trek = await getMasterTrekByIdUser(trekId);
 
-  if (!trek) {
+  if (!trek || trek.status !== "ACTIVE") {
     throw new CustomError(
       "Trek not found",
       404,

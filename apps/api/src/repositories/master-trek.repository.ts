@@ -1,5 +1,6 @@
 import { textMatch } from "../utils/table-page.js";
 import {prisma} from "../utils/prisma.js";
+import type { TrekStatus } from "@mono/database";
 import type { MasterTrekListItemResponse, MasterTrekVendorListItemResponse, MasterTrekVendorResponse } from "../types/index.js";
 
 export const findMasterTrekById = async (trekId: string) => {
@@ -195,13 +196,30 @@ export const deleteMasterTrekById= async (
   });
 };
 
+const trekSearch = (search?: string) =>
+  search ? { OR: [{ name: textMatch(search) }, { slug: textMatch(search) }] } : {};
+
+/** Trek counts per status for the same search, ignoring any status filter. */
+export const countMasterTreksByStatus = async (search?: string) => {
+  const groups = await prisma.masterTrek.groupBy({
+    by: ["status"],
+    where: trekSearch(search),
+    _count: { _all: true },
+  });
+
+  return Object.fromEntries(
+    groups.map((group) => [group.status, group._count._all]),
+  ) as Partial<Record<TrekStatus, number>>;
+};
+
 export const getAllMasterTreksAdmin = async (
   limit: number,
   cursor?: string,
   search?: string,
+  status?: TrekStatus,
 ): Promise<MasterTrekListItemResponse[]> => {
   return prisma.masterTrek.findMany({
-    where: { ...(search && { OR: [{ name: textMatch(search) }, { slug: textMatch(search) }] }) },
+    where: { ...trekSearch(search), ...(status && { status }) },
     take: limit + 1,
 
     ...(cursor && {

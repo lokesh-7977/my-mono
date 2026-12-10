@@ -1,7 +1,7 @@
 import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
-import { CreateMasterTrekSchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
+import { CreateMasterTrekSchema, MasterTrekAdminListQuerySchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
 
 
 import { createMasterTrek, deleteMasterTrek, getFeaturedTreksController, getPopularTreksController, getAllMasterTreksAdmin, getAllMasterTreksUser, getAllMasterTreksVendor, getMasterTrekByIdAdmin, getMasterTrekByIdUser, getMasterTrekBySlugUser, getMasterTrekByIdVendor, updateMasterTrek, getTrekWeatherController, recomputeClimateProfileController } from "../controllers/master-trek.controller.js";
@@ -349,7 +349,7 @@ MasterTrekRoutes.openapi(
     ],
 
     request: {
-      query: TableQuerySchema,
+      query: MasterTrekAdminListQuerySchema,
     },
 
     responses: {
