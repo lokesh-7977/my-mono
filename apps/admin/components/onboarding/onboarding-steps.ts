@@ -39,3 +39,19 @@ export const STEP_METADATA = {
         subheading: "Showcase your expertise to build trust with trekkers.",
     }
 };
+
+/** URL names of the steps (`/onboarding?step=experience`), so the review page can link back to one. */
+export const STEP_SLUGS = {
+    identity: STEPS.IDENTITY,
+    role: STEPS.ROLE,
+    experience: STEPS.EXPERIENCE,
+    documents: STEPS.UPLOAD_CERTIFICATE,
+} as const;
+
+export type StepSlug = keyof typeof STEP_SLUGS;
+
+export const stepFromSlug = (slug: string | undefined): number =>
+    slug && slug in STEP_SLUGS ? STEP_SLUGS[slug as StepSlug] : STEPS.IDENTITY;
+
+export const ONBOARDING_REVIEW_PATH = "/onboarding/review";
+export const stepHref = (slug: StepSlug) => `/onboarding?step=${slug}`;

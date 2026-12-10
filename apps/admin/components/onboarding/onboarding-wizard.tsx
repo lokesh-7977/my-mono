@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ComponentType } from "react";
+import { useRouter } from "next/navigation";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
 import { WEB_URL } from "@/lib/web-url";
 import Sidebar from "./sidebar";
@@ -8,7 +9,7 @@ import IdentityStep from "./steps/identity-step";
 import RoleStep from "./steps/role-step";
 import ExperienceStep from "./steps/experience-step";
 import CertificateStep from "./steps/certificate-step";
-import { STEPS, STEP_METADATA } from "./onboarding-steps";
+import { ONBOARDING_REVIEW_PATH, STEPS, STEP_METADATA } from "./onboarding-steps";
 import type { StepProps } from "./steps/step-props";
 
 /** The current step's <form id>, so its footer button can submit it. */
@@ -26,17 +27,21 @@ const STEP_COMPONENTS: Record<number, ComponentType<StepProps>> = {
 const SKIPPED_STEPS: number[] = [];
 const LAST_STEP = Object.keys(STEPS).length;
 
-export function OnboardingWizard() {
-    const [currentStep, setCurrentStep] = useState<number>(STEPS.IDENTITY);
+/** Opens on initialStep (the review page's edit links pass one); after the last step it goes to the review page. */
+export function OnboardingWizard({ initialStep = STEPS.IDENTITY }: { initialStep?: number }) {
+    const router = useRouter();
+    const [currentStep, setCurrentStep] = useState<number>(initialStep);
     const Step = STEP_COMPONENTS[currentStep];
     const meta = STEP_METADATA[currentStep as keyof typeof STEP_METADATA];
 
-    const move = (direction: 1 | -1) =>
+    const move = (direction: 1 | -1) => {
+        if (direction === 1 && currentStep === LAST_STEP) return router.push(ONBOARDING_REVIEW_PATH);
         setCurrentStep((prev) => {
             let next = prev + direction;
             while (SKIPPED_STEPS.includes(next) && next > 1 && next < LAST_STEP) next += direction;
             return Math.min(Math.max(next, 1), LAST_STEP);
         });
+    };
 
     return <main className="min-h-screen bg-surface/95 flex flex-col">
         {/* Not a vendor yet, so the dashboard is closed: exit to the main site. */}
