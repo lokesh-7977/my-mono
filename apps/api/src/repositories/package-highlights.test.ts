@@ -1,4 +1,4 @@
-/** apps/docs/checklists/package/package-highlights-checklist.md */
+/** apps/docs/checklists/done/package/package-highlights-checklist.md */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const update = vi.fn(async (args: any) => args.data);

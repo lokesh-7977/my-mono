@@ -1,4 +1,4 @@
-/** apps/docs/checklists/master-trek/how-to-reach-data-structure-checklist.md */
+/** apps/docs/checklists/done/master-trek/how-to-reach-data-structure-checklist.md */
 import { describe, expect, it } from "vitest";
 import { fromLegacyString, fromRawTrekData } from "./how-to-reach.js";
 import { CreateMasterTrekSchema } from "../validators/master-trek.validator.js";

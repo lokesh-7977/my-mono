@@ -1,7 +1,7 @@
 /**
  * Location.geoPoint: the GeoJSON copy of latitude/longitude that MongoDB's
  * 2dsphere index and $geoNear need.
- * See apps/docs/checklists/location/nearby-places-dynamic-lookup-checklist.md.
+ * See apps/docs/checklists/done/location/nearby-places-dynamic-lookup-checklist.md.
  */
 import type { PrismaClient } from "@mono/database";
 

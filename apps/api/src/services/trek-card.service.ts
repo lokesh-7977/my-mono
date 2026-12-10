@@ -1,7 +1,7 @@
 /**
  * Public trek cards: featured (admin-curated) and popular (most booked).
- * apps/docs/checklists/master-trek/featured-treks-checklist.md
- * apps/docs/checklists/master-trek/popular-treks-checklist.md
+ * apps/docs/checklists/done/master-trek/featured-treks-checklist.md
+ * apps/docs/checklists/done/master-trek/popular-treks-checklist.md
  */
 import {
   findFeaturedTrekCardRows,

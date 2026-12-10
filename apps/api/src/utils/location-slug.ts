@@ -1,6 +1,6 @@
 /**
  * Location slugs for /location/{slug} pages.
- * See apps/docs/checklists/location/location-page-checklist.md (§2, open question 2).
+ * See apps/docs/checklists/done/location/location-page-checklist.md (§2, open question 2).
  */
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

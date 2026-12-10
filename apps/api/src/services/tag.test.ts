@@ -1,4 +1,4 @@
-/** apps/docs/checklists/package/package-tagging-checklist.md §4.1 */
+/** apps/docs/checklists/done/package/package-tagging-checklist.md §4.1 */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));

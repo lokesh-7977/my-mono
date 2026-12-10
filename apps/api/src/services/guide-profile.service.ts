@@ -1,6 +1,6 @@
 /**
  * Public trek-leader card on the package page.
- * apps/docs/checklists/package/package-guide-profile-checklist.md
+ * apps/docs/checklists/done/package/package-guide-profile-checklist.md
  * Only public-safe fields: no contact details, nothing unverified.
  */
 import { findGuideProfileData, type GuideProfileData } from "../repositories/guide-profile.repository.js";

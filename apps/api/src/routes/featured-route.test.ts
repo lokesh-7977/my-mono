@@ -1,4 +1,4 @@
-/** apps/docs/checklists/master-trek/featured-treks-checklist.md */
+/** apps/docs/checklists/done/master-trek/featured-treks-checklist.md */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));

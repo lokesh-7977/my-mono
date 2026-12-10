@@ -1,7 +1,7 @@
 /**
  * One booking rollup, used per trek (popular treks) and per package
  * (trek package listing, sort=bookings_desc).
- * apps/docs/checklists/master-trek/popular-treks-checklist.md §3, §4c
+ * apps/docs/checklists/done/master-trek/popular-treks-checklist.md §3, §4c
  */
 import type { BookingStatus } from "@mono/database";
 import {

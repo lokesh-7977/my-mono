@@ -1,6 +1,6 @@
 /**
  * Package list for one trek, with filters and sort.
- * apps/docs/checklists/master-trek/trek-packages-listing-checklist.md
+ * apps/docs/checklists/done/master-trek/trek-packages-listing-checklist.md
  *
  * Lists are small (a handful of vendors per trek), so filtering and sorting
  * happen in memory after one query.

@@ -1,4 +1,4 @@
-/** apps/docs/checklists/package/package-ascent-descent-stats-checklist.md */
+/** apps/docs/checklists/done/package/package-ascent-descent-stats-checklist.md */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));

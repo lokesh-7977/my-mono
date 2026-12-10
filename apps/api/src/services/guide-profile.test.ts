@@ -1,4 +1,4 @@
-/** apps/docs/checklists/package/package-guide-profile-checklist.md */
+/** apps/docs/checklists/done/package/package-guide-profile-checklist.md */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));

@@ -1,6 +1,6 @@
 /**
- * apps/docs/checklists/master-trek/trek-summary-checklist.md
- * apps/docs/checklists/master-trek/trek-highlights-checklist.md
+ * apps/docs/checklists/done/master-trek/trek-summary-checklist.md
+ * apps/docs/checklists/done/master-trek/trek-highlights-checklist.md
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -1,6 +1,6 @@
 /**
  * Package tags: one resolved, ordered list per package.
- * apps/docs/checklists/package/package-tagging-checklist.md
+ * apps/docs/checklists/done/package/package-tagging-checklist.md
  *
  *   platform  admin badges ("Editor's Pick", "Verified")     stored Tag, kind PLATFORM
  *   computed  rules over bookings, reviews, dates, seats       never stored

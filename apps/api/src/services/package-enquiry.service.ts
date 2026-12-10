@@ -1,5 +1,5 @@
 /**
- * Send Enquiry form (apps/docs/checklists/package/package-enquiry-checklist.md).
+ * Send Enquiry form (apps/docs/checklists/done/package/package-enquiry-checklist.md).
  * Stores the enquiry, emails the visitor the promised confirmation, and
  * notifies the Scoutripper team at ENQUIRY_NOTIFY_EMAIL.
  */

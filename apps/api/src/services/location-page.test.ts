@@ -1,6 +1,6 @@
 /**
  * Location page, ancestor chain and nearby places.
- * Spec: apps/docs/checklists/location/*.md
+ * Spec: apps/docs/checklists/done/location/*.md
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
