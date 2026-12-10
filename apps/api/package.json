@@ -11,7 +11,9 @@
     "migrate:how-to-reach": "tsx src/scripts/migrate-how-to-reach.ts",
     "db:audit": "tsx src/scripts/db-audit.ts",
     "db:migrate-money": "tsx src/scripts/migrate-money.ts",
-    "db:post-push": "tsx src/scripts/db-post-push.ts"
+    "db:post-push": "tsx src/scripts/db-post-push.ts",
+    "seed:languages": "tsx src/scripts/seed-languages.ts",
+    "migrate:user-languages": "tsx src/scripts/migrate-user-languages.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

@@ -974,3 +974,19 @@ model Tag {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+/// Staff-managed options for "Languages spoken". Never hard-deleted:
+/// deactivate instead, so profiles that list a code keep a valid value.
+model Language {
+  id         String  @id @map("_id")
+  code       String  @unique // ISO 639-1 where one exists ("hi"); ISO 639-3 otherwise ("bho")
+  name       String // English name shown in the picker ("Hindi")
+  nativeName String?
+  isActive   Boolean @default(true)
+  sortOrder  Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, sortOrder])
+}
