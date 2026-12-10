@@ -59,3 +59,35 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
     throw err;
   }
 }
+
+/** A page from a cursor-paginated list: the envelope carries nextCursor and hasNextPage beside data. */
+export interface ApiPage<T> {
+  items: T[];
+  nextCursor: string | null;
+  hasNextPage: boolean;
+}
+
+export async function apiRequestPage<T>(config: AxiosRequestConfig): Promise<ApiPage<T>> {
+  try {
+    const res = await axiosInstance.request<ApiEnvelope<T[]> & { nextCursor?: string | null; hasNextPage?: boolean }>(config);
+    return { items: res.data.data ?? [], nextCursor: res.data.nextCursor ?? null, hasNextPage: res.data.hasNextPage ?? false };
+  } catch (err) {
+    if (err instanceof AxiosError) {
+      throw new ApiError(errorMessage(err.response?.data) ?? "Request failed", err.response?.status ?? 500);
+    }
+    throw err;
+  }
+}
+
+/** Every page of a cursor-paginated list, for short reference lists (e.g. the states of India). */
+export async function apiRequestAll<T>(config: AxiosRequestConfig, maxPages = 20): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | null = null;
+  for (let page = 0; page < maxPages; page++) {
+    const result: ApiPage<T> = await apiRequestPage<T>({ ...config, params: { ...config.params, ...(cursor ? { cursor } : {}) } });
+    items.push(...result.items);
+    if (!result.hasNextPage || !result.nextCursor) break;
+    cursor = result.nextCursor;
+  }
+  return items;
+}
