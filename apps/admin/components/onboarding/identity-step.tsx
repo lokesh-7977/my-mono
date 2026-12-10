@@ -1,11 +1,13 @@
 "use client";
 
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockKeyhole } from "lucide-react";
+import { Checkbox } from "@repo/ui/components/checkbox";
 import FormInput from "@/components/shared/form-input";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { useIndianStates } from "@/api/location/location.services";
+import { useLanguages } from "@/api/language/language.services";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormMultiSelect from "@/components/shared/form-multi-select";
 import { FormField } from "@/components/shared/form-field";
@@ -16,19 +18,6 @@ import { ADDRESS_MAX, identitySchema, type IdentityValues } from "./identity.sch
 
 /** Indian mobile numbers only for now; set to false to let vendors pick any country. */
 const LOCK_PHONE_COUNTRY = true;
-
-const LANGUAGES = [
-    { label: "English", value: "en" },
-    { label: "Hindi", value: "hi" },
-    { label: "French", value: "fr" },
-    { label: "Spanish", value: "es" },
-    { label: "German", value: "de" },
-    { label: "Chinese", value: "zh" },
-    { label: "Japanese", value: "ja" },
-    { label: "Korean", value: "ko" },
-    { label: "Russian", value: "ru" },
-    { label: "Italian", value: "it" },
-];
 
 interface IdentityStepProps {
     /** id of the <form>, so buttons outside it (the wizard footer) can submit it. */
@@ -44,9 +33,13 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
         defaultValues,
         mode: "onTouched",
     });
+    const sameAddress = useWatch({ control, name: "permanentSameAsCurrent" });
     const states = useIndianStates();
-    // The profile API stores the state as text, so the option value is the name.
-    const stateOptions = (states.data ?? []).map((state) => ({ value: state.name, label: state.name }));
+    // The API stores a location id and derives state and country from it.
+    const stateOptions = (states.data ?? []).map((state) => ({ value: state.id, label: state.name }));
+    // Managed by staff (GET /api/language); the profile stores the codes.
+    const languages = useLanguages();
+    const languageOptions = (languages.data ?? []).map((language) => ({ value: language.code, label: language.name }));
 
     return (
         <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -61,6 +54,7 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                         />
                     )}
                 </FormField>
+
             </div>
 
             <div className="pt-4 pb-3 space-y-1.5">
@@ -81,7 +75,7 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                     </FormField>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <FormField control={control} name="state">
+                    <FormField control={control} name="locationId">
                         {(field) => (
                             <FormCombobox
                                 label="Region / State"
@@ -97,7 +91,11 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                     </FormField>
                     <FormField control={control} name="languages">
                         {({ value, onChange, error }) => (
-                            <FormMultiSelect label="Languages spoken" placeholder="Languages spoken" options={LANGUAGES} required values={value} onChange={onChange} error={error} />
+                            <FormMultiSelect
+                                label="Languages spoken"
+                                placeholder={languages.isError ? "Couldn't load languages" : languages.isPending ? "Loading languages…" : "Languages spoken"}
+                                options={languageOptions}
+                                required values={value} onChange={onChange} error={error} />
                         )}
                     </FormField>
                 </div>
@@ -114,6 +112,30 @@ export default function IdentityStep({ formId, defaultValues, onSubmit }: Identi
                         />
                     )}
                 </FormField>
+
+                <FormField control={control} name="permanentSameAsCurrent">
+                    {({ value, onChange }) => (
+                        <div className="flex items-center gap-2 pb-3">
+                            <Checkbox checked={value} onCheckedChange={(checked) => onChange(checked === true)} id="permanentSameAsCurrent" className="cursor-pointer bg-surface" />
+                            <label htmlFor="permanentSameAsCurrent" className="cursor-pointer">Permanent address is the same as my current address</label>
+                        </div>
+                    )}
+                </FormField>
+
+                {!sameAddress && (
+                    <FormField control={control} name="permanentAddress">
+                        {(field) => (
+                            <FormTextArea
+                                label="Permanent Address"
+                                placeholder="Your permanent address..."
+                                maxLength={ADDRESS_MAX}
+                                inputClassName="h-32.5 resize-none bg-surface"
+                                required
+                                {...field}
+                            />
+                        )}
+                    </FormField>
+                )}
             </div>
 
             <div className="w-full text-xs font-semibold rounded-xl p-4 border border-warn-orange bg-warn-orange/10">

@@ -13,6 +13,11 @@ import type {
   VendorProfile,
 } from "./onboarding.types";
 
+/** The logged-in user's onboarding profile (what the Identity step saved). */
+export async function getOnboardingProfile(accessToken: string): Promise<OnboardingProfile> {
+  return apiRequest<OnboardingProfile>({ url: onboardingEndpoints.profile.endpoint, headers: { Authorization: `Bearer ${accessToken}` } });
+}
+
 /** Save the Identity step to the logged-in user's profile. */
 export async function updateOnboardingProfile(input: UpdateOnboardingProfileInput, accessToken: string): Promise<OnboardingProfile> {
   return apiRequest<OnboardingProfile>({

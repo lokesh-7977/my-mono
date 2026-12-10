@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
 import { WEB_URL } from "@/lib/web-url";
 import Sidebar from "./sidebar";
@@ -10,8 +11,8 @@ import RoleStep from "./role-step";
 import ExperienceStep from "./experience-step";
 import CertificateStep from "./certificate-step";
 import { STEPS, STEP_METADATA } from "./onboarding-steps";
-import { IDENTITY_DEFAULTS, toProfileInput, type IdentityValues } from "./identity.schema";
-import { useCreateCertification, useCreateExperience, useCreateVendorProfile, useUpdateOnboardingProfile, useUpdateVendorExpertise } from "@/api/onboarding/onboarding.services";
+import { identityFromProfile, toProfileInput, type IdentityValues } from "./identity.schema";
+import { useCreateCertification, useCreateExperience, useCreateVendorProfile, useOnboardingProfile, useUpdateOnboardingProfile, useUpdateVendorExpertise } from "@/api/onboarding/onboarding.services";
 import { ApiError } from "@/api/service/api-handler";
 import { ROLE_DEFAULTS, type RoleValues } from "./role.schema";
 import { findRole } from "./onboarding-roles";
@@ -50,13 +51,11 @@ export function OnboardingWizard() {
     const [savedDocuments, setSavedDocuments] = useState<Record<string, string>>({});
     const [certificatesError, setCertificatesError] = useState<string | null>(null);
     const [certificatesNotice, setCertificatesNotice] = useState<string | null>(null);
-    // Kept here so values survive going Back and forward again (the API has no GET to reload them yet).
-    const [identity, setIdentity] = useState<IdentityValues>(() => {
-        const [firstName = "", ...rest] = (user.name ?? "").split(" ");
-        // The session carries only name, email and photo; the rest needs GET /api/onboarding/profile
-        // (apps/docs/checklists/onboarding/onboarding-profile-checklist.md §3).
-        return { ...IDENTITY_DEFAULTS, firstName, lastName: rest.join(" "), email: user.email, avatarUrl: user.avatarUrl ?? "" };
-    });
+    // Saved profile, to prefill the Identity step after a reload or a later visit.
+    const savedProfile = useOnboardingProfile();
+    /** What the vendor submitted in this visit; until then the step starts from the saved profile (or the session). */
+    const [identity, setIdentity] = useState<IdentityValues | null>(null);
+    const identityDefaults = identity ?? identityFromProfile(savedProfile.data, user);
     /** Steps converted to react-hook-form submit their own form; the rest still just advance. */
     const stepHasForm = ([STEPS.IDENTITY, STEPS.ROLE, STEPS.EXPERIENCE, STEPS.UPLOAD_CERTIFICATE] as number[]).includes(currentStep);
     const stepSaving =
@@ -177,10 +176,17 @@ export function OnboardingWizard() {
                     </p>
                     <div className="bg-white rounded-md max-w-226 w-full p-8 border border-border">
 
-                        {currentStep === STEPS.IDENTITY && (
+                        {currentStep === STEPS.IDENTITY && savedProfile.isPending && (
+                            <div className="flex h-60 items-center justify-center gap-2 text-sm text-foreground/60" role="status">
+                                <Loader2 className="size-4 animate-spin" />
+                                Loading your details…
+                            </div>
+                        )}
+                        {/* Mounted once the profile has loaded (or failed: then it starts from the session), so the form starts filled in. */}
+                        {currentStep === STEPS.IDENTITY && !savedProfile.isPending && (
                             <IdentityStep
                                 formId={STEP_FORM_ID}
-                                defaultValues={identity}
+                                defaultValues={identityDefaults}
                                 onSubmit={async (values) => {
                                     setIdentity(values);
                                     try {
