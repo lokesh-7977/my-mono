@@ -1,6 +1,6 @@
 # Admin portal access — backend checklist
 
-**Status:** Open.
+**Status:** Open. §2, §5, §6 and §7 implemented (2026-12-10); §3 and §4 implemented except the product decisions; §8 partly (see Resolution).
 
 **Audience:** Backend team.
 
@@ -44,17 +44,17 @@ cors({ origin: config.WEB_ORIGIN, credentials: true })
 
 **Fix.**
 
-- [ ] In `refresh()`: load the user (it already checks the session) and sign both tokens with `user.role`.
-- [ ] In `verifySession()`: sign the access token with `user.role` instead of the payload's `role`.
-- [ ] Optionally reject renewal when the user is deleted or blocked (`verifySession` already checks `isDeleted`).
-- [ ] Test: log in as a USER, approve them as a vendor, call `/api/auth/refresh`, and check that the new access token's role is `VENDOR` and `GET /api/master-trek/vendor` returns 200.
+- [x] In `refresh()`: load the user (it already checks the session) and sign both tokens with `user.role`.
+- [x] In `verifySession()`: sign the access token with `user.role` instead of the payload's `role`.
+- [x] Optionally reject renewal when the user is deleted or blocked (`verifySession` already checks `isDeleted`).
+- [x] Test: log in as a USER, approve them as a vendor, call `/api/auth/refresh`, and check that the new access token's role is `VENDOR` and `GET /api/master-trek/vendor` returns 200.
 
 ## 3. Share the login across web and admin in production
 
 **Problem.** The refresh cookie is set without a `Domain`, so it belongs to the exact host that set it. On `localhost` this already works (cookies ignore ports). In production, with web on `scoutripper.com` and admin on `admin.scoutripper.com`, each app would need its own login.
 
-- [ ] Add an optional `COOKIE_DOMAIN` env value (for example `.scoutripper.com`, unset locally).
-- [ ] Pass `domain: config.COOKIE_DOMAIN` in `setRefreshTokenCookie`, and the same `domain` in `clearRefreshTokenCookie`, or logout will not clear it.
+- [x] Add an optional `COOKIE_DOMAIN` env value (for example `.scoutripper.com`, unset locally).
+- [x] Pass `domain: config.COOKIE_DOMAIN` in `setRefreshTokenCookie`, and the same `domain` in `clearRefreshTokenCookie`, or logout will not clear it.
 - [ ] Confirm with product that web and admin will both live under `scoutripper.com`. If admin gets a different domain, shared login is not possible and admin needs its own sign-in.
 
 **Done when** logging in on `scoutripper.com` and then opening `admin.scoutripper.com` shows the user as logged in, and logging out on either logs out both.
@@ -63,17 +63,17 @@ cors({ origin: config.WEB_ORIGIN, credentials: true })
 
 **Problem.** `MasterTrek.status` is `DRAFT | ACTIVE | INACTIVE | ARCHIVED`, but none of the list queries in `apps/api/src/repositories/master-trek.repository.ts` filter on it. `getAllMasterTreksVendor` (line 221) and `getAllMasterTreksAdmin` (line 197) are the same query.
 
-- [ ] `GET /api/master-trek/public` (and `/public/slug/{slug}`, `/public/{id}`, featured, popular): return only `ACTIVE` treks.
-- [ ] `GET /api/master-trek/vendor`: return only treks a vendor can build a package on (`ACTIVE`), or accept a `status` filter. The admin "Select a Trek" screen shows "Active / Inactive" counts; say which statuses those mean and return the counts (or a `status` filter plus `total`).
-- [ ] `GET /api/master-trek` (admin): accept an optional `?status=` filter. Staff still see every status by default.
+- [x] `GET /api/master-trek/public` (and `/public/slug/{slug}`, `/public/{id}`, featured, popular): return only `ACTIVE` treks.
+- [x] `GET /api/master-trek/vendor`: return only treks a vendor can build a package on (`ACTIVE`), or accept a `status` filter. The admin "Select a Trek" screen shows "Active / Inactive" counts; say which statuses those mean and return the counts (or a `status` filter plus `total`).
+- [x] `GET /api/master-trek` (admin): accept an optional `?status=` filter. Staff still see every status by default.
 - [ ] Decide whether the vendor list should also respect the vendor's own limits (for example a maximum difficulty by vendor type), or whether `GET /api/package/creation-contexts` stays the only place for that.
 
 ## 5. Logout fails once the access token has expired
 
 **Problem.** `POST /api/auth/logout` runs `authMiddleware` (`apps/api/src/routes/auth.route.ts`), so it needs a valid access token (15 minutes, `ACCESS_TOKEN_EXPIRY`). A page left open longer than that sends an expired token: the API answers 401, the session is not revoked and the `refreshToken` cookie is not cleared. The app shows the user as logged out, but the next page load logs them back in, on web and admin alike.
 
-- [ ] Let logout identify the session from the `refreshToken` cookie (as `/auth/refresh` and `/auth/session` do), with or without a valid access token.
-- [ ] Always clear the cookie in the response, even when the session is already revoked or not found (today a missing session returns 404 before the cookie is cleared).
+- [x] Let logout identify the session from the `refreshToken` cookie (as `/auth/refresh` and `/auth/session` do), with or without a valid access token.
+- [x] Always clear the cookie in the response, even when the session is already revoked or not found (today a missing session returns 404 before the cookie is cleared).
 
 **Done when** logging out 20 minutes after loading a page clears the cookie, and a reload stays logged out.
 
@@ -81,14 +81,14 @@ cors({ origin: config.WEB_ORIGIN, credentials: true })
 
 **Problem.** `POST /api/auth/google` returns `{ name, email, avatarUrl, accessToken }` (`googleLogin` in `apps/api/src/controllers/auth.controller.ts`), although the service already has `id` and `role`. `/auth/session` and `/auth/refresh` return the full user. The admin app needs the role to route users (onboarding vs dashboard), so it calls `/auth/session` again after every Google sign-in.
 
-- [ ] Return the same user shape as `/auth/session`: `{ user: { id, name, email, role, avatarUrl }, accessToken }`, or add `id` and `role` to the current flat shape. Tell the frontend which, since `apps/web` reads the flat shape today.
+- [x] Return the same user shape as `/auth/session`: `{ user: { id, name, email, role, avatarUrl }, accessToken }`, or add `id` and `role` to the current flat shape. Tell the frontend which, since `apps/web` reads the flat shape today.
 
 ## 7. Refresh token rotation can log users out when two apps or tabs refresh together
 
 **Problem.** `POST /api/auth/refresh` issues a new refresh token and stores only its hash (`refresh()` in `apps/api/src/services/auth.service.ts`). The old token then fails `argon2.verify` with "Invalid refresh token". Web and admin share one cookie, so if two tabs or apps refresh at about the same moment, the second request carries the already-replaced token and gets a 401, and the user is logged out.
 
-- [ ] Accept the previous refresh token for a short grace period after rotation (for example 30 seconds), returning the current session instead of failing; or stop rotating on every refresh and rotate only when the token is close to expiry.
-- [ ] Keep `/auth/session` non-rotating; the frontend uses it on every page load for this reason.
+- [x] Accept the previous refresh token for a short grace period after rotation (for example 30 seconds), returning the current session instead of failing; or stop rotating on every refresh and rotate only when the token is close to expiry.
+- [x] Keep `/auth/session` non-rotating; the frontend uses it on every page load for this reason.
 
 ## 8. Image fields accept any URL instead of our uploads
 
@@ -124,3 +124,13 @@ Fields affected (`apps/api/src/validators/`):
 1. Admin auth: done on the frontend (shared session via `/auth/session`, `/login` with Google, login required for every page). `http://localhost:3001` is an Authorized JavaScript origin on the Google OAuth client.
 2. Onboarding: wire `/api/onboarding/*` (needs a login only). Images go through `/api/upload` and are sent as URLs until section 8 ships.
 3. Vendor screens: Select a Trek (`/master-trek/vendor`), the create-package steps, schedules, dashboard. These need section 2.
+
+## Resolution (backend, 2026-12-10)
+
+- **§2** `refresh()` and `verifySession()` now load the user and sign every token with `user.role`. Renewal is refused (401 "Account is disabled") when the user is deleted or not `ACTIVE`. Covered by `apps/api/src/services/auth-session.test.ts`.
+- **§3** `COOKIE_DOMAIN` (optional) is passed to both `setRefreshTokenCookie` and `clearRefreshTokenCookie`. Leave it unset locally; set `.scoutripper.com` in production once product confirms both apps live under that domain (still open above).
+- **§4** Public list, by-slug, by-id, featured and popular return only `ACTIVE` treks. `GET /master-trek/vendor` lists only `ACTIVE` treks and returns `counts: { active, inactive }`: **Active** = `ACTIVE` (a vendor can build on it), **Inactive** = `INACTIVE` (paused by staff); `DRAFT` and `ARCHIVED` are never shown to vendors. `GET /master-trek` (admin) accepts `?status=DRAFT|ACTIVE|INACTIVE|ARCHIVED` and returns `counts` for every status, computed with the same `search`. The vendor-limits question stays open.
+- **§5** `POST /auth/logout` no longer requires a valid access token. It revokes the session from the `refreshToken` cookie (or the access token's session when the cookie is unusable), always clears the cookie, and always answers 200, even when the session is already gone.
+- **§6** The flat shape is kept and gains `id` and `role`: `{ id, name, email, role, avatarUrl, accessToken }`. `apps/web` keeps working unchanged.
+- **§7** A rotated refresh token stays valid for 30 seconds (`REFRESH_GRACE_MS`). A request inside the window gets a new access token and **no** `Set-Cookie`, since the racing request already set the newest cookie. The rotation itself only applies if the stored hash is still the one verified, so two concurrent rotations cannot both win. `/auth/session` stays non-rotating. Needs `prisma db push` (new `Session.previousRefreshTokenHash`, `Session.rotatedAt`).
+- **§8** Implemented the "if URLs stay for now" variant (`services/media-ownership.service.ts`): a new URL must start with `R2_PUBLIC_URL` and match a `Media` row owned by the caller, with the field's `purpose` and status `UPLOADED`; values already stored on the entity are accepted unchanged. Applied to: onboarding `avatarUrl` (current avatar, e.g. the Google picture, is allowed), experience `imageUrls`, certification `certificateUrl`, package `galleryImages` (photos already on the package or its master trek allowed), and review `imageUrls`. **Not yet:** itinerary `imageUrls`, team `logoUrl` (purpose undecided), staff-only trek and location images, media-id fields, and attaching media for cleanup.

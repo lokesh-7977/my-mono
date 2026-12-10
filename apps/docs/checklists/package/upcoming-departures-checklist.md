@@ -1,6 +1,6 @@
 # Popular Upcoming Departures — backend checklist
 
-**Status:** Open. The frontend uses the current endpoint as is (section 6).
+**Status:** Open. 2a-2f implemented (2026-12-10); 2g waits on the product decision in §5.
 
 **Audience:** Backend team.
 
@@ -42,11 +42,11 @@ Gaps against the card:
 
 ## 3. Proposed changes
 
-- [ ] **2a, 2b:** add `masterTrek: { id, slug, name }` to each row. `masterTrekId` can stay for compatibility.
-- [ ] **2c:** add `distanceKm` (package's own, falling back to the trek's) and `maxAltitude` in metres (the trek's), the same as `GET /package/master-trek/{id}` returns.
-- [ ] **2d:** add `rating: number | null` (package average), `null` until reviews exist.
-- [ ] **2e:** add `trekLeader.hostId`, set only for approved vendors, the same rule as the package detail response.
-- [ ] **2f:** return one row per package, at its earliest open departure. `limit` then counts packages.
+- [x] **2a, 2b:** add `masterTrek: { id, slug, name }` to each row. `masterTrekId` can stay for compatibility.
+- [x] **2c:** add `distanceKm` (package's own, falling back to the trek's) and `maxAltitude` in metres (the trek's), the same as `GET /package/master-trek/{id}` returns.
+- [x] **2d:** add `rating: number | null` (package average), `null` until reviews exist.
+- [x] **2e:** add `trekLeader.hostId`, set only for approved vendors, the same rule as the package detail response.
+- [x] **2f:** return one row per package, at its earliest open departure. `limit` then counts packages.
 - [ ] **2g:** product decision, section 5.
 
 ## 4. Proposed response row
@@ -91,3 +91,7 @@ The implemented checklists moved from `apps/docs/checklists/{location,master-tre
 grep -rln "docs/checklists/\(location\|master-trek\|package\)" apps/api/src \
   | xargs sed -i 's#docs/checklists/\(location\|master-trek\|package\)#docs/checklists/done/\1#g'
 ```
+
+## Resolution (backend, 2026-12-10)
+
+2a-2f ship as in §4: one row per package at its earliest open departure, with `masterTrek`, `distanceKm`, `maxAltitude`, `rating` and `trekLeader.hostId`, paged by cursor. The §7 comment paths now point at `docs/checklists/done/…`.

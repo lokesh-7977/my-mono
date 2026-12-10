@@ -1,6 +1,6 @@
 # Location lookup for forms — backend checklist
 
-**Status:** Open.
+**Status:** Open. §1-§2 and the onboarding part of §3 implemented (2026-12-10); §3 other forms, §4 (staging data) and §5 (proposal) remain.
 
 **Audience:** Backend team.
 
@@ -23,22 +23,22 @@
 
 ## 1. Location search for pickers
 
-- [ ] Make `search` optional (list without typing, sorted by name).
-- [ ] Add filters: `type` (one or more of `COUNTRY`, `STATE`, `DISTRICT`, `SUBDISTRICT`, `URBAN_LOCAL_BODY`) and `parentId` (direct children) or `withinId` (anywhere under a location; see section 5).
-- [ ] Add pagination: a cursor (`cursor`, `nextCursor`, `hasNextPage`) like the master trek lists, keeping `limit`.
-- [ ] Return a light shape for pickers: `{ id, name, type, parentId, slug }`, or a `fields=summary` option, instead of full rows.
-- [ ] Include the parent chain names for display, for example `parents: [{ id, name, type }]` (state and district), so a result can read "Kullu, Himachal Pradesh".
+- [x] Make `search` optional (list without typing, sorted by name).
+- [x] Add filters: `type` (one or more of `COUNTRY`, `STATE`, `DISTRICT`, `SUBDISTRICT`, `URBAN_LOCAL_BODY`) and `parentId` (direct children) or `withinId` (anywhere under a location; see section 5).
+- [x] Add pagination: a cursor (`cursor`, `nextCursor`, `hasNextPage`) like the master trek lists, keeping `limit`.
+- [x] Return a light shape for pickers: `{ id, name, type, parentId, slug }`, or a `fields=summary` option, instead of full rows.
+- [x] Include the parent chain names for display, for example `parents: [{ id, name, type }]` (state and district), so a result can read "Kullu, Himachal Pradesh".
 
 **Done when** `GET /api/location?type=DISTRICT&withinId=<himachal id>&search=ku` returns Kullu with its state name, paginated, without page content.
 
 ## 2. Children endpoint
 
-- [ ] Optional `type` filter and pagination for large levels (a state can have hundreds of towns). Not needed for `COUNTRY:IN` (36 states and union territories).
+- [x] Optional `type` filter and pagination for large levels (a state can have hundreds of towns). Not needed for `COUNTRY:IN` (36 states and union territories).
 
 ## 3. Store a location id, not free text
 
-- [ ] `PATCH /api/onboarding/profile`: accept `locationId` (a state, or a district or town) alongside or instead of `state`, `city`, `country`. Validate that it exists; derive the state, district and country names from it for display.
-- [ ] Return the stored location (and its chain) on the profile, so the form can show it again.
+- [x] `PATCH /api/onboarding/profile`: accept `locationId` (a state, or a district or town) alongside or instead of `state`, `city`, `country`. Validate that it exists; derive the state, district and country names from it for display.
+- [x] Return the stored location (and its chain) on the profile, so the form can show it again.
 - [ ] Same decision for other forms that store a place (team, vendor profile), so vendors can later be filtered by region.
 
 Until this ships, the admin sends the state **name** from `/location/COUNTRY:IN/children` as `state`.
@@ -63,3 +63,9 @@ Building a breadcrumb walks `parentId` one query per level (`resolveLocationAnce
 - [ ] Optional: store `ancestors: [{ id, name, slug, type }]` too, so breadcrumbs need no extra query (rename of a state then updates its descendants).
 
 Not urgent: breadcrumbs today cost 4–6 small queries on pages cached for 5 minutes. It becomes worthwhile with the first "within region" query.
+
+## Resolution (backend, 2026-12-10)
+
+- **§1-§2** `GET /api/location` and `/{id}/children` take optional `search`, `type` (comma-separated), `parentId` / `withinId`, `cursor` and `limit` (max 20), return `{ id, name, type, parentId, slug, parents }`, and page with `nextCursor` / `hasNextPage`.
+- **§3** `PATCH /api/onboarding/profile` accepts `locationId` (400 if it doesn't exist) and fills `state`, `city` (the district or town itself) and `country` from its chain. Both `GET` and `PATCH` return `location: { id, name, type, chain }`, the chain running from the country down to the location. Team and vendor-profile locations are still a decision.
+- **§4** Data task, not code: run `pnpm exec tsx prisma/location-seed.ts` in `packages/database` against staging to load every state from the LGD CSV.
