@@ -5,6 +5,7 @@ import { ArrowRight, Award, CheckCircle2, Clock, Eye, FileText, Footprints, Load
 import { Button } from "@repo/ui/components/button";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
 import { WEB_URL } from "@/lib/web-url";
+import { useUser } from "@/lib/auth/auth-context";
 import {
     useCertifications,
     useExperiences,
@@ -17,6 +18,8 @@ import { findRole } from "../onboarding-roles";
 import { DOCUMENT_TYPES, isDocumentType } from "../certificate.config";
 import type { RoleValues } from "../role.schema";
 import { ReviewChip, ReviewSection, ReviewStat } from "./review-section";
+import { missingSections } from "./missing-sections";
+import { stepHref } from "../onboarding-steps";
 
 const yearOf = (iso: string | null) => (iso ? new Date(iso).getUTCFullYear() : null);
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -38,6 +41,7 @@ export function OnboardingReview() {
     const experiences = useExperiences();
     const documents = useCertifications();
     const submit = useSubmitOnboarding();
+    const user = useUser();
 
     const loading = profile.isPending || vendor.isPending || experiences.isPending || documents.isPending;
     const status = vendor.data?.verificationStatus;
@@ -47,13 +51,18 @@ export function OnboardingReview() {
     const state = profile.data?.location?.chain.find((place) => place.type === "STATE")?.name;
     const name = [profile.data?.firstName, profile.data?.lastName].filter(Boolean).join(" ") || profile.data?.name;
     const story = experiences.data?.[0];
+    // Checked with each step's own rules; submitting waits until nothing is missing.
+    const missing = loading ? [] : missingSections({ profile: profile.data, user, vendor: vendor.data, experiences: experiences.data, documents: documents.data });
+    const complete = missing.length === 0;
 
     return (
         <main className="flex min-h-screen flex-col bg-surface/95">
             <FocusTopbar exitHref={WEB_URL} vendorTools={false} />
             <div className="mx-auto w-full max-w-6xl p-5">
-                <nav className="mb-2 text-xs font-medium text-primary">
-                    <Link href="/onboarding" className="hover:underline">Onboarding</Link> <span className="text-foreground/40">›</span> Review
+                <nav className="mb-2 text-xs gap-2 flex font-medium text-primary">
+                    <Link href="/onboarding" className="hover:underline">Onboarding</Link>
+                    <span className="text-foreground/40">{">"}</span>
+                    <span>Review</span>
                 </nav>
                 <h2 className="text-3xl font-bold">Review &amp; Submit Profile</h2>
                 <p className="mb-6 text-base">Please review your details below. This is how your profile will appear to trekkers when they search for guides.</p>
@@ -158,19 +167,30 @@ export function OnboardingReview() {
                                         <p className="flex items-center gap-2 text-sm font-semibold"><CheckCircle2 className="size-4 text-magic-green" />What happens next?</p>
                                         <p className="mt-2 text-sm text-foreground/70">Our team will verify your certifications. You will receive an email update within <strong>24–72 hours</strong>.</p>
                                     </div>
+                                    {!complete && (
+                                        <div className="rounded-2xl border border-border bg-white p-5 text-sm">
+                                            <p className="font-semibold">Finish these before submitting</p>
+                                            <ul className="mt-2 space-y-1">
+                                                {missing.map((section) => (
+                                                    <li key={section.step}>
+                                                        <Link href={stepHref(section.step)} className="text-primary hover:underline">{section.label}</Link>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
                                     {submit.error && <p role="alert" className="text-sm text-danger-red">{submit.error.message}</p>}
                                     <Button
                                         type="button"
-                                        disabled={submit.isPending || !vendor.data}
+                                        disabled={submit.isPending || !complete}
                                         onClick={() => submit.mutate()}
                                         className="group h-11 w-full cursor-pointer"
                                     >
                                         {submit.isPending ? "Submitting…" : "Submit for Review"}
                                         <ArrowRight className="size-4 stroke-3 transition-all duration-150 ease-out group-hover:translate-x-1" />
                                     </Button>
-                                    {!vendor.data && <p className="text-center text-xs text-foreground/60">Choose your role before submitting.</p>}
-                                    {/* Everything is already saved step by step. */}
-                                    <Link href={WEB_URL} className="block text-center text-sm font-medium hover:underline">Save &amp; Complete Later</Link>
+                                    {/* Only while something is missing: everything is already saved step by step. */}
+                                    {!complete && <Link href={WEB_URL} className="block text-center text-sm font-medium hover:underline">Save &amp; Complete Later</Link>}
                                 </>
                             )}
                             <p className="flex items-center justify-center gap-1.5 text-xs text-foreground/50"><Lock className="size-3" />Your data is encrypted &amp; secure</p>

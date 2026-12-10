@@ -44,7 +44,7 @@ export const IDENTITY_DEFAULTS: IdentityValues = {
 };
 
 /** Fallbacks from the session, for a vendor who has saved nothing yet. */
-interface SessionUser {
+export interface SessionUser {
   name: string | null;
   email: string;
   avatarUrl: string | null;
