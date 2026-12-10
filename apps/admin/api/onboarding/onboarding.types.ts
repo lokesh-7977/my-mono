@@ -128,7 +128,7 @@ export interface Experience {
 export interface CreateCertificationInput {
   title: string;
   issuingOrganization: string;
-  /** Optional until the client decides whether to collect it (onboarding-profile-checklist.md §6). */
+  /** Optional until the client decides whether to collect it (onboarding-profile-checklist.md §3). */
   certificateNumber?: string;
   certificateUrl: string;
   /** ISO datetime. */

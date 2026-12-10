@@ -73,7 +73,7 @@ export function withRequiredDocuments(values: CertificateValues, role: VendorTyp
 /**
  * One document → POST /onboarding/certifications body. Year of issue becomes
  * 1 January of that year (UTC). certificateNumber is left out until the client
- * decides on it (onboarding-profile-checklist.md §6).
+ * decides on it (onboarding-profile-checklist.md §3).
  */
 export function toCertificationInput(doc: DocumentValues): CreateCertificationInput {
   return {
