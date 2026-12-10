@@ -1,3 +1,5 @@
+import { tablePage, type TableQuery } from "../utils/table-page.js";
+import { cursorPage } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
 import {
   mostPopularPackageIds,
@@ -47,7 +49,7 @@ import {
   updatePackageSchedule,
   updatePackageScheduleType,
 } from "../repositories/package.repository.js";
-import type { AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
+import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
 import { DIFFICULTY_RANK, VENDOR_CAPABILITY } from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
@@ -256,6 +258,7 @@ export const getPackageItineraryService = async (
 export const getPackageRoutesService = async (
   userId: string,
   packageId: string,
+  query: TableQuery,
 ): Promise<GetPackageRoutesResponse> => {
   const existingPackage =
     await findPackageById(packageId);
@@ -276,6 +279,7 @@ export const getPackageRoutesService = async (
 
   const routes = await findMasterTrekRoutes(
     existingPackage.masterTrekId,
+    query,
   );
 
   return routes;
@@ -646,6 +650,7 @@ if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
 export const getPackageSchedulesService = async (
   userId: string,
   packageId: string,
+  query: TableQuery,
 ): Promise<GetPackageSchedulesResponse> => {
   const existingPackage =
     await findPackageById(packageId);
@@ -665,7 +670,7 @@ export const getPackageSchedulesService = async (
   }
 
   const schedules =
-    await findPackageSchedules(packageId);
+    await findPackageSchedules(packageId, query);
 
   const now = new Date();
 
@@ -1290,10 +1295,13 @@ export const getMyActivitiesService = async (
     };
   });
 
+  const { items: pageItems, nextCursor, hasNextPage } = tablePage(items, query.limit);
   return {
-    items,
+    items: pageItems,
 
     pagination: {
+      nextCursor,
+      hasNextPage,
       page: query.page,
       limit: query.limit,
       total,
@@ -1410,10 +1418,13 @@ export const searchPublicPackagesService = async (
     },
   );
 
+  const { items: pageItems, nextCursor, hasNextPage } = tablePage(items, query.limit);
   return {
-    items,
+    items: pageItems,
 
     pagination: {
+      nextCursor,
+      hasNextPage,
       page: query.page,
       limit: query.limit,
       total,
@@ -1609,8 +1620,7 @@ export const getPackagesByLocationService = async (
   const { packages, total } =
     await findPublicPackagesByLocationIds(
       locationIds,
-      page,
-      limit,
+      query,
     );
 
     const getScheduleDisplayPrice = (schedule: {
@@ -1694,10 +1704,13 @@ export const getPackagesByLocationService = async (
     };
   });
 
+  const { items: pageItems, nextCursor, hasNextPage } = tablePage(items, query.limit);
   return {
-    items,
+    items: pageItems,
 
     pagination: {
+      nextCursor,
+      hasNextPage,
       page,
       limit,
       total,
@@ -1707,61 +1720,45 @@ export const getPackagesByLocationService = async (
 };
 
 
-export const getUpcomingDeparturesService = async (
-  limit: number,
-) => {
-  const schedules =
-    await findUpcomingDepartures(limit);
-
-  return schedules.map((schedule) => ({
-    scheduleId: schedule.id,
-
-    packageId: schedule.package.id,
-      packageTitle: schedule.package.title,
-
-    masterTrekId:
-      schedule.package.masterTrek.id,
-
-    title:
-      schedule.package.title ??
-      schedule.package.masterTrek.name,
-
-    image:
-      schedule.package.galleryImages[0] ??
-      schedule.package.masterTrek.coverImageUrl ??
-      null,
-
-    location: schedule.package.location,
-
-    difficulty:
-      schedule.package.difficulty,
-
-    durationDays:
-      schedule.package.durationDays,
-
-    startDate: schedule.startDate,
-    endDate: schedule.endDate,
-
-   price: schedule.price,
-adultPrice: schedule.adultPrice,
-childPrice: schedule.childPrice,
-currency: schedule.currency,
-
-    availableSeats:
-      schedule.availableSeats,
-
-    maxParticipants:
-      schedule.maxParticipants,
-
-    trekLeader: {
-      id: schedule.package.createdBy.id,
-      name: schedule.package.createdBy.name,
-      avatarUrl:
-        schedule.package.createdBy.avatarUrl,
-    },
-  }));
+export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuery) => {
+  const schedules = await findUpcomingDepartures(query);
+  const rows = schedules.map((schedule) => {
+    const pkg = schedule.package;
+    const trek = pkg.masterTrek;
+    const guide = pkg.createdBy;
+    const ratingSum = pkg.reviews.reduce((sum, review) => sum + review.rating, 0);
+    return {
+      scheduleId: schedule.id,
+      packageId: pkg.id,
+      packageTitle: pkg.title,
+      masterTrekId: trek.id,
+      masterTrek: { id: trek.id, slug: trek.slug, name: trek.name },
+      title: pkg.title ?? trek.name,
+      image: pkg.galleryImages[0] ?? trek.coverImageUrl ?? null,
+      location: pkg.location,
+      difficulty: pkg.difficulty,
+      durationDays: pkg.durationDays,
+      distanceKm: pkg.distanceKm ?? trek.distanceKm,
+      maxAltitude: trek.maxAltitude,
+      rating: pkg.reviews.length ? Math.round(ratingSum * 10 / pkg.reviews.length) / 10 : null,
+      startDate: schedule.startDate,
+      endDate: schedule.endDate,
+      price: schedule.price,
+      adultPrice: schedule.adultPrice,
+      childPrice: schedule.childPrice,
+      currency: schedule.currency,
+      availableSeats: schedule.availableSeats,
+      maxParticipants: schedule.maxParticipants,
+      trekLeader: {
+        id: guide.id,
+        name: guide.name,
+        avatarUrl: guide.avatarUrl,
+        hostId: guide.vendorProfile?.verificationStatus === "APPROVED" ? guide.vendorProfile.id : null,
+      },
+    };
+  });
+  return cursorPage(rows, query.limit, (row) => ({ key: row.startDate.toISOString(), id: row.packageId }));
 };
-
 
 export const getPackageCreationContextsService = async (
   userId: string,

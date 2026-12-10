@@ -1,6 +1,8 @@
+import { ScheduleStatus } from "@mono/database";
+import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import type { MasterTrek, ScheduleType } from "@mono/database";
 import { uuidv7 } from "uuidv7";
-import type { AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
+import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
 import { toPaise } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 
@@ -201,12 +203,16 @@ export const findMasterTrekItinerary = async (
 
 export const findMasterTrekRoutes = async (
   masterTrekId: string,
+  query: TableQuery,
 ) => {
   return prisma.trekRoute.findMany({
     where: {
       masterTrekId,
+      ...(query.search && { OR: [{ name: textMatch(query.search) }, { startPoint: textMatch(query.search) }, { endPoint: textMatch(query.search) }] }),
     },
 
+    ...tableWindow(query),
+    orderBy: [{ name: "asc" }, { id: "asc" }],
     select: {
       id: true,
       name: true,
@@ -599,15 +605,17 @@ currency: input.currency ?? "INR",
 
 export const findPackageSchedules = async (
   packageId: string,
+  query: TableQuery,
 ) => {
+  const status = Object.values(ScheduleStatus).find((value) => value === query.search?.toUpperCase());
   return prisma.packageSchedule.findMany({
     where: {
       packageId,
+      ...(query.search && { OR: [{ id: textMatch(query.search) }, ...(status ? [{ status }] : [])] }),
     },
 
-    orderBy: {
-      startDate: "asc",
-    },
+    ...tableWindow(query),
+    orderBy: [{ startDate: "asc" }, { id: "asc" }],
   });
 };
 
@@ -872,7 +880,7 @@ export const findVendorPackages = async (
   userId: string,
   query: GetMyActivitiesQuery,
 ) => {
-  const skip = (query.page - 1) * query.limit;
+  const direction = query.sortBy === "oldest" ? "asc" : "desc";
 
   const where = {
     createdByUserId: userId,
@@ -922,15 +930,8 @@ export const findVendorPackages = async (
         },
       },
 
-      orderBy: {
-        createdAt:
-          query.sortBy === "oldest"
-            ? "asc"
-            : "desc",
-      },
-
-      skip,
-      take: query.limit,
+      orderBy: [{ createdAt: direction }, { id: direction }],
+      ...tableWindow(query),
     }),
 
     prisma.package.count({
@@ -957,11 +958,8 @@ export const searchPublicPackages = async (
     maxPrice,
     minDuration,
     maxDuration,
-    page,
-    limit,
   } = query;
 
-  const skip = (page - 1) * limit;
 
   const priceFilter =
     minPrice !== undefined || maxPrice !== undefined
@@ -1117,12 +1115,9 @@ export const searchPublicPackages = async (
         },
       },
 
-      skip,
-      take: limit,
+      ...tableWindow(query),
 
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
 
     prisma.package.count({
@@ -1307,14 +1302,14 @@ export const findPublicPackageDetail = async (
 
 export const findPublicPackagesByLocationIds = async (
   locationIds: string[],
-  page: number,
-  limit: number,
+  query: TableQuery & { page: number },
 ) => {
   const now = new Date();
 
   const where = {
     status: "PUBLISHED" as const,
     visibility: "PUBLIC" as const,
+    ...(query.search && { OR: [{ title: textMatch(query.search) }, { masterTrek: { name: textMatch(query.search) } }] }),
 
     locationId: {
       in: locationIds,
@@ -1325,12 +1320,9 @@ export const findPublicPackagesByLocationIds = async (
     prisma.package.findMany({
       where,
 
-      skip: (page - 1) * limit,
-      take: limit,
+      ...tableWindow(query),
 
-      orderBy: {
-        createdAt: "desc",
-      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 
       select: {
         id: true,
@@ -1394,7 +1386,7 @@ export const findPublicPackagesByLocationIds = async (
 export const findLocationAndDescendantIds = async (
   locationId: string,
 ): Promise<string[]> => {
-  const locationIds: string[] = [locationId];
+  const locationIds = new Set([locationId]);
   let currentLevelIds: string[] = [locationId];
 
   while (currentLevelIds.length > 0) {
@@ -1409,55 +1401,68 @@ export const findLocationAndDescendantIds = async (
       },
     });
 
-    const childIds = children.map((location) => location.id);
+    const childIds = children.map((location) => location.id).filter((id) => !locationIds.has(id));
 
     if (childIds.length === 0) {
       break;
     }
 
-    locationIds.push(...childIds);
+    for (const id of childIds) locationIds.add(id);
     currentLevelIds = childIds;
   }
 
-  return locationIds;
+  return [...locationIds];
 };
 
 
-export const findUpcomingDepartures = async (
-  limit: number,
-) => {
+export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => {
+  const nameFilter = { contains: query.search, mode: "insensitive" as const };
+  const where = {
+    status: "OPEN" as const,
+    startDate: { gte: new Date() },
+    availableSeats: { gt: 0 },
+    package: {
+      status: "PUBLISHED" as const,
+      visibility: "PUBLIC" as const,
+      masterTrek: { status: "ACTIVE" as const },
+      ...(query.search && { OR: [
+        { title: nameFilter },
+        { masterTrek: { name: nameFilter } },
+        { location: { name: nameFilter } },
+      ] }),
+    },
+  };
+
+  // Page the earliest eligible date per package, so later schedules cannot
+  // reintroduce a package that was already returned on an earlier page.
+  const cursorDate = query.cursor && new Date(query.cursor.key);
+  const groups = await prisma.packageSchedule.groupBy({
+    by: ["packageId"],
+    where,
+    _min: { startDate: true },
+    ...(query.cursor && { having: { OR: [
+      { startDate: { _min: { gt: cursorDate } } },
+      { startDate: { _min: { equals: cursorDate } }, packageId: { gt: query.cursor.id } },
+    ] } }),
+    orderBy: [{ _min: { startDate: "asc" } }, { packageId: "asc" }],
+    take: query.limit + 1,
+  });
+  if (!groups.length) return [];
+
   return prisma.packageSchedule.findMany({
-    where: {
-      status: "OPEN",
-
-      startDate: {
-        gte: new Date(),
-      },
-
-      availableSeats: {
-        gt: 0,
-      },
-
-      package: {
-        status: "PUBLISHED",
-        visibility: "PUBLIC",
-      },
-    },
-
-    orderBy: {
-      startDate: "asc",
-    },
-
-    take: limit,
-
+    where: { ...where, OR: groups.map((group) => ({
+      packageId: group.packageId, startDate: group._min!.startDate!,
+    })) },
+    distinct: ["packageId"],
+    orderBy: [{ startDate: "asc" }, { packageId: "asc" }, { id: "asc" }],
     select: {
       id: true,
       startDate: true,
       endDate: true,
       price: true,
-adultPrice: true,
-childPrice: true,
-currency: true,
+      adultPrice: true,
+      childPrice: true,
+      currency: true,
       availableSeats: true,
       maxParticipants: true,
 
@@ -1468,6 +1473,8 @@ currency: true,
           galleryImages: true,
           difficulty: true,
           durationDays: true,
+          distanceKm: true,
+          reviews: { select: { rating: true } },
 
           location: {
             select: {
@@ -1481,6 +1488,7 @@ currency: true,
               id: true,
               name: true,
               avatarUrl: true,
+              vendorProfile: { select: { id: true, verificationStatus: true } },
             },
           },
 
@@ -1489,6 +1497,9 @@ currency: true,
               id: true,
               name: true,
               coverImageUrl: true,
+              slug: true,
+              distanceKm: true,
+              maxAltitude: true,
             },
           },
         },

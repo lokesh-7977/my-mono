@@ -1,3 +1,4 @@
+import { tableWindow, textMatch } from "../utils/table-page.js";
 import { uuidv7 } from "uuidv7";
 import type { CreateReviewRepoInput, CreateReviewResponse, UpdateReviewInput, UpdateReviewResponse } from "../types/review.js";
 import { prisma } from "../utils/prisma.js";
@@ -27,15 +28,17 @@ const findReviews = async (
   limit: number,
   page: number,
   rating?: number,
+  cursor?: string,
+  search?: string,
 ) => {
   return prisma.review.findMany({
     where: {
       ...where,
       ...(rating && { rating }),
+      ...(search && { OR: [{ title: textMatch(search) }, { comment: textMatch(search) }, { user: { name: textMatch(search) } }] }),
     },
-    take: limit + 1,
-    skip: (page - 1) * limit,
-    orderBy: { createdAt: "desc" },
+    ...tableWindow({ limit, page, cursor }),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: reviewSelect,
   });
 };
@@ -264,8 +267,10 @@ export const findReviewsByPackageId = (
   limit: number,
   page: number,
   rating?: number,
+  cursor?: string,
+  search?: string,
 ) =>{
-  return findReviews({ packageId }, limit, page, rating);
+  return findReviews({ packageId }, limit, page, rating, cursor, search);
 } 
 
 export const findReviewsByVendorId = (
@@ -273,7 +278,9 @@ export const findReviewsByVendorId = (
   limit: number,
   page: number,
   rating?: number,
-) => findReviews({ package: { createdByUserId: vendorId } }, limit, page, rating);
+  cursor?: string,
+  search?: string,
+) => findReviews({ package: { createdByUserId: vendorId } }, limit, page, rating, cursor, search);
 
 
 export const findReviewSummaryByVendorId = (vendorId: string) =>
@@ -285,7 +292,9 @@ export const findReviewsByTeamId = (
   limit: number,
   page: number,
   rating?: number,
-) => findReviews({ package: { teamId } }, limit, page, rating);
+  cursor?: string,
+  search?: string,
+) => findReviews({ package: { teamId } }, limit, page, rating, cursor, search);
 
 export const findReviewSummaryByTeamId = (teamId: string) =>
   getSummary({ package: { teamId } });

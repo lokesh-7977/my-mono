@@ -55,7 +55,17 @@ describe("tag routes", () => {
   it("lists active tags publicly, with filters", async () => {
     const res = await tagRoutes.request("/?assignable=true");
     expect(res.status).toBe(200);
-    expect(Tags.listTagsService).toHaveBeenCalledWith({ assignable: true });
+    expect(Tags.listTagsService).toHaveBeenCalledWith({ assignable: true, limit: 20 });
+  });
+
+  it("returns a continuation from the last visible tag", async () => {
+    const rows = ["a", "b", "c"].map((id) => ({
+      id, slug: id, label: id, kind: "VENDOR" as const, vendorAssignable: true, isActive: true, sortOrder: 0,
+    }));
+    vi.mocked(Tags.listTagsService).mockResolvedValueOnce(rows);
+    const response = await tagRoutes.request("/?search=camp&limit=2&cursor=previous");
+    expect(Tags.listTagsService).toHaveBeenCalledWith({ search: "camp", limit: 2, cursor: "previous" });
+    expect(await response.json()).toMatchObject({ data: rows.slice(0, 2), nextCursor: "b", hasNextPage: true });
   });
 
   it("lets admins create tags and blocks vendors", async () => {

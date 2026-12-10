@@ -1,3 +1,4 @@
+import { sendTablePage, type TableQuery } from "../utils/table-page.js";
 import { checkEnquiryRateLimit } from "../utils/enquiry-rate-limit.js";
 import * as PackageEnquiryService from "../services/package-enquiry.service.js";
 import type { CreatePackageEnquiryInput } from "../types/package-enquiry.js";
@@ -191,10 +192,12 @@ export const getPackageRoutes = async (
       ).send(c);
     }
 
+    const query = c.req.valid("query" as never) as TableQuery;
     const result =
       await getPackageRoutesService(
         userId,
         packageId,
+        query,
       );
 
     logger.info(
@@ -202,11 +205,7 @@ export const getPackageRoutes = async (
       "Package routes fetched successfully",
     );
 
-    return ApiResponse.success(
-      "Package routes fetched successfully",
-      result,
-      200,
-    ).send(c);
+    return sendTablePage(c, "Package routes fetched successfully", result, query.limit);
   } catch (error) {
     logger.error(
       { error },
@@ -578,10 +577,12 @@ export const getPackageSchedulesController = async (
       ).send(c);
     }
 
+    const query = c.req.valid("query" as never) as TableQuery;
     const result =
       await getPackageSchedulesService(
         userId,
         packageId,
+        query,
       );
 
     logger.info(
@@ -589,11 +590,7 @@ export const getPackageSchedulesController = async (
       "Package schedules fetched successfully",
     );
 
-    return ApiResponse.success(
-      "Package schedules fetched successfully",
-      result,
-      200,
-    ).send(c);
+    return sendTablePage(c, "Package schedules fetched successfully", result, query.limit);
   } catch (error) {
     logger.error(
       { error },
@@ -1206,21 +1203,11 @@ export const getUpcomingDeparturesController = async (
     const query =
       c.req.valid("query" as never) as UpcomingDeparturesQuery;
 
-    const result =
-      await getUpcomingDeparturesService(
-        query.limit,
-      );
-
-    logger.info(
-      { limit: query.limit },
-      "Upcoming departures fetched successfully",
-    );
-
-    return ApiResponse.success(
-      "Upcoming departures fetched successfully",
-      result,
-      200,
-    ).send(c);
+    const { items, nextCursor, hasNextPage } = await getUpcomingDeparturesService(query);
+    return c.json({
+      ...ApiResponse.success("Upcoming departures fetched successfully", items).toJSON(),
+      nextCursor, hasNextPage,
+    });
   } catch (error) {
     logger.error(
       { error },

@@ -1,3 +1,5 @@
+import { TableQuerySchema } from "../utils/table-page.js";
+import { pageQuery } from "../utils/cursor-page.js";
 import { z } from "@hono/zod-openapi";
 import { isWholePaise } from "../utils/money.js";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
@@ -483,13 +485,7 @@ export const BulkCancelPackageSchedulesSchema = z.object({
 });
 
 
-export const GetMyActivitiesQuerySchema = z.object({
-  search: z
-    .string()
-    .optional()
-    .openapi({
-      example: "Hampta",
-    }),
+export const GetMyActivitiesQuerySchema = TableQuerySchema.extend({
 
   status: z
     .enum(["DRAFT", "PUBLISHED", "INACTIVE", "CANCELLED"])
@@ -516,27 +512,10 @@ export const GetMyActivitiesQuerySchema = z.object({
       example: 1,
     }),
 
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(10)
-    .openapi({
-      example: 10,
-    }),
 });
 
 
-export const SearchPackagesQuerySchema = z.object({
-  search: z
-    .string()
-    .min(1)
-    .optional()
-    .openapi({
-      example: "Triund",
-    }),
+export const SearchPackagesQuerySchema = TableQuerySchema.extend({
 
   difficulty: z
     .nativeEnum(Difficulty)
@@ -603,16 +582,6 @@ export const SearchPackagesQuerySchema = z.object({
       example: 1,
     }),
 
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(12)
-    .openapi({
-      example: 12,
-    }),
 }).superRefine((query, context) => {
   if (
     query.minPrice !== undefined &&
@@ -650,7 +619,7 @@ export const PublicPackageDetailParamSchema = z.object({
 });
 
 
-export const LocationPackagesQuerySchema = z.object({
+export const LocationPackagesQuerySchema = TableQuerySchema.extend({
   page: z.coerce
     .number()
     .int()
@@ -659,14 +628,6 @@ export const LocationPackagesQuerySchema = z.object({
     .default(1)
     .openapi({ example: 1 }),
 
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(12)
-    .openapi({ example: 12 }),
 });
 
 export const LocationIdParamSchema = z.object({
@@ -676,19 +637,7 @@ export const LocationIdParamSchema = z.object({
 });
 
 
-export const UpcomingDeparturesQuerySchema = z.object({
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(20)
-    .optional()
-    .default(8)
-    .openapi({
-      example: 8,
-    }),
-});
-
+export const UpcomingDeparturesQuerySchema = pageQuery(z.string().datetime());
 
 export const CompletePackageScheduleParamsSchema = z.object({
   packageId: z.string().min(1, "Package ID is required").openapi({
@@ -713,7 +662,7 @@ export const TrekPackagesParamSchema = z.object({
     }),
 });
 
-export const TrekPackagesQuerySchema = z.object({
+export const TrekPackagesQuerySchema = TableQuerySchema.extend({
   difficulty: z.nativeEnum(Difficulty).optional(),
   startDate: z.coerce.date().optional().openapi({
     description: "Only packages with a departure on or after this date.",
@@ -728,7 +677,6 @@ export const TrekPackagesQuerySchema = z.object({
   minDuration: z.coerce.number().int().min(1).optional(),
   maxDuration: z.coerce.number().int().min(1).optional(),
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(12),
   minRating: z.coerce.number().min(1).max(5).optional().openapi({
     description: "Minimum average review rating (1-5). Packages without reviews are excluded when set.",
     example: 4,

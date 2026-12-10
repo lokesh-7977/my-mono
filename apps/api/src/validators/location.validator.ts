@@ -1,25 +1,16 @@
 import { z } from "@hono/zod-openapi";
 
-export const SearchLocationQuerySchema = z.object({
-  search: z
-    .string()
-    .min(1, "Search query is required")
-    .openapi({
-      example: "Dharamshala",
-      description: "Location name to search",
-    }),
+import { LocationType } from "@mono/database";
+import { pageQuery } from "../utils/cursor-page.js";
 
-  limit: z.coerce
-    .number()
-    .min(1)
-    .max(50)
-    .optional()
-    .openapi({
-      example: 10,
-      description: "Maximum number of location results to return",
-    }),
+const types = z.enum(LocationType);
+export const SearchLocationQuerySchema = pageQuery(z.string().min(1)).extend({
+  type: z.string().transform((input) => input.split(",").map((part) => part.trim()))
+    .pipe(z.array(types)).optional().openapi({ description: "Comma-separated location types" }),
+  parentId: z.string().trim().min(1).optional(),
+  withinId: z.string().trim().min(1).optional(),
 });
-
+export type LocationSearch = z.infer<typeof SearchLocationQuerySchema>;
 
 export const LocationIdParamSchema = z.object({
   id: z
@@ -57,6 +48,7 @@ const LocationGeneralInfoSchema = z.object({
 
 /** All fields optional; send null to clear a text field. */
 export const UpdateLocationContentSchema = z.object({
+  name: z.string().trim().min(1).max(200).optional().openapi({ description: "Display name used in location breadcrumbs" }),
   slug: z
     .string()
     .trim()

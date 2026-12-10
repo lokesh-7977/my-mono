@@ -1,3 +1,4 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
 import {
@@ -237,6 +238,7 @@ PackageRoutes.openapi(
     ],
 
     request: {
+      query: TableQuerySchema,
       params: GetPackageRoutesParamsSchema,
     },
 
@@ -244,7 +246,7 @@ PackageRoutes.openapi(
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:
@@ -1056,6 +1058,7 @@ PackageRoutes.openapi(
     ],
 
     request: {
+      query: TableQuerySchema,
       params: z.object({
         id: z
           .string()
@@ -1071,7 +1074,7 @@ PackageRoutes.openapi(
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:
@@ -2189,7 +2192,8 @@ PackageRoutes.openapi(
     method: "get",
     path: "/upcoming-departures",
     tags: ["Package"],
-    summary: "Get popular upcoming departures",
+    summary: "Get upcoming departures by earliest available date per package",
+    description: "Search package title, trek name, or location. Returns at most 20 packages. Pass nextCursor as cursor with the same search to continue.",
 
     request: {
       query: UpcomingDeparturesQuerySchema,
@@ -2199,7 +2203,7 @@ PackageRoutes.openapi(
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:

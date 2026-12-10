@@ -1,3 +1,4 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { acceptTeamInvitationController, createTeam, getMyTeamInvitationsController, getTeamBookingsController, getTeamDashboardController, getTeamDetailsController, getTeamMembersController, getTeamPublicProfileController, inviteTeamVendorController, inviteVendorOnboardingController, rejectTeamInvitationController, searchTeamVendorsController, updateTeamController } from "../controllers/team.controller.js";
 import { authMiddleware, requireRole } from "../middlewares/auth.middleware.js";
@@ -110,7 +111,7 @@ teamRoutes.openapi(
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description: "Vendors fetched successfully",
@@ -385,11 +386,12 @@ teamRoutes.openapi(
       },
     ],
 
+    request: { query: TableQuerySchema },
     responses: {
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:
@@ -624,6 +626,7 @@ teamRoutes.openapi(
     ],
 
     request: {
+      query: TableQuerySchema,
       params: TeamIdParamSchema,
     },
 
@@ -631,7 +634,7 @@ teamRoutes.openapi(
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:

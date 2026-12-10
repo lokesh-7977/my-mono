@@ -1,3 +1,4 @@
+import { sendTablePage, type TableQuery } from "../utils/table-page.js";
 import type { Context } from "hono";
 import * as AdminVendorService from "../services/admin-vendor.service.js";
 import ApiResponse from "../utils/api-response.js";
@@ -8,16 +9,12 @@ export const getPendingVendorApplications = async (
   c: Context,
 ): Promise<Response> => {
   try {
-    const result =
-      await AdminVendorService.getPendingVendorApplicationsService();
+    const query = c.req.valid("query" as never) as TableQuery;
+    const result = await AdminVendorService.getPendingVendorApplicationsService(query);
 
     logger.info("Pending vendor applications fetched successfully");
 
-    return ApiResponse.success(
-      "Pending vendor applications fetched successfully",
-      result,
-      200,
-    ).send(c);
+    return sendTablePage(c, "Pending vendor applications fetched successfully", result, query.limit);
   } catch (error) {
     logger.error(
       { error },

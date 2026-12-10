@@ -86,7 +86,7 @@ const compareNullable = (a: number | null, b: number | null, direction: 1 | -1) 
 
 type Sortable = { card: TrekPackageCard; createdAt: Date };
 
-const newestFirst = (a: Sortable, b: Sortable) => b.createdAt.getTime() - a.createdAt.getTime();
+const newestFirst = (a: Sortable, b: Sortable) => b.createdAt.getTime() - a.createdAt.getTime() || a.card.id.localeCompare(b.card.id);
 
 const SORTERS: Record<TrekPackagesQuery["sort"], (a: Sortable, b: Sortable) => number> = {
   bookings_desc: (a, b) => b.card.bookingCount - a.card.bookingCount || newestFirst(a, b),
@@ -116,7 +116,7 @@ export const listTrekPackagesService = async (
   }
 
   const [rows, { byPackage }] = await Promise.all([
-    findTrekPackageRows(masterTrekId),
+    findTrekPackageRows(masterTrekId, undefined, query.search),
     getBookingCounts(),
   ]);
 
@@ -143,7 +143,10 @@ export const listTrekPackagesService = async (
     })
     .sort(SORTERS[query.sort]);
 
-  const start = (query.page - 1) * query.limit;
+  const cursorIndex = query.cursor ? items.findIndex(({ card }) => card.id === query.cursor) : -1;
+  const start = query.cursor
+    ? (cursorIndex === -1 ? items.length : cursorIndex + 1)
+    : (query.page - 1) * query.limit;
   const packages = items.slice(start, start + query.limit).map((item) => item.card);
 
   return {
@@ -151,6 +154,7 @@ export const listTrekPackagesService = async (
     total: items.length,
     page: query.page,
     limit: query.limit,
+    nextCursor: start + query.limit < items.length ? packages[packages.length - 1]!.id : null,
     hasNextPage: start + query.limit < items.length,
   };
 };

@@ -54,8 +54,8 @@ describe("tag management (admin)", () => {
 
   it("lists active tags, optionally only vendor-assignable ones", async () => {
     vi.mocked(Repo.findActiveTags).mockResolvedValue([] as never);
-    await listTagsService({ assignable: true });
-    expect(Repo.findActiveTags).toHaveBeenCalledWith({ assignable: true });
+    await listTagsService({ assignable: true, limit: 20 });
+    expect(Repo.findActiveTags).toHaveBeenCalledWith({ assignable: true, limit: 20 });
   });
 });
 

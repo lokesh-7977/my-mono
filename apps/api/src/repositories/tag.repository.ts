@@ -1,3 +1,4 @@
+import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { uuidv7 } from "uuidv7";
 import type { Tag, TagKind } from "@mono/database";
 import { prisma } from "../utils/prisma.js";
@@ -12,14 +13,16 @@ const tagSelect = {
   sortOrder: true,
 } as const;
 
-export const findActiveTags = async (filter: { kind?: TagKind; assignable?: boolean }) => {
+export const findActiveTags = async (filter: TableQuery & { kind?: TagKind; assignable?: boolean }): Promise<Pick<Tag, keyof typeof tagSelect>[]> => {
   return prisma.tag.findMany({
     where: {
       isActive: true,
+      ...(filter.search && { OR: [{ label: textMatch(filter.search) }, { slug: textMatch(filter.search) }] }),
       ...(filter.kind && { kind: filter.kind }),
       ...(filter.assignable !== undefined && { vendorAssignable: filter.assignable }),
     },
-    orderBy: [{ sortOrder: "asc" }, { label: "asc" }],
+    ...tableWindow(filter),
+    orderBy: [{ sortOrder: "asc" }, { label: "asc" }, { id: "asc" }],
     select: tagSelect,
   });
 };

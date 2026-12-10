@@ -17,17 +17,20 @@ vi.mock("../services/payment.service.js", () => ({
 vi.mock("../repositories/package.repository.js");
 vi.mock("../repositories/master-trek.repository.js");
 
-const { getLocationChildren } = await import("../repositories/location.repository.js");
+const { searchLocations } = await import("../repositories/location.repository.js");
 const { razorpayWebhookController } = await import("./payment.controller.js");
 const PackageRepo = await import("../repositories/package.repository.js");
 const { getUpcomingDeparturesService } = await import("../services/package.service.js");
 
 describe("#6 location children", () => {
   it("selects createdAt and updatedAt", async () => {
-    await getLocationChildren("DIST:12");
+    await searchLocations({ parentId: "DIST:12", limit: 20 });
 
     expect(locationFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { parentId: "DIST:12" },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: 21,
         select: expect.objectContaining({ createdAt: true, updatedAt: true }),
       }),
     );
@@ -63,14 +66,19 @@ describe("#63 upcoming departures", () => {
           location: null,
           difficulty: "EASY",
           durationDays: 5,
-          masterTrek: { id: "m1", name: "Hampta", coverImageUrl: null, difficulty: "EASY", durationDays: 5 },
-          createdBy: { id: "v1", name: "V", avatarUrl: null },
+          distanceKm: null,
+          reviews: [{ rating: 5 }, { rating: 4 }],
+          masterTrek: { distanceKm: 28, maxAltitude: 4200, slug: "hampta", id: "m1", name: "Hampta", coverImageUrl: null, difficulty: "EASY", durationDays: 5 },
+          createdBy: { vendorProfile: { id: "h1", verificationStatus: "APPROVED" }, id: "v1", name: "V", avatarUrl: null },
         },
       },
     ] as never);
 
-    const [first] = (await getUpcomingDeparturesService(10)) as Array<Record<string, unknown>>;
+    const { items: [first] } = await getUpcomingDeparturesService({ limit: 20 });
 
-    expect(first).toMatchObject({ scheduleId: "s1", packageId: "p1", packageTitle: "Hampta Pass" });
+    expect(first).toMatchObject({ scheduleId: "s1", packageId: "p1", packageTitle: "Hampta Pass",
+      masterTrek: { id: "m1", slug: "hampta", name: "Hampta" },
+      distanceKm: 28, maxAltitude: 4200, rating: 4.5, trekLeader: { hostId: "h1" },
+    });
   });
 });

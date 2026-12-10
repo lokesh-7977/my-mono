@@ -1,3 +1,4 @@
+import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { prisma } from "../utils/prisma.js";
 import type {
   PendingVendorApplicationResponse,
@@ -6,12 +7,13 @@ import type {
   VendorReviewResponse,
 } from "../types/index.js";
 
-export const getPendingVendorApplications = async (): Promise<
+export const getPendingVendorApplications = async (query: TableQuery): Promise<
   PendingVendorApplicationResponse[]
 > => {
   return prisma.vendorProfile.findMany({
     where: {
       verificationStatus: "PENDING",
+      ...(query.search && { user: { OR: [{ name: textMatch(query.search) }, { email: textMatch(query.search) }] } }),
     },
     select: {
       id: true,
@@ -29,9 +31,8 @@ export const getPendingVendorApplications = async (): Promise<
         },
       },
     },
-    orderBy: {
-      submittedAt: "asc",
-    },
+    ...tableWindow(query),
+    orderBy: [{ submittedAt: "asc" }, { id: "asc" }],
   });
 };
 

@@ -1,3 +1,4 @@
+import { type TableQuery } from "../utils/table-page.js";
 import * as TrekCardService from "../services/trek-card.service.js";
 import type { Context } from "hono";
 import ApiResponse from "../utils/api-response.js";
@@ -219,17 +220,13 @@ export const getAllMasterTreksAdmin = async (
   c: Context,
 ): Promise<Response> => {
   try {
-    const cursor =
-      c.req.query("cursor");
-
-    const limit = Number(
-      c.req.query("limit") ?? 10,
-    );
+    const { search, cursor, limit } = c.req.valid("query" as never) as TableQuery;
 
     const result =
       await MasterTrekService.getAllMasterTreksAdminService(
         limit,
         cursor,
+        search,
       );
 
     logger.info(
@@ -267,17 +264,13 @@ export const getAllMasterTreksVendor = async (
   c: Context,
 ): Promise<Response> => {
   try {
-    const cursor =
-      c.req.query("cursor");
-
-    const limit = Number(
-      c.req.query("limit") ?? 10,
-    );
+    const { search, cursor, limit } = c.req.valid("query" as never) as TableQuery;
 
     const result =
       await MasterTrekService.getAllMasterTreksVendorService(
         limit,
         cursor,
+        search,
       );
 
     logger.info(
@@ -368,17 +361,13 @@ export const getAllMasterTreksUser = async (
   c: Context,
 ): Promise<Response> => {
   try {
-    const cursor =
-      c.req.query("cursor");
-
-    const limit = Number(
-      c.req.query("limit") ?? 10,
-    );
+    const { search, cursor, limit } = c.req.valid("query" as never) as TableQuery;
 
     const result =
       await MasterTrekService.getAllMasterTreksUserService(
         limit,
         cursor,
+        search,
       );
 
     logger.info(

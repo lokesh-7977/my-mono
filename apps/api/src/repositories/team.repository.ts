@@ -1,3 +1,4 @@
+import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 import { uuidv7 } from "uuidv7";
@@ -38,8 +39,7 @@ export const createTeam = async (
 };
 
 export const searchApprovedVendors = async (
-  search: string,
-  limit: number,
+  query: TableQuery,
 ) => {
   return prisma.user.findMany({
     where: {
@@ -53,20 +53,7 @@ export const searchApprovedVendors = async (
         },
       },
 
-      OR: [
-        {
-          name: {
-            contains: search,
-            mode: "insensitive",
-          },
-        },
-        {
-          email: {
-            contains: search,
-            mode: "insensitive",
-          },
-        },
-      ],
+      ...(query.search && { OR: [{ name: textMatch(query.search) }, { email: textMatch(query.search) }] }),
     },
 
     select: {
@@ -85,11 +72,9 @@ export const searchApprovedVendors = async (
       },
     },
 
-    take: limit,
+    ...tableWindow(query),
 
-    orderBy: {
-      name: "asc",
-    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
   });
 };
 
@@ -233,11 +218,13 @@ export const findPendingTeamInvitationByEmail = async (
 
 export const getMyPendingTeamInvitations = async (
   userId: string,
+  query: TableQuery,
 ): Promise<MyTeamInvitation[]> => {
   return prisma.teamInvitation.findMany({
     where: {
       invitedUserId: userId,
       status: "PENDING",
+      ...(query.search && { OR: [{ team: { name: textMatch(query.search) } }, { invitedBy: { name: textMatch(query.search) } }] }),
     },
 
     select: {
@@ -266,9 +253,8 @@ export const getMyPendingTeamInvitations = async (
       },
     },
 
-    orderBy: {
-      createdAt: "desc",
-    },
+    ...tableWindow(query),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 };
 
@@ -328,11 +314,13 @@ export const findTeamInvitationById = async (
 
 export const getActiveTeamMembers = async (
   teamId: string,
+  query: TableQuery,
 ): Promise<TeamMemberResponse[]> => {
   return prisma.teamMember.findMany({
     where: {
       teamId,
       status: "ACTIVE",
+      ...(query.search && { user: { OR: [{ name: textMatch(query.search) }, { email: textMatch(query.search) }] } }),
     },
 
     select: {
@@ -360,9 +348,8 @@ export const getActiveTeamMembers = async (
       },
     },
 
-    orderBy: {
-      joinedAt: "asc",
-    },
+    ...tableWindow(query),
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
   });
 };
 
@@ -825,6 +812,10 @@ export const getTeamBookingsData = async (
       : {};
 
   const where = {
+    ...(query.search && { OR: [
+      { id: textMatch(query.search) }, { user: { name: textMatch(query.search) } },
+      { schedule: { package: { title: textMatch(query.search) } } },
+    ] }),
     ...(query.status && {
       status: query.status,
     }),
@@ -844,8 +835,7 @@ export const getTeamBookingsData = async (
     prisma.packageBooking.findMany({
       where,
 
-      take: query.limit + 1,
-      skip: (query.page - 1) * query.limit,
+      ...tableWindow(query),
 
       orderBy: [
         { bookedAt: "desc" },

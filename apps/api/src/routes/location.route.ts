@@ -42,7 +42,8 @@ LocationRoutes.openapi(
 
     tags: ["Location"],
 
-    summary: "Search locations",
+    summary: "List or search locations by name",
+    description: "Returns up to 20 locations sorted by name and id, with their current parents in root-first order. Supply nextCursor as cursor with the same filters to continue.",
 
       request: {
       query: SearchLocationQuerySchema,
@@ -53,7 +54,7 @@ LocationRoutes.openapi(
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:
@@ -67,7 +68,7 @@ LocationRoutes.openapi(
           },
         },
         description:
-          "Search query is required",
+          "Invalid location filter, cursor or limit",
       },
 
       500: {
@@ -150,13 +151,14 @@ LocationRoutes.openapi(
 
     request: {
       params: LocationIdParamSchema,
+      query: SearchLocationQuerySchema.omit({ parentId: true, withinId: true }),
     },
 
     responses: {
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description:

@@ -49,7 +49,7 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
     CreateUserCertificationSchema,
     [...req("title", "issuingOrganization", "certificateNumber", "certificateUrl", "issuedAt"), ...opt("expiresAt")],
   ],
-  ["#28 team vendor search", SearchTeamVendorQuerySchema, req("q"), ["search", "limit"]],
+  ["#28 team vendor search", SearchTeamVendorQuerySchema, opt("q", "search", "limit", "cursor")],
   [
     "#36 team update",
     UpdateTeamSchema,
@@ -59,8 +59,8 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
   [
     "#39 team bookings query",
     TeamBookingsQuerySchema,
-    opt("page", "limit", "status", "dateFrom", "dateTo"),
-    ["cursor", "search", "packageId"],
+    opt("page", "limit", "status", "dateFrom", "dateTo", "cursor", "search"),
+    ["packageId"],
   ],
   [
     "#47 itinerary day",
@@ -76,7 +76,7 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
     CreateReviewSchema,
     [...req("bookingId", "rating", "guideExpertise", "safetyProtocols", "logisticsAndCare", "sustainableImpact", "title", "comment"), ...opt("imageUrls")],
   ],
-  ["#77 package reviews query", ReviewPaginationQuerySchema, opt("page", "limit", "rating"), ["cursor"]],
+  ["#77 package reviews query", ReviewPaginationQuerySchema, opt("page", "limit", "rating", "cursor", "search")],
   [
     "#7 master trek create",
     CreateMasterTrekSchema,
@@ -130,9 +130,9 @@ describe("value rules from the report", () => {
     expect(CreatePaymentOrderSchema.safeParse({ ...base, amountType: "DEPOSIT" }).success).toBe(false);
   });
 
-  it("#39 limit is 1-100", () => {
-    expect(TeamBookingsQuerySchema.safeParse({ limit: "101" }).success).toBe(false);
-    expect(TeamBookingsQuerySchema.safeParse({ limit: "100", page: "2" }).success).toBe(true);
+  it("#39 limit is 1-20", () => {
+    expect(TeamBookingsQuerySchema.safeParse({ limit: "21" }).success).toBe(false);
+    expect(TeamBookingsQuerySchema.safeParse({ limit: "20", page: "2" }).success).toBe(true);
   });
 
   it("#36 contactEmail must be an email and websiteUrl a URL", () => {

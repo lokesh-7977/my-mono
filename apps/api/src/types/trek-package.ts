@@ -6,6 +6,8 @@ export type TrekPackagesSort =
   | "newest";
 
 export type TrekPackagesQuery = {
+  cursor?: string;
+  search?: string;
   difficulty?: string;
   startDate?: Date;
   endDate?: Date;
@@ -47,5 +49,6 @@ export type TrekPackageList = {
   total: number;
   page: number;
   limit: number;
+  nextCursor: string | null;
   hasNextPage: boolean;
 };

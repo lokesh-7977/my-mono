@@ -1,3 +1,4 @@
+import { type TableQuery } from "../utils/table-page.js";
 /**
  * Managed tag vocabulary (package-tagging-checklist.md §4.1).
  * Admins own the list. Vendors pick from active VENDOR tags marked
@@ -16,7 +17,7 @@ type TagRow = {
   isActive: boolean;
 };
 
-export const listTagsService = (filter: { kind?: TagKind; assignable?: boolean }) =>
+export const listTagsService = (filter: TableQuery & { kind?: TagKind; assignable?: boolean }) =>
   Repo.findActiveTags(filter);
 
 export const createTagService = async (input: {

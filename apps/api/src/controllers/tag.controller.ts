@@ -1,3 +1,4 @@
+import { sendTablePage, type TableQuery } from "../utils/table-page.js";
 import type { Context } from "hono";
 import * as TagService from "../services/tag.service.js";
 import ApiResponse from "../utils/api-response.js";
@@ -24,13 +25,16 @@ const handle = async (
   }
 };
 
-export const listTagsController = (c: Context) =>
-  handle(
-    c,
-    () => TagService.listTagsService(c.req.valid("query" as never)),
-    "Tags fetched successfully",
-    "Failed to fetch tags",
-  );
+export const listTagsController = async (c: Context) => {
+  const query = c.req.valid("query" as never) as TableQuery;
+  try {
+    const rows = await TagService.listTagsService(query);
+    return sendTablePage(c, "Tags fetched successfully", rows, query.limit);
+  } catch (error) {
+    logger.error({ error }, "Failed to fetch tags");
+    return ApiResponse.error("Failed to fetch tags", 500).send(c);
+  }
+};
 
 export const createTagController = (c: Context) =>
   handle(

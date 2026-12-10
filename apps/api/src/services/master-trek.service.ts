@@ -513,11 +513,13 @@ export const deleteMasterTrekService = async (
 export const getAllMasterTreksAdminService = async (
   limit: number,
   cursor?: string,
+  search?: string,
 ): Promise<GetAllMasterTreksResponse> => {
   const treks =
     await getAllMasterTreksAdmin(
       limit,
       cursor,
+      search,
     );
 
   const hasNextPage =
@@ -543,11 +545,13 @@ export const getAllMasterTreksAdminService = async (
 export const getAllMasterTreksVendorService = async (
   limit: number,
   cursor?: string,
+  search?: string,
 ): Promise<GetAllMasterTreksVendorResponse> => {
   const treks =
     await getAllMasterTreksVendor(
       limit,
       cursor,
+      search,
     );
 
   const hasNextPage =
@@ -590,11 +594,13 @@ export const getMasterTrekByIdVendorService = async (
 export const getAllMasterTreksUserService = async (
   limit: number,
   cursor?: string,
+  search?: string,
 ): Promise<GetAllMasterTreksUserResponse> => {
   const treks =
     await getAllMasterTreksUser(
       limit,
       cursor,
+      search,
     );
 
   const hasNextPage =

@@ -1,3 +1,4 @@
+import { type TableQuery } from "../utils/table-page.js";
 import { logger } from "../utils/logger.js";
 import * as AdminVendorRepository from "../repositories/admin-vendor.repository.js";
 import type {
@@ -8,11 +9,11 @@ import type {
 } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
 
-export const getPendingVendorApplicationsService = async (): Promise<
+export const getPendingVendorApplicationsService = async (query: TableQuery): Promise<
   PendingVendorApplicationResponse[]
 > => {
   const applications =
-    await AdminVendorRepository.getPendingVendorApplications();
+    await AdminVendorRepository.getPendingVendorApplications(query);
 
   logger.info(
     { count: applications.length },

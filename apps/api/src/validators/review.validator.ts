@@ -1,7 +1,8 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import z from "zod";
 
 
-export const ReviewPaginationQuerySchema = z.object({
+export const ReviewPaginationQuerySchema = TableQuerySchema.extend({
   page: z.coerce
     .number()
     .int()
@@ -9,13 +10,6 @@ export const ReviewPaginationQuerySchema = z.object({
     .optional()
     .default(1),
 
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(50)
-    .optional()
-    .default(10),
 
   rating: z.coerce
     .number()

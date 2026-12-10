@@ -79,6 +79,7 @@ export type LocationPageResponse = {
 };
 
 export type UpdateLocationContentInput = {
+  name?: string;
   slug?: string;
   tagline?: string | null;
   heroImageUrl?: string | null;

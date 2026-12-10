@@ -1,7 +1,10 @@
+import type { LocationSearch } from "../validators/location.validator.js";
+import { findLocationAndDescendantIds } from "../repositories/package.repository.js";
+import { cursorPage } from "../utils/cursor-page.js";
 import {
   searchLocations,
+  findPickerParents,
   findLocationByIdRepo,
-  getLocationChildren,
   findLocationBySlug,
   findLocationsByParentId,
   findLocationsWithinRadius,
@@ -16,7 +19,6 @@ import { logger } from "../utils/logger.js";
 import type {
   LocationByIdResponse,
   LocationHierarchyItem,
-  LocationChildResponse,
   LocationAncestor,
   NearbyLocation,
   LocationPageResponse,
@@ -26,13 +28,38 @@ import type {
 
 
 
-export const searchLocationsService = async (
-  search: string,
-): Promise<Omit<Location, "geoPoint">[]> => {
-  const locations =
-    await searchLocations(search, 10);
+export const searchLocationsService = async (query: LocationSearch) => {
+  const withinIds = query.withinId ? await findLocationAndDescendantIds(query.withinId) : undefined;
+  const rows = await searchLocations(query, withinIds);
+  const page = cursorPage(rows, query.limit, (row) => ({ key: row.name, id: row.id }));
 
-  return locations;
+  // Resolve shared ancestors together, one database read per level.
+  const nodes = new Map(page.items.map((row) => [row.id, {
+    id: row.id, name: row.name, slug: row.slug, type: row.type, parentId: row.parentId,
+  }]));
+  let level = page.items.map((row) => row.parentId);
+  while (level.length) {
+    const missing = [...new Set(level.filter((id): id is string => !!id && !nodes.has(id)))];
+    if (!missing.length) break;
+    const parents = await findPickerParents(missing);
+    for (const parent of parents) nodes.set(parent.id, parent);
+    level = parents.map((parent) => parent.parentId);
+  }
+
+  const items = page.items.map((row) => {
+    const parents: LocationAncestor[] = [];
+    const seen = new Set([row.id]);
+    let parentId = row.parentId;
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = nodes.get(parentId);
+      if (!parent) break;
+      parents.push({ id: parent.id, name: parent.name, type: parent.type, slug: parent.slug });
+      parentId = parent.parentId;
+    }
+    return { ...row, parents: parents.reverse() };
+  });
+  return { ...page, items };
 };
 
 export const getLocationByIdService = async (
@@ -88,9 +115,7 @@ export const getLocationByIdService = async (
   };
 };
 
-export const getLocationChildrenService = async (
-  locationId: string,
-): Promise<LocationChildResponse[]> => {
+export const getLocationChildrenService = async (locationId: string, query: LocationSearch) => {
   const location =
     await findLocationByIdRepo(locationId);
 
@@ -101,12 +126,7 @@ export const getLocationChildrenService = async (
     );
   }
 
-  const children =
-    await getLocationChildren(
-      locationId,
-    );
-
-  return children;
+  return searchLocationsService({ ...query, parentId: locationId });
 };
 
 // --- Location pages (apps/docs/checklists/location) -------------------------

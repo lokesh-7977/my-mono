@@ -1,3 +1,4 @@
+import { textMatch } from "../utils/table-page.js";
 /** Packages for one master trek (trek-packages-listing-checklist.md). */
 import { prisma } from "../utils/prisma.js";
 
@@ -9,9 +10,12 @@ export const findActiveTrekById = async (masterTrekId: string) => {
 };
 
 /** Published public packages with their open upcoming schedules and reviews. */
-export const findTrekPackageRows = async (masterTrekId: string, now: Date = new Date()) => {
+export const findTrekPackageRows = async (masterTrekId: string, now: Date = new Date(), search?: string) => {
   return prisma.package.findMany({
-    where: { masterTrekId, status: "PUBLISHED", visibility: "PUBLIC" },
+    where: {
+      masterTrekId, status: "PUBLISHED", visibility: "PUBLIC",
+      ...(search && { OR: [{ title: textMatch(search) }, { masterTrek: { name: textMatch(search) } }, { createdBy: { name: textMatch(search) } }] }),
+    },
     select: {
       id: true,
       title: true,

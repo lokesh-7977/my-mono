@@ -1,3 +1,4 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import { z } from "@hono/zod-openapi";
 
 export const CreateTeamSchema = z.object({
@@ -48,11 +49,12 @@ export const CreateTeamSchema = z.object({
 });
 
 
-export const SearchTeamVendorQuerySchema = z.object({
+export const SearchTeamVendorQuerySchema = TableQuerySchema.extend({
   q: z
     .string()
     .trim()
     .min(2, "Search query must be at least 2 characters")
+    .optional()
     .openapi({
       example: "ayaan",
       description: "Search by vendor email or name",
@@ -157,7 +159,7 @@ export const TeamDashboardParamsSchema = z.object({
     }),
 });
 
-export const TeamBookingsQuerySchema = z.object({
+export const TeamBookingsQuerySchema = TableQuerySchema.extend({
   page: z.coerce
     .number()
     .int()
@@ -165,13 +167,6 @@ export const TeamBookingsQuerySchema = z.object({
     .default(1)
     .openapi({ example: 1 }),
 
-  limit: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .default(20)
-    .openapi({ example: 20 }),
 
   status: z
     .enum(["PENDING", "CONFIRMED", "CANCELLED", "COMPLETED"])

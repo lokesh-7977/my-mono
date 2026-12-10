@@ -1,26 +1,35 @@
+import type { LocationSearch } from "../validators/location.validator.js";
 import type { NearbyLocation } from "../types/location.js";
 import { toGeoPoint } from "../utils/location-geo.js";
 import { prisma } from "../utils/prisma.js";
 
 
-export const searchLocations = async (
-  search: string,
-  limit: number = 10,
-) => {
-  return prisma.location.findMany({
-    where: {
-      name: {
-        contains: search,
-        mode: "insensitive",
-      },
-    },
-    take: limit,
-    orderBy: {
-      name: "asc",
-    },
-  });
-};
+const pickerFields = {
+  id: true, name: true, slug: true, type: true, parentId: true,
+  sourceCode: true, localBodyType: true, createdAt: true, updatedAt: true,
+} as const;
 
+export const findPickerParents = (ids: string[]) => prisma.location.findMany({
+  where: { id: { in: ids } },
+  select: { id: true, name: true, type: true, slug: true, parentId: true },
+});
+
+export const searchLocations = (query: LocationSearch, withinIds?: string[]) =>
+  prisma.location.findMany({
+    where: {
+      ...(query.search && { name: { contains: query.search, mode: "insensitive" } }),
+      ...(query.type && { type: { in: query.type } }),
+      ...(query.parentId && { parentId: query.parentId }),
+      ...(withinIds && { id: { in: withinIds } }),
+      ...(query.cursor && { OR: [
+        { name: { gt: query.cursor.key } },
+        { name: query.cursor.key, id: { gt: query.cursor.id } },
+      ] }),
+    },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    take: query.limit + 1,
+    select: pickerFields,
+  });
 
 export const findLocationByIdRepo = async (
   locationId: string,
@@ -32,31 +41,6 @@ export const findLocationByIdRepo = async (
   });
 };
 
-
-export const getLocationChildren = async (
-  locationId: string,
-) => {
-  return prisma.location.findMany({
-    where: {
-      parentId: locationId,
-    },
-
-    orderBy: {
-      name: "asc",
-    },
-
-    select: {
-      id: true,
-      name: true,
-      type: true,
-      sourceCode: true,
-      localBodyType: true,
-      parentId: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
-};
 
 // --- Location pages (apps/docs/checklists/location) -------------------------
 

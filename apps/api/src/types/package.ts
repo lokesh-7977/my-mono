@@ -395,6 +395,8 @@ export type GetMyActivitiesResponse = {
   items: MyActivityItem[];
 
   pagination: {
+    nextCursor: string | null;
+    hasNextPage: boolean;
     page: number;
     limit: number;
     total: number;
@@ -438,6 +440,8 @@ export type SearchPackagesResponse = {
   items: PublicPackageSearchItem[];
 
   pagination: {
+    nextCursor: string | null;
+    hasNextPage: boolean;
     page: number;
     limit: number;
     total: number;

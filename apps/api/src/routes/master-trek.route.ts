@@ -1,3 +1,4 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
 import { CreateMasterTrekSchema, TrekCardListQuerySchema, UpdateMasterTrekSchema } from "../validators/master-trek.validator.js";
@@ -348,25 +349,7 @@ MasterTrekRoutes.openapi(
     ],
 
     request: {
-      query: z.object({
-        cursor: z
-          .string()
-          .optional()
-          .openapi({
-            example:
-              "01a06b03-00bf-790e-937b-32ec6617b322",
-          }),
-
-        limit: z.coerce
-          .number()
-          .int()
-          .min(1)
-          .max(50)
-          .default(10)
-          .openapi({
-            example: 10,
-          }),
-      }),
+      query: TableQuerySchema,
     },
 
     responses: {
@@ -436,25 +419,7 @@ MasterTrekRoutes.openapi(
     ],
 
     request: {
-      query: z.object({
-        cursor: z
-          .string()
-          .optional()
-          .openapi({
-            example:
-              "01a06b03-00bf-790e-937b-32ec6617b322",
-          }),
-
-        limit: z.coerce
-          .number()
-          .int()
-          .min(1)
-          .max(50)
-          .default(10)
-          .openapi({
-            example: 10,
-          }),
-      }),
+      query: TableQuerySchema,
     },
 
     responses: {
@@ -592,25 +557,7 @@ MasterTrekRoutes.openapi(
     summary: "Get all master treks for user",
 
     request: {
-      query: z.object({
-        cursor: z
-          .string()
-          .optional()
-          .openapi({
-            example:
-              "01a06b03-00bf-790e-937b-32ec6617b322",
-          }),
-
-        limit: z.coerce
-          .number()
-          .int()
-          .min(1)
-          .max(50)
-          .default(10)
-          .openapi({
-            example: 10,
-          }),
-      }),
+      query: TableQuerySchema,
     },
 
     responses: {

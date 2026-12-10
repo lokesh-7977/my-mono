@@ -147,8 +147,7 @@ const buildReviewsResponse = async (
     ? reviews.slice(0, query.limit)
     : reviews;
 
-  // Page-based pagination (API report #77); nextCursor kept for response shape.
-  const nextCursor = null;
+  const nextCursor = hasNextPage ? items[items.length - 1]!.id : null;
 
   return {
     summary,
@@ -171,6 +170,8 @@ export const getPackageReviewsService = async (
         limit,
         page,
         rating,
+        query.cursor,
+        query.search,
       ),
 
     () =>
@@ -194,6 +195,8 @@ export const getVendorReviewsService = async (
         limit,
         page,
         rating,
+        query.cursor,
+        query.search,
       ),
 
     () =>
@@ -217,6 +220,8 @@ export const getTeamReviewsService = async (
         limit,
         page,
         rating,
+        query.cursor,
+        query.search,
       ),
 
     () =>

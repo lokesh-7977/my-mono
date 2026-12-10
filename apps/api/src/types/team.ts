@@ -221,6 +221,8 @@ export type TeamPublicProfileResponse = {
   createdAt: Date;
 };
 export type TeamBookingsQuery = {
+  cursor?: string;
+  search?: string;
   page: number;
   limit: number;
   status?:

@@ -1,3 +1,4 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   getPendingVendorApplications,
@@ -36,11 +37,12 @@ adminVendorRoutes.openapi(
         bearerAuth: [],
       },
     ],
+    request: { query: TableQuerySchema },
     responses: {
       200: {
         content: {
           "application/json": {
-            schema: SuccessSchema,
+            schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }),
           },
         },
         description: "Pending vendor applications fetched successfully",

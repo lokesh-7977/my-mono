@@ -49,7 +49,7 @@ tagRoutes.openapi(
     description: "Vendor tags and platform badges, ordered by sortOrder then label. assignable=true returns only tags vendors can pick.",
     request: { query: TagListQuerySchema },
     responses: {
-      200: { ...json(SuccessSchema), description: "Tags fetched successfully" },
+      200: { content: { "application/json": { schema: SuccessSchema.extend({ nextCursor: z.string().nullable(), hasNextPage: z.boolean() }) } }, description: "Tags fetched successfully" },
       400: { ...json(ErrorSchema), description: "Invalid filter" },
       500: { ...json(ErrorSchema), description: "Failed to fetch tags" },
     },

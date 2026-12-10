@@ -1,3 +1,4 @@
+import { sendTablePage, type TableQuery } from "../utils/table-page.js";
 import type { Context } from "hono";
 import type { CreateTeamInput, InviteTeamVendorInput, InviteVendorOnboardingInput, SearchTeamVendorQuery, UpdateTeamInput } from "../types/index.js";
 import * as TeamService from "../services/team.service.js";
@@ -58,15 +59,10 @@ export const searchTeamVendorsController = async (
       c.req.valid("query" as never) as SearchTeamVendorQuery;
 
     const result = await searchTeamVendorsService(
-      query.q,
-      10,
+      { ...query, search: query.search ?? query.q },
     );
 
-    return ApiResponse.success(
-      "Vendors fetched successfully",
-      result,
-      200,
-    ).send(c);
+    return sendTablePage(c, "Vendors fetched successfully", result, query.limit);
   } catch (error) {
     if (error instanceof CustomError) {
       return ApiResponse.error(
@@ -178,14 +174,10 @@ export const getMyTeamInvitationsController = async (
   try {
     const userId = c.get("userId");
 
-    const result =
-      await getMyTeamInvitationsService(userId);
+    const query = c.req.valid("query" as never) as TableQuery;
+    const result = await getMyTeamInvitationsService(userId, query);
 
-    return ApiResponse.success(
-      "Team invitations fetched successfully",
-      result,
-      200,
-    ).send(c);
+    return sendTablePage(c, "Team invitations fetched successfully", result, query.limit);
 
   } catch (error) {
     if (error instanceof CustomError) {
@@ -302,14 +294,10 @@ export const getTeamMembersController = async (
       ).send(c);
     }
 
-    const result =
-      await getTeamMembersService(teamId);
+    const query = c.req.valid("query" as never) as TableQuery;
+    const result = await getTeamMembersService(teamId, query);
 
-    return ApiResponse.success(
-      "Team members fetched successfully",
-      result,
-      200,
-    ).send(c);
+    return sendTablePage(c, "Team members fetched successfully", result, query.limit);
 
   } catch (error) {
     if (error instanceof CustomError) {

@@ -1,3 +1,4 @@
+import { type TableQuery } from "../utils/table-page.js";
 import { sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
@@ -32,12 +33,10 @@ export const createTeamService = async (
 
 
 export const searchTeamVendorsService = async (
-  search: string,
-  limit: number,
+  query: TableQuery,
 ): Promise<TeamVendorSearchResult[]> => {
   const vendors = await searchApprovedVendors(
-    search.trim(),
-    limit,
+    query,
   );
 
   return vendors.map((vendor) => ({
@@ -219,8 +218,9 @@ export const inviteVendorOnboardingService = async (
 
 export const getMyTeamInvitationsService = async (
   userId: string,
+  query: TableQuery,
 ): Promise<MyTeamInvitation[]> => {
-  return getMyPendingTeamInvitations(userId);
+  return getMyPendingTeamInvitations(userId, query);
 };
 
 export const acceptTeamInvitationService = async (
@@ -318,6 +318,7 @@ export const rejectTeamInvitationService = async (
 
 export const getTeamMembersService = async (
   teamId: string,
+  query: TableQuery,
 ): Promise<TeamMemberResponse[]> => {
   const team = await findTeamById(teamId);
 
@@ -328,7 +329,7 @@ export const getTeamMembersService = async (
     );
   }
 
-  return getActiveTeamMembers(teamId);
+  return getActiveTeamMembers(teamId, query);
 };
 
 export const getTeamDetailsService = async (
@@ -575,8 +576,7 @@ export const getTeamBookingsService = async (
         )
       : data.bookings;
 
-  // Page-based pagination (API report #39); nextCursor kept for response shape.
-  const nextCursor = null;
+  const nextCursor = hasNextPage ? bookings[bookings.length - 1]!.bookingId : null;
 
   return {
     ...data,

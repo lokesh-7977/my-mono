@@ -1,3 +1,4 @@
+import type { LocationSearch } from "../validators/location.validator.js";
 import { type Context } from "hono";
 
 import * as LocationService from "../services/location.service.js";
@@ -11,35 +12,12 @@ export const searchLocations = async (
   c: Context,
 ): Promise<Response> => {
   try {
-    const search =
-      c.req.query("search")?.trim() || "";
-
-    if (!search) {
-      logger.warn(
-        "Location search attempted without search query",
-      );
-
-      return ApiResponse.error(
-        "Search query is required",
-        400,
-      ).send(c);
-    }
-
-    const result =
-      await LocationService.searchLocationsService(
-        search,
-      );
-
-    logger.info(
-      { search, count: result.length },
-      "Locations fetched successfully",
-    );
-
-    return ApiResponse.success(
-      "Locations fetched successfully",
-      result,
-      200,
-    ).send(c);
+    const query = c.req.valid("query" as never) as LocationSearch;
+    const { items, nextCursor, hasNextPage } = await LocationService.searchLocationsService(query);
+    return c.json({
+      ...ApiResponse.success("Locations fetched successfully", items).toJSON(),
+      nextCursor, hasNextPage,
+    });
   } catch (error) {
     logger.error(
       { error },
@@ -133,16 +111,9 @@ export const getLocationChildren = async (
       ).send(c);
     }
 
-    const result =
-      await LocationService.getLocationChildrenService(
-        locationId,
-      );
-
-    return ApiResponse.success(
-      "Location children fetched successfully",
-      result,
-      200,
-    ).send(c);
+    const query = c.req.valid("query" as never) as LocationSearch;
+    const { items, nextCursor, hasNextPage } = await LocationService.getLocationChildrenService(locationId, query);
+    return c.json({ ...ApiResponse.success("Location children fetched successfully", items).toJSON(), nextCursor, hasNextPage });
   } catch (error) {
     if (error instanceof CustomError) {
       return ApiResponse.error(

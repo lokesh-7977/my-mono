@@ -1,3 +1,4 @@
+import { textMatch } from "../utils/table-page.js";
 import {prisma} from "../utils/prisma.js";
 import type { MasterTrekListItemResponse, MasterTrekVendorListItemResponse, MasterTrekVendorResponse } from "../types/index.js";
 
@@ -197,8 +198,10 @@ export const deleteMasterTrekById= async (
 export const getAllMasterTreksAdmin = async (
   limit: number,
   cursor?: string,
+  search?: string,
 ): Promise<MasterTrekListItemResponse[]> => {
   return prisma.masterTrek.findMany({
+    where: { ...(search && { OR: [{ name: textMatch(search) }, { slug: textMatch(search) }] }) },
     take: limit + 1,
 
     ...(cursor && {
@@ -212,17 +215,17 @@ export const getAllMasterTreksAdmin = async (
       location: true,
     },
 
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 };
 
 export const getAllMasterTreksVendor = async (
   limit: number,
   cursor?: string,
+  search?: string,
 ): Promise<MasterTrekVendorListItemResponse[]> => {
   return prisma.masterTrek.findMany({
+    where: { status: "ACTIVE", ...(search && { OR: [{ name: textMatch(search) }, { slug: textMatch(search) }] }) },
     take: limit + 1,
 
     ...(cursor && {
@@ -236,9 +239,7 @@ export const getAllMasterTreksVendor = async (
       location: true,
     },
 
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 };
 
@@ -285,10 +286,12 @@ export const getMasterTrekByIdVendor = async (
 export const getAllMasterTreksUser = async (
   limit: number,
   cursor?: string,
+  search?: string,
 ) => {
   const now = new Date();
 
   return prisma.masterTrek.findMany({
+    where: { status: "ACTIVE", ...(search && { OR: [{ name: textMatch(search) }, { slug: textMatch(search) }] }) },
     take: limit + 1,
 
     ...(cursor && {
@@ -324,9 +327,7 @@ export const getAllMasterTreksUser = async (
       },
     },
 
-    orderBy: {
-      createdAt: "desc",
-    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 };
 

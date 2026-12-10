@@ -1,3 +1,4 @@
+import { TableQuerySchema } from "../utils/table-page.js";
 import { z } from "@hono/zod-openapi";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -30,7 +31,7 @@ export const UpdateTagSchema = z.object({
   sortOrder: z.number().int().min(0).max(1000).optional(),
 });
 
-export const TagListQuerySchema = z.object({
+export const TagListQuerySchema = TableQuerySchema.extend({
   kind: z.enum(["VENDOR", "PLATFORM"]).optional(),
   assignable: z
     .enum(["true", "false"])
