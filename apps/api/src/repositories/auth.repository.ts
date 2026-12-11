@@ -25,6 +25,16 @@ export const findById = async (id: string) => {
     return prisma.user.findUnique({ where: { id } });
 };
 
+/** The user's vendor profile status, or null when they have not started onboarding. */
+export const findOnboardingStatus = async (userId: string) => {
+    const profile = await prisma.vendorProfile.findUnique({
+        where: { userId },
+        select: { verificationStatus: true },
+    });
+
+    return profile?.verificationStatus ?? null;
+};
+
 /** Marks the session revoked. Returns null when it does not exist. */
 export const revokeSessionById = async (sessionId: string) => {
     const { count } = await prisma.session.updateMany({

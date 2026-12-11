@@ -99,6 +99,7 @@ export const googleLogin = async (
         email: user.email,
         role: user.role,
         avatarUrl: user.avatarUrl,
+        onboardingStatus: await AuthRepository.findOnboardingStatus(user.id),
         accessToken,
         refreshToken,
     };
@@ -265,6 +266,7 @@ export const verifySession = async (refreshToken: string) => {
             email: user.email,
             role: user.role,
             avatarUrl: user.avatarUrl,
+            onboardingStatus: await AuthRepository.findOnboardingStatus(user.id),
         },
         accessToken,
     };
@@ -283,6 +285,7 @@ export const getCurrentUser = async (userId: string) => {
         email: user.email,
         role: user.role,
         avatarUrl: user.avatarUrl,
+        onboardingStatus: await AuthRepository.findOnboardingStatus(user.id),
     };
 };
 

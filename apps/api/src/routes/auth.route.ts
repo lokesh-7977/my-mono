@@ -146,6 +146,7 @@ authRoutes.openapi(
         path: "/session",
         tags: ["Auth"],
         summary: "Check current session via the refresh-token cookie (no rotation)",
+        description: "Returns a fresh access token and the user with their current role (so a vendor approved since the last login is already VENDOR) and onboardingStatus: null (no vendor profile), DRAFT, PENDING, APPROVED or REJECTED. The Google login and /me responses include onboardingStatus too.",
         responses: {
             200: {
                 content: {

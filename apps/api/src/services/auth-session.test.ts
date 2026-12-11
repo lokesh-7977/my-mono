@@ -20,6 +20,7 @@ vi.mock("../repositories/auth.repository.js", () => ({
   createSession: vi.fn(),
   findByEmail: vi.fn(),
   findById: vi.fn(),
+  findOnboardingStatus: vi.fn(async () => null),
   findSessionById: vi.fn(),
   revokeSessionById: vi.fn(async (id: string) => ({ id })),
   rotateSessionToken: vi.fn(async () => true),
@@ -27,7 +28,7 @@ vi.mock("../repositories/auth.repository.js", () => ({
 
 const Repo = await import("../repositories/auth.repository.js");
 const Jwt = await import("../lib/jwt.service.js");
-const { refresh, verifySession, logout, REFRESH_GRACE_MS } = await import("./auth.service.js");
+const { refresh, verifySession, logout, getCurrentUser, REFRESH_GRACE_MS } = await import("./auth.service.js");
 
 const user = (over: Record<string, unknown> = {}) => ({
   id: "u1", name: "Asha", email: "a@x.test", role: "VENDOR", avatarUrl: null,
@@ -107,5 +108,25 @@ describe("logout", () => {
   it("succeeds when the session is already gone", async () => {
     vi.mocked(Repo.revokeSessionById).mockResolvedValueOnce(null);
     await expect(logout({ sessionId: "gone" })).resolves.toMatchObject({ message: "Logged out successfully" });
+  });
+});
+
+// onboarding-profile-checklist.md §5: the admin routes from the session.
+describe("onboarding status in the session", () => {
+  it("is null without a vendor profile", async () => {
+    const result = await verifySession(await sessionFor());
+    expect(result.user.onboardingStatus).toBeNull();
+  });
+
+  it("returns the vendor profile status with the current role", async () => {
+    vi.mocked(Repo.findOnboardingStatus).mockResolvedValueOnce("APPROVED");
+    const result = await verifySession(await sessionFor());
+    expect(result.user).toMatchObject({ role: "VENDOR", onboardingStatus: "APPROVED" });
+    expect((await Jwt.verifyAccessToken(result.accessToken)).role).toBe("VENDOR");
+  });
+
+  it("is on /me too", async () => {
+    vi.mocked(Repo.findOnboardingStatus).mockResolvedValueOnce("REJECTED");
+    await expect(getCurrentUser("u1")).resolves.toMatchObject({ onboardingStatus: "REJECTED" });
   });
 });

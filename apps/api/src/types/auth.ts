@@ -1,4 +1,10 @@
-import { UserRole } from "@mono/database";
+import type { UserRole, VendorVerificationStatus } from "@mono/database";
+
+/**
+ * Vendor onboarding status for routing (onboarding-profile-checklist.md §5):
+ * null when the user has no vendor profile.
+ */
+export type OnboardingStatus = VendorVerificationStatus | null;
 
 export interface CreateUserData {
   id: string;
@@ -40,6 +46,7 @@ export interface AuthUserResponse {
   email: string;
   role: UserRole;
   avatarUrl: string | null;
+  onboardingStatus: OnboardingStatus;
   accessToken: string;
   refreshToken: string;
 }

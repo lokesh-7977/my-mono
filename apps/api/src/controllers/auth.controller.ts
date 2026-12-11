@@ -42,6 +42,7 @@ export const googleLogin = async (c: Context): Promise<Response> => {
                 email: result.email,
                 role: result.role,
                 avatarUrl: result.avatarUrl,
+                onboardingStatus: result.onboardingStatus,
                 accessToken: result.accessToken,
             },
         ).send(c);
