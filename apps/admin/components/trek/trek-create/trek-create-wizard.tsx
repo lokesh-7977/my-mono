@@ -4,197 +4,78 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
 import { TrekStepper } from "./trek-stepper";
-import { TrekBasicsForm } from "./trek-basics-form";
-import ItineraryEditor, { ItineraryItem, baseItem, isItemValid } from "./itinerary-editor";
-import TrekItineraryStep from "./trek-itinerary-step";
-import TrekInclusionStep from "./trek-inclusion-step";
 import { SuccessStep } from "./success-step";
-import TrekSelectStep, { TrekItems } from "./trek-select-step";
-import { TAB_NAMES, type PackageDetails } from "./trek-create-steps";
+import type { TrekItems } from "./trek-select-step";
+import SelectTrekStep from "./steps/select-trek-step";
+import BasicsStep from "./steps/basics-step";
+import ItineraryStep from "./steps/itinerary-step";
+import InclusionsStep from "./steps/inclusions-step";
+import { SelectedTrekBanner } from "./selected-trek-banner";
+import { STEP_LABELS, STEPS, TAB_STEPS, type Step } from "./trek-create-steps";
 
-const TABS: string[] = [
-  TAB_NAMES.BASICS,
-  TAB_NAMES.ITINERARY,
-  TAB_NAMES.INCLUSIONS
-];
+/** The current step's <form id>, submitted by its footer. */
+const STEP_FORM_ID = "package-step";
 
-const BASE_PACKAGE_STATE = {
-  ativity_type: "trek",
-  baseTrekId: "",
-  baseTrekName: "",
-  name: "",
-  region: "2",
-  distance: "",
-  difficulty: "Easy",
-  intro: "",
-  gallery: [],
-  itinerary: [],
-  inclusions: [],
-  requirements: [],
-  isMultiDayActivity: true,
-  pricing: "",
-  group_size: "",
-  fitness_description: "",
-}
-
-const requiredForBasics = ["name", "region", "distance", "difficulty", "intro", "gallery"];
-const requiredForItinerary = ["itinerary", "isMultiDayActivity"];
-const requiredForInclusions = ["inclusions", "pricing", "group_size", "fitness_description", "requirements"];
-
-const validateBasics = (data: PackageDetails) => {
-  const missingFields = requiredForBasics.filter(field => {
-    const val = data[field as keyof PackageDetails];
-    if (Array.isArray(val)) return val.length === 0;
-    if (typeof val === "string") return val.trim() === "";
-    return !val;
-  });
-  if (missingFields.length > 0) return "Please fill out all required fields before navigating away.";
-  if (data.gallery.length < 5) return "Please upload at least 5 images for the gallery.";
-  return null;
-};
-
-const validateItinerary = (data: PackageDetails) => {
-  const missingFields = requiredForItinerary.filter(field => {
-    const val = data[field as keyof PackageDetails];
-    if (field === "itinerary") {
-      const itinerary = val as ItineraryItem[];
-      if (itinerary.length < 3) return true;
-      return itinerary.some(item => !isItemValid(item, data.isMultiDayActivity ? 'multi' : 'single'));
-    }
-    if (typeof val === "string") return val.trim() === "";
-    return val === undefined || val === null;
-  });
-
-  if (missingFields.length > 0) {
-    if (missingFields.includes("itinerary")) {
-      const hasInvalidItem = data.itinerary.length >= 3 && data.itinerary.some(item => !isItemValid(item, data.isMultiDayActivity ? 'multi' : 'single'));
-      if (data.itinerary.length < 3) return "Please add at least 3 itinerary items before navigating away.";
-      if (hasInvalidItem) return "Please complete all required fields for every itinerary item (title, photo, description).";
-    }
-    return "Please fill out all required fields before navigating away.";
-  }
-  return null;
-};
-
-const validateInclusions = (data: PackageDetails) => {
-  const missingFields = requiredForInclusions.filter(field => {
-    const val = data[field as keyof PackageDetails];
-    if (field === "inclusions") {
-      const incs = val as { item: string, status: 'yes' | 'no' }[];
-      if (incs.length === 0) return true;
-      return incs.some(inc => !inc.item.trim() || !inc.status);
-    }
-    if (field === "requirements") {
-      const reqs = val as string[];
-      if (reqs.length === 0) return true;
-      return reqs.some(req => typeof req !== 'string' || !req.trim());
-    }
-    if (Array.isArray(val)) return val.length === 0;
-    if (typeof val === "string") return val.trim() === "";
-    return !val;
-  });
-
-  if (missingFields.length > 0) {
-    if (missingFields.includes("inclusions") || missingFields.includes("requirements")) {
-      return "Please ensure all added inclusions and requirements are fully filled out, or remove empty ones.";
-    }
-    return "Please fill out all required fields before finishing.";
-  }
-  return null;
-};
-
+/** Create a package: Select Trek creates the draft, then each step saves to it before moving on. */
 export function TrekCreateWizard() {
-  const [activeTab, setActiveTab] = useState<string>(TAB_NAMES.SELECT_TREK);
-  const [isItineraryEditorOpen, setIsItineraryEditorOpen] = useState(false);
-  const [packageDetails, setPackageDetails] = useState<PackageDetails>(BASE_PACKAGE_STATE as PackageDetails);
+  const [step, setStep] = useState<Step>("SELECT_TREK");
+  const [draft, setDraft] = useState<{ id: string; trek: TrekItems } | null>(null);
 
-  const handleSelectChange = (trek: TrekItems) => {
-    setPackageDetails(prev => ({
-      ...prev,
-      baseTrekId: trek.id,
-      baseTrekName: trek.title,
-      region: trek.regionId,
-    }));
-    setActiveTab(TAB_NAMES.BASICS);
-  }
+  /** Steps check and save themselves before calling onNext, so moving is just setting the step. */
+  const goTo = (target: Step) => setStep(target);
 
-  const handleTabChange = (targetTab: string) => {
-    const currentIndex = TABS.indexOf(activeTab);
-    const targetIndex = targetTab === TAB_NAMES.SUCCESS ? TABS.length : TABS.indexOf(targetTab);
-
-    // Only block navigation if the user is trying to move forward
-    if (targetIndex > currentIndex) {
-      if (activeTab === TAB_NAMES.BASICS) {
-        const error = validateBasics(packageDetails);
-        if (error) return toast.error(error);
-      }
-      if (activeTab === TAB_NAMES.ITINERARY) {
-        const error = validateItinerary(packageDetails);
-        if (error) return toast.error(error);
-      }
-      if (activeTab === TAB_NAMES.INCLUSIONS) {
-        const error = validateInclusions(packageDetails);
-        if (error) return toast.error(error);
-      }
-    }
-
-    if (targetTab === TAB_NAMES.ITINERARY && packageDetails.itinerary.length === 0) {
-      setPackageDetails(prev => ({
-        ...prev,
-        itinerary: [baseItem(crypto.randomUUID(), prev.isMultiDayActivity ? 'multi' : 'single')]
-      }));
-      setIsItineraryEditorOpen(true);
-    } else {
-      setIsItineraryEditorOpen(false); // Default to not showing editor when just clicking the tab if it has items
-    }
-
-    setActiveTab(targetTab);
-  };
+  // Tabs can't skip ahead: each step saves (and checks) before moving on. Going back is always fine.
+  const goToTab = (target: Step) => (STEPS.indexOf(target) > STEPS.indexOf(step) ? toast.error("Use Save and Continue to move on.") : goTo(target));
 
   return (
     <main className="min-h-screen bg-surface/95">
-
-      {
-        isItineraryEditorOpen && activeTab === TAB_NAMES.ITINERARY ? (
-          <ItineraryEditor
-            items={packageDetails.itinerary}
-            setItems={(action) => {
-              setPackageDetails(prev => ({
-                ...prev,
-                itinerary: typeof action === 'function' ? action(prev.itinerary) : action
-              }))
-            }}
-            isMultiDayActivity={packageDetails.isMultiDayActivity}
-            setIsMultiDayActivity={(val) => setPackageDetails(prev => ({ ...prev, isMultiDayActivity: val }))}
-            onSave={() => setIsItineraryEditorOpen(false)}
-            onBack={() => {
-              // setPackageDetails(prev => ({ ...prev, itinerary: [] }));
-              setIsItineraryEditorOpen(false);
-            }}
+      <FocusTopbar />
+      {step === "SELECT_TREK" && (
+        <SelectTrekStep
+          draft={draft && { id: draft.id, trekId: draft.trek.id }}
+          onReady={(id, trek) => {
+            setDraft({ id, trek });
+            goTo("BASICS");
+          }}
+        />
+      )}
+      {step === "SUCCESS" && draft && (
+        <SuccessStep
+          draftId={draft.id}
+          trek={draft.trek}
+          onAddAnother={() => {
+            setDraft(null);
+            setStep("SELECT_TREK");
+          }}
+        />
+      )}
+      {draft && TAB_STEPS.includes(step) && (
+        <div className="mx-auto max-w-4xl px-4 pt-11 sm:px-6 lg:px-8">
+          <TrekStepper
+            tabs={TAB_STEPS.map((tab) => STEP_LABELS[tab])}
+            activeTab={STEP_LABELS[step]}
+            onTabChange={(label) => goToTab(TAB_STEPS.find((tab) => STEP_LABELS[tab] === label)!)}
+            aside={<SelectedTrekBanner trek={draft.trek} onChange={() => setStep("SELECT_TREK")} />}
           />
-        ) : (
-          <>
-            <FocusTopbar />
-            {activeTab !== TAB_NAMES.SUCCESS &&
-              activeTab === TAB_NAMES.SELECT_TREK
-              ? <TrekSelectStep onConfirm={handleSelectChange} />
-              : <div className="pt-11 px-4 sm:px-6 lg:px-8 max-w-4xl mx-auto">
-                <TrekStepper
-                  tabs={TABS}
-                  activeTab={activeTab}
-                  onTabChange={handleTabChange}
-                />
-
-                {activeTab === TAB_NAMES.BASICS && <TrekBasicsForm data={packageDetails} requiredFields={requiredForBasics} onChange={setPackageDetails} onBack={() => setActiveTab(TAB_NAMES.SELECT_TREK)} onNext={() => handleTabChange(TAB_NAMES.ITINERARY)} />}
-                {activeTab === TAB_NAMES.ITINERARY && <TrekItineraryStep data={packageDetails} onBack={() => handleTabChange(TAB_NAMES.BASICS)} onNext={() => handleTabChange(TAB_NAMES.INCLUSIONS)} onOpenEditor={() => setIsItineraryEditorOpen(true)} />}
-                {activeTab === TAB_NAMES.INCLUSIONS && <TrekInclusionStep data={packageDetails} requiredFields={requiredForInclusions} onChange={setPackageDetails} onNext={() => handleTabChange(TAB_NAMES.SUCCESS)} onBack={() => handleTabChange(TAB_NAMES.ITINERARY)} />}
-              </div>}
-            {activeTab === TAB_NAMES.SUCCESS && <SuccessStep />}
-          </>
-        )
-
-      }
+          {step === "BASICS" && (
+            <BasicsStep formId={STEP_FORM_ID} draftId={draft.id} trek={draft.trek} onBack={() => setStep("SELECT_TREK")} onNext={() => goTo("ITINERARY")} />
+          )}
+          {step === "ITINERARY" && (
+            <ItineraryStep formId={STEP_FORM_ID} draftId={draft.id} trek={draft.trek} onBack={() => goTo("BASICS")} onNext={() => goTo("INCLUSIONS")} />
+          )}
+          {step === "INCLUSIONS" && (
+            <InclusionsStep
+              formId={STEP_FORM_ID}
+              draftId={draft.id}
+              trek={draft.trek}
+              onBack={() => goTo("ITINERARY")}
+              onNext={() => goTo("SUCCESS")}
+              // Same screen for now: both end as a draft until publishing without departures ships (checklist §7).
+              onSaveDraft={() => goTo("SUCCESS")}
+            />
+          )}
+        </div>
+      )}
     </main>
   );
 }
-

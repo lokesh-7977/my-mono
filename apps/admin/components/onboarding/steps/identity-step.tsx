@@ -4,7 +4,7 @@ import { useOnboardingProfile, useUpdateOnboardingProfile } from "@/api/onboardi
 import { useUser } from "@/lib/auth/auth-context";
 import { sameJson } from "@/lib/same-json";
 import IdentityForm from "../identity-form";
-import FormFooter from "../form-footer";
+import FormFooter from "@/components/shared/form-footer";
 import StepLoading from "./step-loading";
 import { identityFromProfile, toProfileInput, type IdentityValues } from "../identity.schema";
 import type { StepProps } from "./step-props";

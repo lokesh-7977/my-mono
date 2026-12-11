@@ -1,298 +1,101 @@
 "use client"
 import { useState } from "react";
+import { useSelectableMasterTreks } from "@/api/master-trek/master-trek.services";
+import { useUser } from "@/lib/auth/auth-context";
+import { usePackageCreationContexts } from "@/api/package/package.services";
+import type { Difficulty, VendorMasterTrek } from "@/api/master-trek/master-trek.types";
+import type { VendorType } from "@/api/onboarding/onboarding.types";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import TrekSelectStepContent from "./trek-select-step-content";
 import TrekSelectStepSidebar from "./trek-select-step-sidebar";
+import { ADMIN_MAX_DIFFICULTY, isHarder, maxDifficultyForAny } from "./trek-access.config";
 
-const REGISTERED_TREKS = [
-    {
-        id: "1",
-        regionId: "1",
-        title: "Chandratal Lake Trek",
-        bannerImage: "https://images.scoutripper.com/treks/chandratal-lake-trek/chandratal-trek-beauty.png",
-        distance: "15",
-        duration: "4",
-        maxAltitude: "14100",
-        difficulty: "moderate",
-        region: "Himachal Pradesh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "2",
-        regionId: "2",
-        title: "Kheerganga Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kheerganga-trek/kheerganga-mountain-vies.png",
-        distance: "24",
-        duration: "3",
-        maxAltitude: "9600",
-        difficulty: "easy",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "3",
-        regionId: "3",
-        title: "Kashmir Great Lakes Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kashmir-great-lake-trek/kashmir-great-lakes-trek-featured-image.png",
-        distance: "72",
-        duration: "8",
-        maxAltitude: "13750",
-        difficulty: "moderate",
-        region: "Ladakh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "4",
-        regionId: "1",
-        title: "Deoriatal Chandrashila Trek",
-        bannerImage: "https://images.scoutripper.com/treks/deoriatal-chandrashila-trek/chopta-tungnath-way-to-chandrashila.png",
-        distance: "30",
-        duration: "5",
-        maxAltitude: "12083",
-        difficulty: "easy",
-        region: "Himachal Pradesh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "5",
-        regionId: "2",
-        title: "Bali Pass Trek",
-        bannerImage: "https://images.scoutripper.com/treks/bali-pass-trek/bali-pass-summit-day.png",
-        distance: "60",
-        duration: "8",
-        maxAltitude: "16207",
-        difficulty: "difficult",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "6",
-        regionId: "3",
-        title: "Pangarchulla Peak Trek",
-        bannerImage: "https://images.scoutripper.com/treks/pangarchulla-peak-trek/pangarchulla-peak-trek-kuari-top-views.png",
-        distance: "40",
-        duration: "6",
-        maxAltitude: "15069",
-        difficulty: "difficult",
-        region: "Ladakh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "7",
-        regionId: "1",
-        title: "Chandratal Lake Trek",
-        bannerImage: "https://images.scoutripper.com/treks/chandratal-lake-trek/chandratal-trek-beauty.png",
-        distance: "15",
-        duration: "4",
-        maxAltitude: "14100",
-        difficulty: "moderate",
-        region: "Himachal Pradesh",
-        isLocked: true,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "8",
-        regionId: "2",
-        title: "Kheerganga Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kheerganga-trek/kheerganga-mountain-vies.png",
-        distance: "24",
-        duration: "3",
-        maxAltitude: "9600",
-        difficulty: "easy",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "9",
-        regionId: "3",
-        title: "Kashmir Great Lakes Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kashmir-great-lake-trek/kashmir-great-lakes-trek-featured-image.png",
-        distance: "72",
-        duration: "8",
-        maxAltitude: "13750",
-        difficulty: "moderate",
-        region: "Ladakh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "10",
-        regionId: "1",
-        title: "Deoriatal Chandrashila Trek",
-        bannerImage: "https://images.scoutripper.com/treks/deoriatal-chandrashila-trek/chopta-tungnath-way-to-chandrashila.png",
-        distance: "30",
-        duration: "5",
-        maxAltitude: "12083",
-        difficulty: "easy",
-        region: "Himachal Pradesh",
-        isLocked: true,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "11",
-        regionId: "2",
-        title: "Bali Pass Trek",
-        bannerImage: "https://images.scoutripper.com/treks/bali-pass-trek/bali-pass-summit-day.png",
-        distance: "60",
-        duration: "8",
-        maxAltitude: "16207",
-        difficulty: "difficult",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "12",
-        regionId: "3",
-        title: "Pangarchulla Peak Trek",
-        bannerImage: "https://images.scoutripper.com/treks/pangarchulla-peak-trek/pangarchulla-peak-trek-kuari-top-views.png",
-        distance: "40",
-        duration: "6",
-        maxAltitude: "15069",
-        difficulty: "difficult",
-        region: "Ladakh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "13",
-        regionId: "1",
-        title: "Chandratal Lake Trek",
-        bannerImage: "https://images.scoutripper.com/treks/chandratal-lake-trek/chandratal-trek-beauty.png",
-        distance: "15",
-        duration: "4",
-        maxAltitude: "14100",
-        difficulty: "moderate",
-        region: "Himachal Pradesh",
-        isLocked: true,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "14",
-        regionId: "2",
-        title: "Kheerganga Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kheerganga-trek/kheerganga-mountain-vies.png",
-        distance: "24",
-        duration: "3",
-        maxAltitude: "9600",
-        difficulty: "easy",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "15",
-        regionId: "3",
-        title: "Kashmir Great Lakes Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kashmir-great-lake-trek/kashmir-great-lakes-trek-featured-image.png",
-        distance: "72",
-        duration: "8",
-        maxAltitude: "13750",
-        difficulty: "moderate",
-        region: "Ladakh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "16",
-        regionId: "1",
-        title: "Deoriatal Chandrashila Trek",
-        bannerImage: "https://images.scoutripper.com/treks/deoriatal-chandrashila-trek/chopta-tungnath-way-to-chandrashila.png",
-        distance: "30",
-        duration: "5",
-        maxAltitude: "12083",
-        difficulty: "easy",
-        region: "Himachal Pradesh",
-        isLocked: true,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "17",
-        regionId: "2",
-        title: "Bali Pass Trek",
-        bannerImage: "https://images.scoutripper.com/treks/bali-pass-trek/bali-pass-summit-day.png",
-        distance: "60",
-        duration: "8",
-        maxAltitude: "16207",
-        difficulty: "difficult",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "18",
-        regionId: "3",
-        title: "Pangarchulla Peak Trek",
-        bannerImage: "https://images.scoutripper.com/treks/pangarchulla-peak-trek/pangarchulla-peak-trek-kuari-top-views.png",
-        distance: "40",
-        duration: "6",
-        maxAltitude: "15069",
-        difficulty: "difficult",
-        region: "Ladakh",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "19",
-        regionId: "1",
-        title: "Chandratal Lake Trek",
-        bannerImage: "https://images.scoutripper.com/treks/chandratal-lake-trek/chandratal-trek-beauty.png",
-        distance: "15",
-        duration: "4",
-        maxAltitude: "14100",
-        difficulty: "moderate",
-        region: "Himachal Pradesh",
-        isLocked: true,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    },
-    {
-        id: "20",
-        regionId: "2",
-        title: "Kheerganga Trek",
-        bannerImage: "https://images.scoutripper.com/treks/kheerganga-trek/kheerganga-mountain-vies.png",
-        distance: "24",
-        duration: "3",
-        maxAltitude: "9600",
-        difficulty: "easy",
-        region: "Uttarakhand",
-        isLocked: false,
-        overview: "Lorem ipsum dolor sit amet consectetur adipisicing elit. Neque hic, eos autem facilis reprehenderit, dolorem eum aliquam, libero quisquam omnis velit. Ullam eaque iure aliquam impedit tenetur sed laudantium minus. Lorem ipsum dolor sit, amet consectetur adipisicing elit. Vero necessitatibus, nemo harum exercitationem nulla aperiam cumque fuga, amet iusto dolores a dolorem sit veniam ducimus quis eveniet blanditiis repellat ut.",
-    }
-]
+const FEET_PER_METRE = 3.28084;
 
+/** A master trek as the select step shows it. */
 export type TrekItems = {
     id: string;
     title: string;
-    bannerImage: string;
-    distance: string;
-    duration: string;
-    maxAltitude: string;
+    bannerImage: string | null;
+    distanceKm: number | null;
+    durationDays: number;
+    maxAltitudeFt: number | null;
     region: string;
+    /** Location id of the trek, kept on the package as its region. */
     regionId: string;
-    isLocked: boolean;
-    difficulty: string;
+    difficulty: Difficulty;
     overview: string;
+    /** Harder than the vendor (or any of their teams) may offer: trek-access.config.ts. */
+    isLocked: boolean;
+};
+
+/** Locked when the trek is harder than the vendor's hardest allowed difficulty; undefined = not known yet (nothing locked). */
+function toTrekItem(trek: VendorMasterTrek, maxDifficulty: Difficulty | null | undefined): TrekItems {
+    return {
+        id: trek.id,
+        title: trek.name,
+        bannerImage: trek.coverImageUrl,
+        distanceKm: trek.distanceKm,
+        durationDays: trek.durationDays,
+        maxAltitudeFt: trek.maxAltitude !== null ? Math.round(trek.maxAltitude * FEET_PER_METRE) : null,
+        region: trek.location?.name ?? "",
+        regionId: trek.locationId,
+        difficulty: trek.difficulty,
+        overview: trek.overview || trek.description,
+        isLocked: maxDifficulty !== undefined && isHarder(trek.difficulty, maxDifficulty),
+    };
 }
 
-export default function TrekSelectStep({ onConfirm }: { onConfirm: (trek: TrekItems) => void }) {
-    const [selectedTrek, setSelectedTrek] = useState<TrekItems>(REGISTERED_TREKS[0]);
-    const handleSelectTrek = (trek: TrekItems) => {
-        setSelectedTrek(trek);
-    }
+interface TrekSelectStepProps {
+    onConfirm: (trek: TrekItems) => void;
+    /** The draft is being created. */
+    confirming?: boolean;
+    confirmError?: string | null;
+}
+
+export default function TrekSelectStep({ onConfirm, confirming = false, confirmError = null }: TrekSelectStepProps) {
+    const [search, setSearch] = useState("");
+    // Admins may use every trek; vendors by their trek role (trek-access.config.ts).
+    const isAdmin = useUser().role === "ADMIN";
+    const treks = useSelectableMasterTreks(useDebouncedValue(search.trim()), isAdmin);
+    const contexts = usePackageCreationContexts({ enabled: !isAdmin });
+    // Access follows the account the vendor is acting as. Packages are the vendor's own for now
+    // (team accounts come later, see apps/docs/context/team/team-accounts.md), so only their own role counts.
+    const own = contexts.data?.find((context) => context.type === "INDIVIDUAL");
+    const roles = own ? [own.vendorType as VendorType] : [];
+    const checkingAccess = !isAdmin && contexts.isPending;
+    const maxDifficulty = isAdmin ? ADMIN_MAX_DIFFICULTY : maxDifficultyForAny(roles);
+    const items = (treks.data?.treks ?? []).map((trek) => toTrekItem(trek, checkingAccess ? undefined : maxDifficulty));
+
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    // Until the vendor picks one, the first trek in the list is shown.
+    const selectedTrek = items.find((trek) => trek.id === selectedId) ?? items[0] ?? null;
+
     return (
         <div className="flex flex-1 w-full mx-auto">
             <TrekSelectStepSidebar
-                registeredTreks={REGISTERED_TREKS}
-                onSelectTrek={handleSelectTrek}
-                selectedTrekId={selectedTrek?.id || null}
+                treks={items}
+                counts={treks.data?.counts}
+                search={search}
+                onSearchChange={setSearch}
+                loading={treks.isPending}
+                error={treks.isError ? treks.error.message : null}
+                hasMore={treks.hasNextPage}
+                onLoadMore={treks.fetchNextPage}
+                loadingMore={treks.isFetchingNextPage}
+                onSelectTrek={(trek) => setSelectedId(trek.id)}
+                selectedTrekId={selectedTrek?.id ?? null}
             />
-            <TrekSelectStepContent selectedTrek={selectedTrek} onConfirm={onConfirm} />
+            <TrekSelectStepContent
+                selectedTrek={selectedTrek}
+                loading={treks.isPending}
+                checkingAccess={checkingAccess}
+                accessError={!isAdmin && contexts.isError ? contexts.error.message : null}
+                maxDifficulty={maxDifficulty}
+                confirming={confirming}
+                confirmError={confirmError}
+                onConfirm={onConfirm}
+            />
         </div>
     );
 }

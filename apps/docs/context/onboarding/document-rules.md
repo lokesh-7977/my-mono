@@ -4,6 +4,8 @@
 
 **Source of truth in code:** [`apps/admin/components/onboarding/certificate.config.ts`](../../../admin/components/onboarding/certificate.config.ts). Change a rule there, then update this tree.
 
+**Used by:** [`../package/trek-access-rules.md`](../package/trek-access-rules.md) — these certificates also decide which treks a vendor can build packages on.
+
 **Why it matters for backend:** the config is shaped like an API response. If the client wants staff to manage these options, the backend can serve the same shape (see [Moving the rules to the API](#moving-the-rules-to-the-api)).
 
 ---

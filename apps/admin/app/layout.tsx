@@ -43,7 +43,7 @@ export default async function RootLayout({
             <QueryProvider>{children}</QueryProvider>
           </AuthProvider>
         </GoogleOAuthProvider>
-        <Toaster position="top-center" />
+        <Toaster position="top-center" richColors />
       </body>
     </html>
   );

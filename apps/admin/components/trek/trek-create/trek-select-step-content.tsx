@@ -1,27 +1,47 @@
-import { LockKeyhole, MapPin } from "lucide-react";
+import { Loader2, LockKeyhole, MapPin, Mountain } from "lucide-react";
 import Clock from "@/components/icons/clock";
 import Elevation from "@/components/icons/elevation";
 import { getDifficultySVG } from "@/components/icons/get-difficulty-icon";
 import { Button } from "@repo/ui/components/button";
-import { TrekItems } from "./trek-select-step";
+import type { Difficulty } from "@/api/master-trek/master-trek.types";
+import type { TrekItems } from "./trek-select-step";
+import { DIFFICULTY_LABEL, certificatesNeededFor } from "./trek-access.config";
 
 type StepContentProps = {
     selectedTrek: TrekItems | null;
+    loading: boolean;
+    /** Still loading what the vendor may offer: Select waits for it. */
+    checkingAccess: boolean;
+    accessError: string | null;
+    /** The hardest difficulty the vendor may offer, for the locked message. */
+    maxDifficulty: Difficulty | null;
     onConfirm: (trek: TrekItems) => void
+    confirming: boolean;
+    confirmError: string | null;
 }
 
-export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepContentProps) {
+export default function TrekSelectStepContent({ selectedTrek, loading, checkingAccess, accessError, maxDifficulty, onConfirm, confirming, confirmError }: StepContentProps) {
+    if (!selectedTrek) {
+        return (
+            <div className="flex-1 flex px-4 pt-4">
+                <div className="mb-4 flex flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-white text-sm text-foreground/60" role="status">
+                    {loading ? <><Loader2 className="size-4 animate-spin" /> Loading treks…</> : "Pick a trek from the list to see its details."}
+                </div>
+            </div>
+        );
+    }
     const {
         title,
         bannerImage,
         region,
-        isLocked: isTrekLocked,
+        isLocked,
         difficulty,
-        maxAltitude,
-        duration,
+        maxAltitudeFt,
+        durationDays,
         overview,
-
-    } = selectedTrek || {};
+    } = selectedTrek;
+    // isLocked is false until access is known; Select waits for it.
+    const isTrekLocked = isLocked;
     return (
         <div className="flex-1 flex flex-col px-4 pt-4">
             {/* <div className="flex-1 h-[calc(100dvh-68px)] overflow-y-auto flex flex-col px-4 pt-4"> */}
@@ -37,17 +57,23 @@ export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepC
                                 </span>
                             </span>}
                         </h2>
-                        <p className="text-sm text-primary flex items-center gap-1 min-w-0">
-                            <MapPin className="size-3.5 text-primary shrink-0" />
-                            <span className="truncate">{region}</span>
-                        </p>
+                        {region && (
+                            <p className="text-sm text-primary flex items-center gap-1 min-w-0">
+                                <MapPin className="size-3.5 text-primary shrink-0" />
+                                <span className="truncate">{region}</span>
+                            </p>
+                        )}
                     </div>
-                    {/* eslint-disable-next-line */}
-                    <img
-                        className="w-full object-cover object-center rounded-lg mt-3 h-70"
-                        src={bannerImage}
-                        alt={title}
-                    />
+                    {bannerImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- trek cover from our storage
+                        <img
+                            className="w-full object-cover object-center rounded-lg mt-3 h-70"
+                            src={bannerImage}
+                            alt={title}
+                        />
+                    ) : (
+                        <div className="mt-3 flex h-70 w-full items-center justify-center rounded-lg bg-surface text-foreground/30"><Mountain className="size-10" /></div>
+                    )}
 
                     <div className="mt-4 grid grid-cols-3 gap-5 border-b pb-4">
                         {
@@ -55,19 +81,19 @@ export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepC
                                 {
                                     icon: <Clock width="36px" height="36px" color={"var(--color-primary)"} />,
                                     label: "Duration",
-                                    value: duration,
-                                    unit: "days"
+                                    value: durationDays,
+                                    unit: " days"
                                 },
                                 {
                                     icon: <Elevation width="36px" height="36px" color={"var(--color-primary)"} />,
                                     label: "Altitude",
-                                    value: maxAltitude,
-                                    unit: "m"
+                                    value: maxAltitudeFt ?? "—",
+                                    unit: maxAltitudeFt !== null ? " ft" : ""
                                 },
                                 {
-                                    icon: getDifficultySVG(difficulty || "easy", "36px", "36px"),
+                                    icon: getDifficultySVG(difficulty.toLowerCase(), "36px", "36px"),
                                     label: "Difficulty Level",
-                                    value: difficulty,
+                                    value: DIFFICULTY_LABEL[difficulty],
                                 }
                             ].map((item, index) => {
                                 return <div key={index} className="group flex justify-between pl-2">
@@ -75,7 +101,7 @@ export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepC
                                         {item.icon}
                                         <p className="flex flex-col mt-2">
                                             <span className="uppercase font-medium text-xs">{item.label}</span>
-                                            <span className="text-base font-semibold capitalize">{item.value}{item.unit}</span>
+                                            <span className="text-base font-semibold">{item.value}{item.unit}</span>
                                         </p>
                                     </div>
 
@@ -87,36 +113,33 @@ export default function TrekSelectStepContent({ selectedTrek, onConfirm }: StepC
 
                     <div className="mt-4">
                         <h4 className="text-xl font-bold">Overview</h4>
-                        <p className="text-base mt-1">{overview}</p>
+                        <p className="text-base mt-1 whitespace-pre-line">{overview}</p>
                     </div>
                 </div>
 
                 <div className="sticky bottom-0 z-10 bg-white px-8 pb-6 rounded-b-lg mt-auto">
                     {
                         !isTrekLocked
-                            ? <div className="pt-4 border-t flex">
-                                <Button disabled={!selectedTrek || selectedTrek?.isLocked}
-                                    onClick={() => selectedTrek && !selectedTrek.isLocked && onConfirm(selectedTrek)}
+                            ? <div className="pt-4 border-t flex items-center gap-4">
+                                {confirmError && <p role="alert" className="text-sm text-danger-red">{confirmError}</p>}
+                                <Button disabled={checkingAccess || isLocked || confirming}
+                                    onClick={() => !isLocked && onConfirm(selectedTrek)}
                                     className="ml-auto h-11 px-4 cursor-pointer hover:bg-primary-300">
-                                    Select & Continue
+                                    {confirming ? "Creating draft…" : "Select & Continue"}
                                 </Button>
                             </div>
-                            : <div className="border rounded-2xl px-5 py-4 mt-4 shadow-lg">
-                                <div className="flex justify-between">
-                                    <div className="flex flex-col justify-center">
-                                        <span className="uppercase text-xs tracking-[1.2px]">Current Progression</span>
-                                        <span className="font-semibold text-title leading-10">Trek Guide</span>
-                                    </div>
-                                    <div className="flex flex-col justify-center text-right">
-                                        <p>
-                                            <span className="text-3xl font-semibold">08</span> / 14
-                                        </p>
-                                        <p className="text-primary text-sm text-medium ">
-                                            <span className="text-foreground text-medium">Next Level:</span> Trek Leader
-                                        </p>
-                                    </div>
+                            : <div className="border rounded-2xl px-5 py-4 mt-4 flex items-start gap-3">
+                                <LockKeyhole className="size-5 shrink-0 text-foreground/60" />
+                                <div className="text-sm">
+                                    <p className="font-semibold">{DIFFICULTY_LABEL[difficulty]} treks need {certificatesNeededFor(difficulty).join(", ")}.</p>
+                                    <p className="mt-1 text-foreground/70">
+                                        {accessError
+                                            ? `Couldn't check what you can offer: ${accessError}`
+                                            : maxDifficulty
+                                                ? `With your certificates you can offer treks up to ${DIFFICULTY_LABEL[maxDifficulty]}. A team with a qualified member can offer it.`
+                                                : "Trek packages are for Local Trail Guides, Trek Leaders and Mountaineers. Ask for a trek role to offer treks."}
+                                    </p>
                                 </div>
-                                <progress className="w-full h-4 mt-2.5 rounded-full [&::-webkit-progress-bar]:bg-[#D5E3FD80] [&::-webkit-progress-value]:bg-primary [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary" value={8} max={14}></progress>
                             </div>
                     }
                 </div>

@@ -1,4 +1,6 @@
 export const locationEndpoints = {
+  search: { key: "location-search", endpoint: "/location" },
+  byId: (id: string) => ({ key: "location-by-id", endpoint: `/location/${encodeURIComponent(id)}` }),
   children: (id: string) => ({
     key: "location-children",
     endpoint: `/location/${encodeURIComponent(id)}/children`,

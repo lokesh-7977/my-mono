@@ -44,6 +44,7 @@ api/                    networking, when added (see below)
 - File uploads: `useUpload(purpose)` (`api/upload/upload.services.ts`) validates the file against the purpose's rules, then runs presign → PUT to storage → confirm and returns `{ mediaId, url }`. The form stores the confirmed `url` (the API takes URLs until it accepts media ids; see `apps/docs/checklists/admin/admin-access-checklist.md` §8). For a profile photo use `AvatarUpload` (`components/shared/avatar-upload.tsx`).
 - API calls that need login: get the token with `useAuth().getAccessToken()`, which renews it when it is about to expire.
 - Onboarding documents (Upload Certificate step): every rule (required documents per role, name lists, fixed issuers) lives in `components/onboarding/certificate.config.ts`; the step and schema only read it. When you change a rule, update the tree in `apps/docs/context/onboarding/document-rules.md`.
+- Trek access (Add new package, Select a Trek): which difficulties a vendor may offer is derived from the certificates their role requires; the rule lives in `components/trek/trek-create/trek-access.config.ts`. When you change it, update `apps/docs/context/package/trek-access-rules.md`.
 - Reference: the onboarding Identity step: `steps/identity-step.tsx` loads and saves (sends only what changed, then calls `onNext`), `identity-form.tsx` is the form, `identity.schema.ts` the schema. The wizard only moves between steps.
 
 ## API layer
