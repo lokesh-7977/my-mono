@@ -146,7 +146,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -243,7 +243,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -333,7 +333,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -431,7 +431,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -540,7 +540,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -648,7 +648,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -738,7 +738,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -853,7 +853,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -959,7 +959,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1063,7 +1063,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1161,7 +1161,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1267,7 +1267,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1391,7 +1391,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1508,7 +1508,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1621,7 +1621,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1739,7 +1739,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1790,7 +1790,7 @@ PackageRoutes.openapi(
 
      middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -1899,7 +1899,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -2006,7 +2006,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -2077,7 +2077,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -2263,6 +2263,7 @@ PackageRoutes.openapi(
     path: "/creation-contexts",
     tags: ["Package"],
     summary: "Get available package creation contexts",
+    description: "Accounts the caller can create trek packages from, each with its maxDifficulty. A trek-role vendor (Local Trail Guide, Trek Leader, Mountaineer) gets an INDIVIDUAL context; experience roles don't. Each team with at least one approved trek-role member gets a TEAM context at its best trek-role member's level. Staff (ADMIN) get an INDIVIDUAL context with vendorType null and maxDifficulty PRO.",
 
     security: [
       {
@@ -2313,7 +2314,7 @@ PackageRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 
@@ -2393,7 +2394,7 @@ PackageRoutes.openapi(
       404: { content: { "application/json": { schema: ErrorSchema } }, description: "Package not found" },
       500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to update package tags" },
     },
-    middleware: [authMiddleware, requireRole("VENDOR")],
+    middleware: [authMiddleware, requireRole("VENDOR", "ADMIN")],
   }),
   setVendorPackageTagsController as any,
 );

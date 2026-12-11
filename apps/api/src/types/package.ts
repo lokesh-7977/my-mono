@@ -577,7 +577,8 @@ export type UpcomingDeparturesQuery =
   teamId: null;
   name: string | null;
   logoUrl: string | null;
-  vendorType: string;
+  /** null for staff (ADMIN), who may build on every trek. */
+  vendorType: string | null;
   maxDifficulty: string;
 };
 

@@ -7,6 +7,7 @@ import { type TableQuery } from "../utils/table-page.js";
 import type { TagKind } from "@mono/database";
 import * as Repo from "../repositories/tag.repository.js";
 import { CustomError } from "../utils/custom-error.js";
+import { assertCanEditPackage } from "./package-access.service.js";
 
 type TagRow = {
   id: string;
@@ -92,9 +93,7 @@ export const setVendorPackageTagsService = async (
     throw new CustomError("Package not found", 404);
   }
 
-  if (pkg.createdByUserId !== userId) {
-    throw new CustomError("You are not authorized to manage this package", 403);
-  }
+  await assertCanEditPackage(userId, pkg, "You are not authorized to manage this package");
 
   const chosen = await resolveSlugs(
     slugs,

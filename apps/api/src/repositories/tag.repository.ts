@@ -57,7 +57,7 @@ export const updateTag = async (
 export const findPackageTagState = async (packageId: string) =>
   prisma.package.findUnique({
     where: { id: packageId },
-    select: { id: true, createdByUserId: true, tagIds: true },
+    select: { id: true, createdByUserId: true, teamId: true, tagIds: true },
   });
 
 /** Uses the relation so both sides (Package.tagIds, Tag.packageIds) stay in sync. */

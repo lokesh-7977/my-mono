@@ -465,7 +465,7 @@ MasterTrekRoutes.openapi(
 
     middleware: [
       authMiddleware,
-      requireRole("VENDOR"),
+      requireRole("VENDOR", "ADMIN"),
     ],
   }),
 

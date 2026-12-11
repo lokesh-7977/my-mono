@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/tag.repository.js");
+vi.mock("../repositories/auth.repository.js", () => ({ findById: vi.fn(async () => ({ role: "VENDOR" })) }));
+vi.mock("../repositories/team.repository.js", () => ({ findTeamMember: vi.fn(async () => null) }));
 
 const Repo = await import("../repositories/tag.repository.js");
 const {
@@ -64,7 +66,7 @@ describe("setVendorPackageTagsService", () => {
     vi.mocked(Repo.findPackageTagState).mockResolvedValue(null as never);
     await expect(setVendorPackageTagsService("v1", "p1", ["camping"])).rejects.toMatchObject({ statusCode: 404 });
 
-    vi.mocked(Repo.findPackageTagState).mockResolvedValue({ id: "p1", createdByUserId: "other", tagIds: [] } as never);
+    vi.mocked(Repo.findPackageTagState).mockResolvedValue({ id: "p1", createdByUserId: "other", teamId: null, tagIds: [] } as never);
     await expect(setVendorPackageTagsService("v1", "p1", ["camping"])).rejects.toMatchObject({ statusCode: 403 });
   });
 

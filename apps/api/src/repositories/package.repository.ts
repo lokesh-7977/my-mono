@@ -61,6 +61,7 @@ export const getVendorPackageCreationProfile = async (
       id: true,
       name: true,
       avatarUrl: true,
+      role: true,
 
       vendorProfile: {
         select: {

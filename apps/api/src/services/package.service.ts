@@ -52,10 +52,19 @@ import {
 import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
 import { assertOwnUploads } from "./media-ownership.service.js";
-import { DIFFICULTY_RANK, VENDOR_CAPABILITY } from "../utils/vendor-capability.js";
+import { assertCanEditPackage } from "./package-access.service.js";
+import {
+  ADMIN_MAX_DIFFICULTY,
+  reaches,
+  teamMaxDifficulty,
+  trekMaxDifficulty,
+} from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
 import { findTeamMember } from "../repositories/team.repository.js";
+
+const TREK_ROLES_ONLY =
+  "Trek packages are for Local Trail Guides, Trek Leaders and Mountaineers";
 
 export const createPackageService = async (
   userId: string,
@@ -78,16 +87,23 @@ export const createPackageService = async (
     );
   }
 
+  const creator = await getVendorPackageCreationProfile(userId);
+  const isAdmin = creator?.role === "ADMIN";
+
   // INDIVIDUAL PACKAGE
   if (!data.teamId) {
-    const vendor =
-      await getVendorPackageCreationProfile(userId);
+    // Staff build packages on any trek, owned by themselves
+    // (trek-access-checklist.md §2).
+    if (isAdmin) {
+      return createPackage(userId, data, masterTrek);
+    }
+
+    const vendorProfile = creator?.vendorProfile;
 
     if (
-      !vendor?.vendorProfile ||
-      vendor.vendorProfile.verificationStatus !==
-        "APPROVED" ||
-      !vendor.vendorProfile.vendorType
+      !vendorProfile ||
+      vendorProfile.verificationStatus !== "APPROVED" ||
+      !vendorProfile.vendorType
     ) {
       throw new CustomError(
         "Approved vendor profile is required",
@@ -95,17 +111,16 @@ export const createPackageService = async (
       );
     }
 
-    const capability =
-      VENDOR_CAPABILITY[
-        vendor.vendorProfile.vendorType
-      ];
+    // Access follows the approved role, not certificates added later (§1, §4).
+    const maxDifficulty = trekMaxDifficulty(vendorProfile.vendorType);
 
-    if (
-      DIFFICULTY_RANK[masterTrek.difficulty] >
-      DIFFICULTY_RANK[capability.maxDifficulty]
-    ) {
+    if (!maxDifficulty) {
+      throw new CustomError(TREK_ROLES_ONLY, 403);
+    }
+
+    if (!reaches(maxDifficulty, masterTrek.difficulty)) {
       throw new CustomError(
-        `Your vendor profile can create packages up to ${capability.maxDifficulty} difficulty`,
+        `Your vendor profile can create packages up to ${maxDifficulty} difficulty`,
         403,
       );
     }
@@ -136,45 +151,26 @@ export const createPackageService = async (
     );
   }
 
-  let maxDifficulty: Difficulty | null = null;
+  if (!isAdmin) {
+    // A team reaches its best trek-role member's level; experience-role
+    // members don't count (trek-access-checklist.md §1).
+    const level = teamMaxDifficulty(
+      selectedMembership.team.members.map((member) => member.user.vendorProfile?.vendorType),
+    );
 
-  for (
-    const member of selectedMembership.team.members
-  ) {
-    const vendorType =
-      member.user.vendorProfile?.vendorType;
-
-    if (!vendorType) {
-      continue;
+    if (!level) {
+      throw new CustomError(
+        `This team has no approved trek-role member. ${TREK_ROLES_ONLY}.`,
+        403,
+      );
     }
 
-    const memberMaxDifficulty =
-      VENDOR_CAPABILITY[vendorType].maxDifficulty;
-
-    if (
-      !maxDifficulty ||
-      DIFFICULTY_RANK[memberMaxDifficulty] >
-        DIFFICULTY_RANK[maxDifficulty]
-    ) {
-      maxDifficulty = memberMaxDifficulty;
+    if (!reaches(level.maxDifficulty, masterTrek.difficulty)) {
+      throw new CustomError(
+        `This team can create packages up to ${level.maxDifficulty} difficulty`,
+        403,
+      );
     }
-  }
-
-  if (!maxDifficulty) {
-    throw new CustomError(
-      "Team has no approved vendor members",
-      403,
-    );
-  }
-
-  if (
-    DIFFICULTY_RANK[masterTrek.difficulty] >
-    DIFFICULTY_RANK[maxDifficulty]
-  ) {
-    throw new CustomError(
-      `This team can create packages up to ${maxDifficulty} difficulty`,
-      403,
-    );
   }
 
   return createPackage(
@@ -197,12 +193,7 @@ export const updatePackageBasicsService = async (
     throw new CustomError("Package not found", 404);
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to update this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
   if (data.locationId !== undefined) {
     const location = await findLocationByIdRepo(data.locationId);
@@ -241,12 +232,7 @@ export const getPackageItineraryService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to access this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to access this package");
 
   const route = await findMasterTrekItinerary(
     existingPackage.masterTrekId,
@@ -282,12 +268,7 @@ export const getPackageRoutesService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to access this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to access this package");
 
   const routes = await findMasterTrekRoutes(
     existingPackage.masterTrekId,
@@ -312,12 +293,7 @@ export const createPackageItineraryService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to update this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
   const route = await findRouteForMasterTrek(
     input.routeId,
@@ -393,12 +369,7 @@ export const updatePackageItineraryDayService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to update this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
   const existingDay =
     await findPackageItineraryDay(
@@ -448,12 +419,7 @@ export const deletePackageItineraryDayService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to update this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
   const existingDay =
     await findPackageItineraryDay(
@@ -487,12 +453,7 @@ export const addPackageItineraryDayService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to update this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
   const existingDay =
     await findPackageItineraryDayByNumber(
@@ -532,12 +493,7 @@ export const updatePackageInclusionsService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to update this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
   return updatePackageInclusions(
     packageId,
@@ -556,12 +512,7 @@ export const createPackageScheduleService = async (
     throw new CustomError("Package not found", 404);
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
  
 
@@ -674,12 +625,7 @@ export const getPackageSchedulesService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   const schedules =
     await findPackageSchedules(packageId, query);
@@ -734,12 +680,7 @@ export const updatePackageScheduleService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   const existingSchedule =
     await findPackageScheduleById(scheduleId);
@@ -928,12 +869,7 @@ export const updatePackageScheduleTypeService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   return updatePackageScheduleType(
     packageId,
@@ -957,12 +893,7 @@ export const cancelPackageScheduleService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   const existingSchedule =
     await findPackageScheduleById(scheduleId);
@@ -1012,12 +943,7 @@ export const bulkCancelPackageSchedulesService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   const uniqueScheduleIds = [
     ...new Set(input.scheduleIds),
@@ -1087,12 +1013,7 @@ export const openPackageScheduleService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   const existingSchedule =
     await findPackageScheduleById(scheduleId);
@@ -1160,12 +1081,7 @@ export const publishPackageService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   if (existingPackage.status === "PUBLISHED") {
     throw new CustomError(
@@ -1237,12 +1153,7 @@ export const deactivatePackageService = async (
     );
   }
 
-  if (existingPackage.createdByUserId !== userId) {
-    throw new CustomError(
-      "You are not authorized to manage this package",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   if (existingPackage.status === "INACTIVE") {
     throw new CustomError(
@@ -1775,69 +1686,51 @@ export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuer
 export const getPackageCreationContextsService = async (
   userId: string,
 ): Promise<PackageCreationContext[]> => {
-  const VENDOR_CAPABILITY = {
-  LOCAL_TRAIL_GUIDE: {
-    rank: 1,
-    maxDifficulty: "EASY",
-  },
-
-  ACTIVITY_HOST: {
-    rank: 1,
-    maxDifficulty: "EASY",
-  },
-
-  CAMP_OPERATOR: {
-    rank: 1,
-    maxDifficulty: "EASY",
-  },
-
-  TREK_LEADER: {
-    rank: 2,
-    maxDifficulty: "MODERATE",
-  },
-
-  EXPERIENCE_ORGANIZER: {
-    rank: 2,
-    maxDifficulty: "MODERATE",
-  },
-
-  MOUNTAINEER: {
-    rank: 3,
-    maxDifficulty: "PRO",
-  },
-} as const;
   const vendor =
     await getVendorPackageCreationProfile(userId);
 
-  if (
-    !vendor ||
-    !vendor.vendorProfile ||
-    vendor.vendorProfile.verificationStatus !== "APPROVED" ||
-    !vendor.vendorProfile.vendorType
-  ) {
-    throw new CustomError(
-      "Approved vendor profile is required",
-      403,
-    );
+  if (!vendor) {
+    throw new CustomError("User not found", 404);
   }
 
-  const vendorType =
-    vendor.vendorProfile.vendorType;
+  const contexts: PackageCreationContext[] = [];
 
-  const individualCapability =
-    VENDOR_CAPABILITY[vendorType];
-
-  const contexts: PackageCreationContext[] = [
-    {
+  if (vendor.role === "ADMIN") {
+    // Staff create packages on every trek, owned by themselves.
+    contexts.push({
       type: "INDIVIDUAL",
       teamId: null,
       name: vendor.name,
       logoUrl: vendor.avatarUrl,
-      vendorType,
-      maxDifficulty:
-        individualCapability.maxDifficulty,
-    },
-  ];
+      vendorType: null,
+      maxDifficulty: ADMIN_MAX_DIFFICULTY,
+    });
+  } else {
+    if (
+      !vendor.vendorProfile ||
+      vendor.vendorProfile.verificationStatus !== "APPROVED" ||
+      !vendor.vendorProfile.vendorType
+    ) {
+      throw new CustomError(
+        "Approved vendor profile is required",
+        403,
+      );
+    }
+
+    // Experience roles get no individual trek context (trek-access-checklist.md §1).
+    const maxDifficulty = trekMaxDifficulty(vendor.vendorProfile.vendorType);
+
+    if (maxDifficulty) {
+      contexts.push({
+        type: "INDIVIDUAL",
+        teamId: null,
+        name: vendor.name,
+        logoUrl: vendor.avatarUrl,
+        vendorType: vendor.vendorProfile.vendorType,
+        maxDifficulty,
+      });
+    }
+  }
 
   const memberships =
     await getVendorActiveTeamsForPackageCreation(
@@ -1845,29 +1738,12 @@ export const getPackageCreationContextsService = async (
     );
 
   for (const membership of memberships) {
-    let highestVendorType:
-      keyof typeof VENDOR_CAPABILITY | null = null;
+    // Only trek-role members count; a team without one gets no trek context.
+    const level = teamMaxDifficulty(
+      membership.team.members.map((member) => member.user.vendorProfile?.vendorType),
+    );
 
-    let highestRank = 0;
-
-    for (const member of membership.team.members) {
-      const memberVendorType =
-        member.user.vendorProfile?.vendorType;
-
-      if (!memberVendorType) {
-        continue;
-      }
-
-      const capability =
-        VENDOR_CAPABILITY[memberVendorType];
-
-      if (capability.rank > highestRank) {
-        highestRank = capability.rank;
-        highestVendorType = memberVendorType;
-      }
-    }
-
-    if (!highestVendorType) {
+    if (!level) {
       continue;
     }
 
@@ -1876,10 +1752,8 @@ export const getPackageCreationContextsService = async (
       teamId: membership.team.id,
       name: membership.team.name,
       logoUrl: membership.team.logoUrl,
-      highestVendorType,
-      maxDifficulty:
-        VENDOR_CAPABILITY[highestVendorType]
-          .maxDifficulty,
+      highestVendorType: level.vendorType,
+      maxDifficulty: level.maxDifficulty,
     });
   }
 
@@ -1904,26 +1778,7 @@ export const completePackageScheduleService = async (
     );
   }
 
-  const isDirectOwner =
-    schedule.package.createdByUserId === userId;
-
-  const isTeamMember = schedule.package.teamId
-    ? Boolean(
-        (
-          await findTeamMember(
-          schedule.package.teamId,
-          userId,
-          )
-        )?.status === "ACTIVE",
-      )
-    : false;
-
-  if (!isDirectOwner && !isTeamMember) {
-    throw new CustomError(
-      "You are not authorized to complete this trek",
-      403,
-    );
-  }
+  await assertCanEditPackage(userId, schedule.package, "You are not authorized to complete this trek");
 
   if (schedule.status === "COMPLETED") {
     return {
