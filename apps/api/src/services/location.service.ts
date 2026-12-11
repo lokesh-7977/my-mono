@@ -387,6 +387,8 @@ export const getLocationPageService = async (
     longitude: location.longitude ?? null,
     ancestors,
     nearbyPlaces,
+    treksNearby: treks,
+    // Deprecated alias of treksNearby (frontend-integration-checklist.md §1).
     popularTreks: treks,
     experiences: [],
   };

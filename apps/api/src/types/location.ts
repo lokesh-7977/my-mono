@@ -74,6 +74,9 @@ export type LocationPageResponse = {
   longitude: number | null;
   ancestors: LocationAncestor[];
   nearbyPlaces: NearbyLocation[];
+  /** Treks in and around this location: its own, then its children's, then nearby. */
+  treksNearby: LocationPopularTrek[];
+  /** Deprecated: same list as treksNearby (it is not booking popularity). */
   popularTreks: LocationPopularTrek[];
   experiences: never[];
 };
