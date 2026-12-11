@@ -6,7 +6,7 @@ Backend handover checklists for the public pages, plus the frontend integration 
 - **Open** (waiting on backend or a decision), by area. Each keeps only what is left; the implemented part is under `done/`:
   - [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) — production admin origin, shared login domain, vendor trek limits, media ids instead of image URLs.
   - [`location/location-lookup-checklist.md`](./location/location-lookup-checklist.md) — location ids on other forms, staging seed of all states, precomputed ancestor paths (proposal).
-  - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — client decisions (certificate number, year of issue, resolved permanent address), locking all of onboarding on submit, regions worked in as location ids, and onboarding status in the session.
+  - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — the certificate number (client decision). The rest shipped.
   - [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md) — the "popular" product decision (2g).
   - [`package/all-packages-listing-checklist.md`](./package/all-packages-listing-checklist.md) — Eco Rating for the all packages page (needs a product definition). The listing itself is done.
   - [`master-trek/master-trek-routes-checklist.md`](./master-trek/master-trek-routes-checklist.md) — single-day master trek routes (route type flag, timed stops, duration in hours; same model as package itineraries) and filling the route days' start, end, distance, duration and altitude, which are empty on every route today.

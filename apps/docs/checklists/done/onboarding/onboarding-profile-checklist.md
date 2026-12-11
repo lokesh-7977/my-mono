@@ -1,6 +1,6 @@
 # Onboarding profile — backend checklist
 
-**Status:** Implemented (2026-12-10). Open items (decisions, onboarding status for routing) moved to [`../../onboarding/onboarding-profile-checklist.md`](../../onboarding/onboarding-profile-checklist.md).
+**Status:** Implemented (2026-12-10; second round 2026-12-11, below). The only open item (`certificateNumber`, a client decision) is in [`../../onboarding/onboarding-profile-checklist.md`](../../onboarding/onboarding-profile-checklist.md).
 
 **Audience:** Backend team.
 
@@ -105,3 +105,24 @@ Needs `prisma db push` for the new fields (`User.firstName`, `lastName`, `perman
 - **§4** `GET` and `PATCH /api/onboarding/vendor-profile` as specified (409 "Your role can't be changed after submitting onboarding." when `PENDING`/`APPROVED`). The `GET` includes expertise and eligibility. `experienceYears` is optional on create. The optional lock of expertise and eligibility after submit is **not** done.
 - **§5** `GET /experiences` (newest first, self-submitted only), `PATCH` / `DELETE /experiences/{id}` for the owner while the experience is `PENDING` (409 once reviewed). Description max 2,500, at most 3 images, checked against the caller's `EXPERIENCE_PROOF` uploads.
 - **§6** `certificateNumber` is now optional (nothing collected until the client decides). `documentType` is **required** on `POST` and optional on `PATCH`. `GET /certifications`, `PATCH` / `DELETE /certifications/{id}` for the owner while the vendor profile is `DRAFT`/`REJECTED`; an edited document returns to `PENDING`. `certificateUrl` must be the caller's `CERTIFICATE` upload. `POST /submit` answers 400 "Missing required documents: Identity Proof, Mountaineering Certification" using the rules in `apps/api/src/utils/onboarding-documents.ts` (mirror of `certificate.config.ts`). `issuedAt` still takes a datetime: send 1 January of the year until the year question is decided.
+
+---
+
+## Second round (shipped 2026-12-11)
+
+Moved here from the open checklist once implemented.
+
+- [x] **Permanent address (§1).** Staff and the vendor see the resolved address: `permanentAddressResolved` (`permanentSameAsCurrent ? address : permanentAddress`) on `GET`/`PATCH /api/onboarding/profile` and on the staff application detail (`GET /api/admin/vendors/{userId}`, under `user`).
+- [x] **Lock the whole onboarding on submit (§2).** Eligibility, expertise, experiences (add, edit, delete) and documents answer 409 "… can't be changed after submitting onboarding." unless the vendor profile is `DRAFT` or `REJECTED`. Experiences also stay locked per experience once staff review it.
+- [x] **Year of issue (§3).** `POST`/`PATCH /certifications` accept `issueYear` (integer, 1950 to this year), stored as `issuedAt` = 1 January of that year (UTC); `issuedAt` (full date) is still accepted, not both. Responses include `issueYear`.
+- [x] **Regions as location ids (§4).** `PATCH /vendor-profile/expertise` takes `regionIds: string[]` (1–50 ids from `/api/location`; unknown ids are a 400). `regionsWorkedIn` (state names) is still accepted during the transition and matched to states ignoring case (unknown names are a 400); not both. Stored as `VendorProfile.regionIds`, with `regionsWorkedIn` kept as the matching names. `GET /vendor-profile`, the `PATCH` response and the staff application detail return `regions: [{ id, name, type }]`.
+- [x] **Free-text state / city / country (§4).** `PATCH /api/onboarding/profile` no longer accepts them (they are dropped if sent); they are derived from `locationId`.
+- [x] **Onboarding status in the session (§5).** `GET /api/auth/session` (under `user`), `GET /api/auth/me` and the Google login response include `onboardingStatus`: `null` (no vendor profile), `DRAFT`, `PENDING`, `APPROVED` or `REJECTED`.
+- [x] **Approval without a new login (§5).** Already true: `GET /api/auth/session` and `POST /api/auth/refresh` sign the new access token with the role stored on the user, so after approval the next session check returns `VENDOR` (covered by `auth-session.test.ts`).
+- [x] **Media ids for onboarding uploads** (admin access checklist §8): `avatarMediaId`, `imageMediaIds[]` (experiences) and `certificateMediaId`, each a confirmed upload of the caller with the field's purpose; the stored URL comes from the `Media` row. The URL fields stay during the transition (not both in one request).
+
+### Resolution (backend, 2026-12-11)
+
+Needs `prisma db push` (adds `VendorProfile.regionIds`), then `pnpm --filter api backfill:vendor-regions` (add `--dry-run` first) to fill `regionIds` from the stored state names; names with no matching state are reported and stay only in `regionsWorkedIn`.
+
+**Frontend:** the Experience step sends `regionIds` (`state.id`) and prefills from `regions`; uploads send the media id returned by `POST /api/upload` instead of the URL; the admin routes trekkers from `session.user.onboardingStatus` and drops the extra `GET /vendor-profile` in `server-session.ts`.
