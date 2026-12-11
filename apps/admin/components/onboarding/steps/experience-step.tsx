@@ -3,7 +3,7 @@
 import { useExperiences, useSaveExperience, useUpdateVendorExpertise, useVendorProfile } from "@/api/onboarding/onboarding.services";
 import { sameJson } from "@/lib/same-json";
 import ExperienceForm from "../experience-form";
-import FormFooter from "../form-footer";
+import FormFooter from "@/components/shared/form-footer";
 import StepLoading from "./step-loading";
 import { findRole } from "../onboarding-roles";
 import { experienceFromSaved, toExperienceInput, toExpertiseInput, type ExperienceValues } from "../experience.schema";
