@@ -18,7 +18,12 @@
  *   Location.ancestorIds/depth.
  * - Deletes every master trek, route, FAQ, package, schedule and enquiry
  *   (bookings, payments and reviews too, if any exist), then creates 12
- *   master treks and 20 packages run by the four seed vendors.
+ *   master treks and 20 packages run by the four seed vendors. Departures
+ *   fall inside each trek's best season (Saturdays, two weeks apart).
+ * - Upserts 8 seed travellers (seed-traveller-*) and gives every package a
+ *   completed past departure with reviewed bookings, plus recent confirmed
+ *   bookings, so popular treks, "Most Popular" / "Top Rated" and guide
+ *   ratings have data (scripts/seed-activity.ts).
  * - Writes a JSON backup of everything it deletes before deleting it.
  *
  * Users and vendor profiles are kept. Destructive: staging only.
@@ -30,6 +35,7 @@ import { uuidv7 } from "uuidv7";
 import { PrismaClient, type DocumentType, type LocationType } from "@mono/database";
 import { assignLocationSlugs } from "../utils/location-slug.js";
 import { recomputeLocationAncestry } from "./backfill-location-ancestors.js";
+import { seasonalDepartures, seedPackageActivity, upsertTravellers } from "./seed-activity.js";
 
 const dryRun = process.argv.includes("--dry-run");
 const withDistricts = process.argv.includes("--with-districts");
@@ -207,19 +213,13 @@ const SCHEDULES_PER_PACKAGE = 3;
 const DAY = 24 * 60 * 60 * 1000;
 const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
 
-function firstSaturdayAfter(minDaysAhead: number) {
-  const d = addDays(new Date(), minDaysAhead);
-  d.setUTCHours(6, 0, 0, 0);
-  while (d.getUTCDay() !== 6) d.setUTCDate(d.getUTCDate() + 1);
-  return d;
-}
 
 // ---------------------------------------------------------------- guide credentials
 
 /**
  * Trek-leader card data for the seed vendors: experience years, approved
  * certifications and platform badges (both show as chips). Ratings and the
- * quote come from reviews, which need bookings, so they are not seeded here.
+ * quote come from the seeded reviews (seed-activity.ts).
  */
 /** [title, issuing organization, documentType]; titles follow REQUIRED_DOCUMENTS (utils/onboarding-documents.ts). */
 type SeedCertification = [string, string, DocumentType];
@@ -526,7 +526,12 @@ async function main() {
     console.log(`  ${x.name.padEnd(26)} @${x.locationId.padEnd(12)} ${x.difficulty.padEnd(8)} ${x.durationDays}d ${x.maxAltitude}m ${x.distanceKm}km days=${t.days.length} faq=${t.faqs.length} reach=${x.howToReach.length} hl=${x.highlights.length} gallery=${x.galleryImages.length} cover=${x.coverImageUrl ? "yes" : "no"} fit=${x.fitnessInfo ? "y" : "n"} permit=${x.permitInfo ? "y" : "n"}${x.isFeatured ? ` featured#${x.featuredRank}` : ""}`);
   }
   const packageCount = TREKS.reduce((n, t) => n + t.vendors.length, 0);
-  console.log(`\nPackages: ${packageCount} (${packageCount * SCHEDULES_PER_PACKAGE} schedules)`);
+  console.log(`\nPackages: ${packageCount} (${packageCount * SCHEDULES_PER_PACKAGE} upcoming schedules, plus one past departure each with bookings and reviews)`);
+  console.log(`\nUpcoming departures (in season):`);
+  for (const t of treks) {
+    const dates = seasonalDepartures(t.plan.bestSeason, addDays(now, 14), SCHEDULES_PER_PACKAGE);
+    console.log(`  ${t.trek.name.padEnd(26)} ${t.plan.bestSeason.padEnd(42)} ${dates.map((d) => d.toISOString().slice(0, 10)).join(" ")}`);
+  }
 
   if (dryRun) {
     for (const t of treks.filter((x) => ["hampta-pass-trek", "kedarkantha-trek"].includes(x.trek.slug))) {
@@ -597,8 +602,11 @@ async function main() {
   console.log(`Created ${treks.length} master treks.`);
 
   // ---- packages
+  const travellers = await upsertTravellers(prisma);
   let packages = 0;
   let schedules = 0;
+  let bookings = 0;
+  let reviews = 0;
   for (const [trekIndex, t] of treks.entries()) {
     const row = t.legacy;
     const inclusions = list<{ title: string }>(row.include).map((i) => text(i.title)).filter(Boolean);
@@ -651,41 +659,58 @@ async function main() {
       packages++;
 
       const price = Math.round((basePrice * PRICE_MULTIPLIER[vendorIndex]!) / 50) * 50;
-      const firstStart = firstSaturdayAfter(14 + vendorIndex * 7);
-      for (let s = 0; s < SCHEDULES_PER_PACKAGE; s++) {
-        const startDate = addDays(firstStart, s * 14);
-        // The next departure of every other package is nearly full ("Almost Full" badge).
-        const availableSeats = s === 0 && packages % 2 === 0 ? Math.min(4, maxParticipants) : maxParticipants;
-        await prisma.packageSchedule.create({
-          data: {
+      const scheduleData = (startDate: Date, availableSeats: number, status: "OPEN" | "COMPLETED") => ({
             id: uuidv7(),
             packageId,
             startDate,
             endDate: addDays(startDate, t.trek.durationDays - 1),
-            bookingStartDate: now,
+            bookingStartDate: status === "OPEN" ? now : addDays(startDate, -60),
             bookingEndDate: addDays(startDate, -3),
             currency: "INR",
             minParticipants: Math.min(minParticipants, maxParticipants),
             maxParticipants,
             availableSeats,
-            status: "OPEN",
-            publishedAt,
+            status,
+            publishedAt: status === "OPEN" ? publishedAt : addDays(startDate, -60),
             pricePaise: price * 100,
             adultPricePaise: price * 100,
             childPricePaise: Math.round((price * 0.85) / 50) * 50 * 100,
             allowPartialPayment: true,
-            depositType: "PERCENTAGE",
+            depositType: "PERCENTAGE" as const,
             depositValue: 20,
             balanceDueDaysBeforeStart: 15,
             cancellationPolicy:
               "Full refund if cancelled at least 6 days before departure. 50% refund between 2 and 6 days before departure. No refund within 48 hours of departure.",
-          },
-        });
+      });
+
+      // Departures inside the trek's season, staggered per vendor.
+      const starts = seasonalDepartures(t.plan.bestSeason, addDays(now, 14 + vendorIndex * 7), SCHEDULES_PER_PACKAGE);
+      let last = { id: "", availableSeats: 0 };
+      for (const [s, startDate] of starts.entries()) {
+        // The next departure of every other package is nearly full ("Almost Full" badge).
+        const availableSeats = s === 0 && packages % 2 === 0 ? Math.min(4, maxParticipants) : maxParticipants;
+        const data = scheduleData(startDate, availableSeats, "OPEN");
+        await prisma.packageSchedule.create({ data });
+        last = { id: data.id, availableSeats };
         schedules++;
       }
+
+      const activity = await seedPackageActivity(prisma, {
+        index: packages - 1,
+        packageId,
+        bestSeason: t.plan.bestSeason,
+        durationDays: t.trek.durationDays,
+        pricePaise: price * 100,
+        maxParticipants,
+        schedule: scheduleData,
+        upcoming: last,
+      }, travellers, now);
+      bookings += activity.bookings;
+      reviews += activity.reviews;
     }
   }
-  console.log(`Created ${packages} packages and ${schedules} schedules.`);
+  console.log(`Created ${packages} packages and ${schedules} upcoming schedules.`);
+  console.log(`Seeded ${travellers.length} travellers, ${bookings} bookings (with payments) and ${reviews} reviews.`);
 
   await seedGuideCredentials();
   console.log("Seeded trek-leader experience, certifications and badges.");

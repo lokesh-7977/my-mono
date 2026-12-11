@@ -15,7 +15,7 @@ Endpoint: `GET /api/location/slug/{slug}` (API report #91).
 - [x] Nearby Places carousel from `nearbyPlaces` (distance-ranked); `lib/nearby-places-mock.ts` removed.
 - [x] "Most Popular Treks" carousel from `popularTreks` — full trek cards (price, rating, distance, altitude); the location's own treks first, then children, then nearby. Hidden when empty.
 - [x] `revalidate = 300` so prices refresh.
-- [ ] Section name: `popularTreks` here means "treks in and around this location", not booking popularity (that is the homepage list). Consider renaming the field (`treksNearby`) with backend to avoid confusion.
+- [x] Section name: the API now also returns the list as `treksNearby` ("treks in and around this location", not booking popularity). `popularTreks` stays as a deprecated alias with the same data; switch to `treksNearby`, then backend can drop the alias.
 - **Blocked:** 4 staging locations have no written copy (India, Uttarkashi, Chamoli, Rudraprayag) and show placeholder text until an admin writes it via `PATCH /api/location/{id}`.
 
 ## 2. Master trek page — `/trek/[trekSlug]`
@@ -45,9 +45,9 @@ Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiri
 - [x] All package mocks removed (`package-ascent-descent`, `package-guide`, `package-highlights`, `package-enquiry`, `package-vendor`).
 - [ ] **Design check:** Preferred date and Group size are not in the design. Confirm with design, or remove.
 - [ ] Package card tag chips are commented out in `components/shared/package-card.tsx`; restyle and restore (the API already sends them, including "New" / "Almost Full").
-- [ ] Ask backend to make `ascentTime` / `descentTime` numeric (hours). The validator still accepts free text up to 40 characters, so a vendor can enter "4-5 hrs"; the frontend shows non-numeric values unchanged.
+- [x] `ascentTime` / `descentTime` are numeric hours: package basics and master trek routes accept a number (or numeric string) above 0 and up to 48 and refuse free text such as "4-5 hrs". Still returned as a numeric string ("4.5"), so the frontend's parsing keeps working. `db:post-push` rewrites old values with one number ("4 hours" → "4") and counts ranges it can't read, for staff to fix.
 - **Blocked:** `ENQUIRY_NOTIFY_EMAIL` is not set in `apps/api/.env`, so enquiries are stored and visitors get a confirmation, but nobody at Scoutripper is notified.
-- **Blocked:** guide rating, review count and quote need reviews, which need bookings (not seeded yet).
+- [x] Guide rating, review count and quote have staging data: the seed adds reviewed bookings (see section 6).
 
 ## 4. Homepage — `/`
 
@@ -67,12 +67,12 @@ Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiri
 
 Seeded by `apps/api/src/scripts/seed-staging.ts` from the legacy export (`apps/docs/locations_rows.csv`, `apps/docs/treks_rows (1).csv`). Re-running it wipes and rebuilds locations, treks and packages (`--dry-run` to preview; it writes a backup to `apps/api/.staging-backup/`). Run `pnpm --filter api db:post-push` afterwards.
 
-- [x] 14 LGD locations (India › Himachal Pradesh / Uttarakhand › districts › towns) with legacy content, coordinates and hero images.
+- [x] 14 LGD locations with legacy content, coordinates and hero images (India › Himachal Pradesh / Uttarakhand › districts › towns), plus every other state and union territory from the LGD CSV (`--with-districts` adds districts) so region pickers are complete.
 - [x] 12 master treks, 20 packages from the 4 seed vendors, 3 open departures each.
 - [x] Ascent/descent estimates (from each trek's real distance) on routes and packages — placeholders, not surveyed values.
 - [x] Trek leaders: experience years, bio, approved certifications, "Eco Certified" badge.
-- [ ] Bookings and reviews (unblocks Popular Treks, Most Popular / Top Rated badges, guide rating and quote).
-- [ ] Departures are generic upcoming Saturdays and ignore trek seasons (e.g. Hampta Pass in December).
+- [x] Bookings and reviews: 8 seed travellers (`seed-traveller-*@scoutripper.test`); every package gets one completed past departure with 2–7 paid, reviewed bookings, and most get confirmed bookings from the last 60 days on their last upcoming departure. Enough for Popular Treks, "Most Popular" (3+ bookings in 90 days), "Top Rated" (4 packages at 4.5+ with 6 reviews) and the guide's rating and quote. Placeholder data (`scripts/seed-activity.ts`).
+- [x] Departures follow each trek's `bestSeason` (Saturdays in season, two weeks apart; Hampta Pass departs from June). The dry run prints them.
 
 ## 7. Admin portal — `apps/admin`
 
