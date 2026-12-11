@@ -5,9 +5,11 @@ interface TrekStepperProps {
   tabs: string[];
   activeTab: string;
   onTabChange: (tab: string) => void;
+  /** Shown at the right end of the tab row. */
+  aside?: React.ReactNode;
 }
 
-export const TrekStepper = ({ tabs, activeTab, onTabChange }: TrekStepperProps) => {
+export const TrekStepper = ({ tabs, activeTab, onTabChange, aside }: TrekStepperProps) => {
   return (
     <div className="flex items-center gap-8 border-b border-border/50 mb-10 overflow-x-auto no-scrollbar">
       {tabs.map((tab) => (
@@ -27,6 +29,7 @@ export const TrekStepper = ({ tabs, activeTab, onTabChange }: TrekStepperProps) 
           )}
         </button>
       ))}
+      {aside && <div className="ml-auto shrink-0 pb-4">{aside}</div>}
     </div>
   );
 };

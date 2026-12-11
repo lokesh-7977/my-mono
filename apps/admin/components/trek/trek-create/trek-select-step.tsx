@@ -46,7 +46,14 @@ function toTrekItem(trek: VendorMasterTrek, maxDifficulty: Difficulty | null | u
     };
 }
 
-export default function TrekSelectStep({ onConfirm }: { onConfirm: (trek: TrekItems) => void }) {
+interface TrekSelectStepProps {
+    onConfirm: (trek: TrekItems) => void;
+    /** The draft is being created. */
+    confirming?: boolean;
+    confirmError?: string | null;
+}
+
+export default function TrekSelectStep({ onConfirm, confirming = false, confirmError = null }: TrekSelectStepProps) {
     const [search, setSearch] = useState("");
     // Admins may use every trek; vendors by their trek role (trek-access.config.ts).
     const isAdmin = useUser().role === "ADMIN";
@@ -85,6 +92,8 @@ export default function TrekSelectStep({ onConfirm }: { onConfirm: (trek: TrekIt
                 checkingAccess={checkingAccess}
                 accessError={!isAdmin && contexts.isError ? contexts.error.message : null}
                 maxDifficulty={maxDifficulty}
+                confirming={confirming}
+                confirmError={confirmError}
                 onConfirm={onConfirm}
             />
         </div>

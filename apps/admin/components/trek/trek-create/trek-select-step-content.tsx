@@ -16,9 +16,11 @@ type StepContentProps = {
     /** The hardest difficulty the vendor may offer, for the locked message. */
     maxDifficulty: Difficulty | null;
     onConfirm: (trek: TrekItems) => void
+    confirming: boolean;
+    confirmError: string | null;
 }
 
-export default function TrekSelectStepContent({ selectedTrek, loading, checkingAccess, accessError, maxDifficulty, onConfirm }: StepContentProps) {
+export default function TrekSelectStepContent({ selectedTrek, loading, checkingAccess, accessError, maxDifficulty, onConfirm, confirming, confirmError }: StepContentProps) {
     if (!selectedTrek) {
         return (
             <div className="flex-1 flex px-4 pt-4">
@@ -118,11 +120,12 @@ export default function TrekSelectStepContent({ selectedTrek, loading, checkingA
                 <div className="sticky bottom-0 z-10 bg-white px-8 pb-6 rounded-b-lg mt-auto">
                     {
                         !isTrekLocked
-                            ? <div className="pt-4 border-t flex">
-                                <Button disabled={checkingAccess || isLocked}
+                            ? <div className="pt-4 border-t flex items-center gap-4">
+                                {confirmError && <p role="alert" className="text-sm text-danger-red">{confirmError}</p>}
+                                <Button disabled={checkingAccess || isLocked || confirming}
                                     onClick={() => !isLocked && onConfirm(selectedTrek)}
                                     className="ml-auto h-11 px-4 cursor-pointer hover:bg-primary-300">
-                                    Select & Continue
+                                    {confirming ? "Creating draft…" : "Select & Continue"}
                                 </Button>
                             </div>
                             : <div className="border rounded-2xl px-5 py-4 mt-4 flex items-start gap-3">
