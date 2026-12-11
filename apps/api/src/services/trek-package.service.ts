@@ -1,17 +1,14 @@
-/**
- * Package list for one trek, with filters and sort.
- * apps/docs/checklists/done/master-trek/trek-packages-listing-checklist.md
- *
- * Lists are small (a handful of vendors per trek), so filtering and sorting
- * happen in memory after one query.
- */
+import { findPickerParents } from "../repositories/location.repository.js";
+import { findLocationAndDescendantIds } from "../repositories/package.repository.js";
 import {
   findActiveTrekById,
   findTrekPackageRows,
   type TrekPackageRow,
 } from "../repositories/trek-package.repository.js";
+import { findWishlistIds, findWishlistPage } from "../repositories/wishlist.repository.js";
 import type { TrekPackageCard, TrekPackageList, TrekPackagesQuery } from "../types/trek-package.js";
 import { CustomError } from "../utils/custom-error.js";
+import { cursorPage, type PagePosition } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
 import { scheduleDisplayPrice } from "./trek-card.service.js";
 import {
@@ -25,18 +22,56 @@ import {
 
 const FEET_PER_METRE = 3.28084;
 
-const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolean): TrekPackageCard => {
+type LocationNode = NonNullable<TrekPackageRow["location"]>;
+
+async function loadLocationNodes(rows: TrekPackageRow[]) {
+  const nodes = new Map<string, LocationNode>();
+  for (const { location } of rows) {
+    if (location) nodes.set(location.id, location);
+  }
+  let level = [...nodes.values()];
+  const requested = new Set(nodes.keys());
+  while (level.length) {
+    const ids = new Set<string>();
+    for (const { parentId } of level) {
+      if (parentId && !requested.has(parentId)) ids.add(parentId);
+    }
+    if (!ids.size) break;
+    ids.forEach((id) => requested.add(id));
+    level = await findPickerParents([...ids]);
+    for (const parent of level) nodes.set(parent.id, parent);
+  }
+  return nodes;
+}
+
+function locationPath(location: TrekPackageRow["location"], nodes: Map<string, LocationNode>) {
+  const path: LocationNode[] = [];
+  const seen = new Set<string>();
+  let current = location;
+  while (current && !seen.has(current.id)) {
+    path.push(current);
+    seen.add(current.id);
+    current = current.parentId ? nodes.get(current.parentId) ?? null : null;
+  }
+  return path;
+}
+
+function startingFare(schedules: TrekPackageRow["schedules"]) {
   let startingPrice: number | null = null;
   let currency: string | null = null;
 
-  for (const schedule of row.schedules) {
+  for (const schedule of schedules) {
     const price = scheduleDisplayPrice(schedule);
     if (price !== null && (startingPrice === null || price < startingPrice)) {
       startingPrice = price;
       currency = schedule.currency;
     }
   }
+  return { startingPrice, currency };
+}
 
+const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolean, path: LocationNode[]): TrekPackageCard => {
+  const { startingPrice, currency } = startingFare(row.schedules);
   const reviewCount = row.reviews.length;
   const ratingSum = row.reviews.reduce((sum, review) => sum + review.rating, 0);
   const maxAltitude = row.masterTrek?.maxAltitude ?? null;
@@ -55,6 +90,13 @@ const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolea
 
   return {
     id: row.id,
+    slug: row.id,
+    masterTrek: row.masterTrek ? { name: row.masterTrek.name, slug: row.masterTrek.slug } : null,
+    location: row.location ? {
+      name: row.location.name,
+      state: path.find(({ type }) => type === "STATE")?.name ?? null,
+    } : null,
+    isWishlisted: false,
     title: row.title,
     image: row.galleryImages.find(Boolean) ?? row.masterTrek?.coverImageUrl ?? null,
     difficulty: row.difficulty ?? null,
@@ -97,6 +139,9 @@ const SORTERS: Record<TrekPackagesQuery["sort"], (a: Sortable, b: Sortable) => n
     b.card.reviewCount - a.card.reviewCount ||
     newestFirst(a, b),
   newest: newestFirst,
+  departure_asc: (a, b) =>
+    compareNullable(a.card.nextDepartureDate?.getTime() ?? null, b.card.nextDepartureDate?.getTime() ?? null, 1) ||
+    newestFirst(a, b),
 };
 
 const departsInWindow = (row: TrekPackageRow, from?: Date, to?: Date) =>
@@ -108,6 +153,7 @@ const departsInWindow = (row: TrekPackageRow, from?: Date, to?: Date) =>
 export const listTrekPackagesService = async (
   masterTrekId: string,
   query: TrekPackagesQuery,
+  userId?: string,
 ): Promise<TrekPackageList> => {
   const trek = await findActiveTrekById(masterTrekId);
 
@@ -115,19 +161,41 @@ export const listTrekPackagesService = async (
     throw new CustomError("Trek not found", 404);
   }
 
+  return listPublicPackages({ ...query, masterTrekId }, userId);
+};
+
+export async function listPublicPackages(query: TrekPackagesQuery, userId?: string): Promise<TrekPackageList> {
+  const locationIds = query.locationId ? await findLocationAndDescendantIds(query.locationId) : undefined;
   const [rows, { byPackage }] = await Promise.all([
-    findTrekPackageRows(masterTrekId, undefined, query.search),
+    findTrekPackageRows({
+      masterTrekId: query.masterTrekId,
+      ...(locationIds && { locationId: { in: locationIds } }),
+      ...(query.difficulty?.length && { difficulty: { in: query.difficulty } }),
+      ...((query.minDuration !== undefined || query.maxDuration !== undefined) && {
+        durationDays: { gte: query.minDuration, lte: query.maxDuration },
+      }),
+    }),
     getBookingCounts(),
   ]);
 
   const popular = mostPopularPackageIds(byPackage);
+  const nodes = await loadLocationNodes(rows);
+  const search = query.search?.toLowerCase();
 
   const items: Sortable[] = rows
-    .filter((row) => !query.difficulty || row.difficulty === query.difficulty)
+    .filter((row) => !query.difficulty?.length || (row.difficulty && query.difficulty.includes(row.difficulty)))
     .filter((row) => !(query.startDate || query.endDate) || departsInWindow(row, query.startDate, query.endDate))
     .filter((row) => !query.tag?.length || activeTagSlugs(row.tags as unknown as StoredTag[]).some((slug) => query.tag!.includes(slug)))
-    .map((row) => ({
-      card: toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id)),
+    .map((row) => ({ row, path: locationPath(row.location, nodes) }))
+    .filter(({ row, path }) => !search || [
+      row.title, row.masterTrek?.name, row.createdBy.name,
+      ...path.map(({ name }) => name),
+      ...((row.tags ?? []) as unknown as StoredTag[])
+        .filter(({ isActive }) => isActive)
+        .flatMap(({ slug, label }) => [slug, label]),
+    ].some((value) => value?.toLowerCase().includes(search)))
+    .map(({ row, path }) => ({
+      card: toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id), path),
       createdAt: new Date(row.createdAt),
     }))
     .filter(({ card }) => {
@@ -148,6 +216,8 @@ export const listTrekPackagesService = async (
     ? (cursorIndex === -1 ? items.length : cursorIndex + 1)
     : (query.page - 1) * query.limit;
   const packages = items.slice(start, start + query.limit).map((item) => item.card);
+  const saved = await findWishlistIds(userId, packages.map(({ id }) => id));
+  for (const card of packages) card.isWishlisted = saved.has(card.id);
 
   return {
     packages,
@@ -157,4 +227,62 @@ export const listTrekPackagesService = async (
     nextCursor: start + query.limit < items.length ? packages[packages.length - 1]!.id : null,
     hasNextPage: start + query.limit < items.length,
   };
-};
+}
+
+export async function listWishlistPackages(userId: string, limit: number, cursor?: PagePosition) {
+  const page = cursorPage(await findWishlistPage(userId, limit, cursor), limit, ({ id, createdAt }) => ({
+    id, key: createdAt.toISOString(),
+  }));
+  if (!page.items.length) return { ...page, items: [] };
+
+  const [rows, { byPackage }] = await Promise.all([
+    findTrekPackageRows({ id: { in: page.items.map(({ packageId }) => packageId) } }),
+    getBookingCounts(),
+  ]);
+  const nodes = await loadLocationNodes(rows);
+  const popular = mostPopularPackageIds(byPackage);
+  const cards = new Map(rows.map((row) => [
+    row.id,
+    { ...toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id), locationPath(row.location, nodes)), isWishlisted: true },
+  ]));
+  return {
+    ...page,
+    items: page.items.flatMap(({ packageId }) => cards.get(packageId) ?? []),
+  };
+}
+
+export async function getPublicPackageFilters() {
+  const rows = await findTrekPackageRows();
+  const nodes = await loadLocationNodes(rows);
+  const states = new Map<string, { id: string; name: string; count: number }>();
+  const difficulties = new Set<string>();
+  const tags = new Map<string, { slug: string; label: string }>();
+  let minPrice = Infinity;
+  let maxPrice = -Infinity;
+  let minDuration = Infinity;
+  let maxDuration = -Infinity;
+  for (const row of rows) {
+    const state = locationPath(row.location, nodes).find(({ type }) => type === "STATE");
+    if (state) states.set(state.id, { id: state.id, name: state.name, count: (states.get(state.id)?.count ?? 0) + 1 });
+    if (row.difficulty) difficulties.add(row.difficulty);
+    if (row.durationDays !== null) {
+      minDuration = Math.min(minDuration, row.durationDays);
+      maxDuration = Math.max(maxDuration, row.durationDays);
+    }
+    const { startingPrice } = startingFare(row.schedules);
+    if (startingPrice !== null) {
+      minPrice = Math.min(minPrice, startingPrice);
+      maxPrice = Math.max(maxPrice, startingPrice);
+    }
+    for (const { slug, label, isActive } of row.tags as unknown as StoredTag[]) {
+      if (isActive) tags.set(slug, { slug, label });
+    }
+  }
+  return {
+    states: [...states.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    difficulties: [...difficulties].sort(),
+    tags: [...tags.values()].sort((a, b) => a.label.localeCompare(b.label)),
+    priceRange: Number.isFinite(minPrice) ? { min: minPrice, max: maxPrice } : null,
+    durationRange: Number.isFinite(minDuration) ? { min: minDuration, max: maxDuration } : null,
+  };
+}

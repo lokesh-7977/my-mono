@@ -3,6 +3,7 @@ import { checkEnquiryRateLimit } from "../utils/enquiry-rate-limit.js";
 import * as PackageEnquiryService from "../services/package-enquiry.service.js";
 import type { CreatePackageEnquiryInput } from "../types/package-enquiry.js";
 import * as TrekPackageService from "../services/trek-package.service.js";
+import { findWishlistIds } from "../repositories/wishlist.repository.js";
 import type { TrekPackagesQuery } from "../types/trek-package.js";
 import { logger } from "../utils/logger.js";
 import { CustomError } from "../utils/custom-error.js";
@@ -11,6 +12,13 @@ import type { AddPackageItineraryDayInput, BulkCancelPackageSchedulesInput, Canc
 import { addPackageItineraryDayService, bulkCancelPackageSchedulesService, cancelPackageScheduleService, completePackageScheduleService, createPackageItineraryService, createPackageScheduleService, createPackageService, deactivatePackageService, deletePackageItineraryDayService, getMyActivitiesService, getPackageCreationContextsService, getPackageItineraryService, getPackageRoutesService, getPackagesByLocationService, getPackageSchedulesService, getPublicPackageDetailService, getUpcomingDeparturesService, openPackageScheduleService, publishPackageService, searchPublicPackagesService, updatePackageBasicsService, updatePackageInclusionsService, updatePackageItineraryDayService, updatePackageScheduleService, updatePackageScheduleTypeService } from "../services/package.service.js";
 import ApiResponse from "../utils/api-response.js";
 import { GetMyActivitiesQuerySchema, LocationPackagesQuerySchema, SearchPackagesQuerySchema } from "../validators/package.validator.js";
+
+function packageViewer(c: Context): string | undefined {
+  const userId = c.get("userId") as string | undefined;
+  c.header("Vary", "Authorization", { append: true });
+  if (userId) c.header("Cache-Control", "private, no-store");
+  return userId;
+}
 
 export const createPackage = async (
   c: Context,
@@ -1064,6 +1072,8 @@ export const searchPublicPackagesController = async (
 
     const result =
       await searchPublicPackagesService(query);
+    const userId = packageViewer(c);
+    const saved = await findWishlistIds(userId, result.items.map(({ id }) => id));
 
     logger.info(
       { query },
@@ -1072,7 +1082,7 @@ export const searchPublicPackagesController = async (
 
     return ApiResponse.success(
       "Packages fetched successfully",
-      result,
+      { ...result, items: result.items.map((item) => ({ ...item, isWishlisted: saved.has(item.id) })) },
       200,
     ).send(c);
   } catch (error) {
@@ -1111,6 +1121,8 @@ export const getPublicPackageDetailController = async (
 
     const result =
       await getPublicPackageDetailService(packageId);
+    const userId = packageViewer(c);
+    const saved = await findWishlistIds(userId, [packageId]);
 
     logger.info(
       { packageId },
@@ -1119,7 +1131,7 @@ export const getPublicPackageDetailController = async (
 
     return ApiResponse.success(
       "Package fetched successfully",
-      result,
+      { ...result, isWishlisted: saved.has(packageId) },
       200,
     ).send(c);
   } catch (error) {
@@ -1165,6 +1177,8 @@ export const getPackagesByLocationController = async (
         locationId,
         query,
       );
+    const userId = packageViewer(c);
+    const saved = await findWishlistIds(userId, result.items.map(({ id }) => id));
 
     logger.info(
       { locationId, query },
@@ -1173,7 +1187,7 @@ export const getPackagesByLocationController = async (
 
     return ApiResponse.success(
       "Packages fetched successfully",
-      result,
+      { ...result, items: result.items.map((item) => ({ ...item, isWishlisted: saved.has(item.id) })) },
       200,
     ).send(c);
   } catch (error) {
@@ -1376,7 +1390,8 @@ export const listTrekPackagesController = async (
 
   try {
     const query = c.req.valid("query" as never) as TrekPackagesQuery;
-    const result = await TrekPackageService.listTrekPackagesService(masterTrekId, query);
+    const userId = packageViewer(c);
+    const result = await TrekPackageService.listTrekPackagesService(masterTrekId, query, userId);
 
     return ApiResponse.success("Trek packages fetched successfully", result).send(c);
   } catch (error) {
@@ -1389,6 +1404,26 @@ export const listTrekPackagesController = async (
     logger.error({ error, masterTrekId }, "Trek packages fetch failed");
 
     return ApiResponse.error("Failed to fetch trek packages", 500).send(c);
+  }
+};
+
+export const listPublicPackagesController = async (c: Context): Promise<Response> => {
+  try {
+    const query = c.req.valid("query" as never) as TrekPackagesQuery;
+    const { packages, ...pagination } = await TrekPackageService.listPublicPackages(query, packageViewer(c));
+    return c.json({ ...ApiResponse.success("Packages fetched successfully", packages).toJSON(), ...pagination });
+  } catch (error) {
+    logger.error({ error }, "Public packages fetch failed");
+    return ApiResponse.error("Failed to fetch packages", 500).send(c);
+  }
+};
+
+export const getPublicPackageFiltersController = async (c: Context): Promise<Response> => {
+  try {
+    return ApiResponse.success("Package filters fetched successfully", await TrekPackageService.getPublicPackageFilters()).send(c);
+  } catch (error) {
+    logger.error({ error }, "Public package filters fetch failed");
+    return ApiResponse.error("Failed to fetch package filters", 500).send(c);
   }
 };
 

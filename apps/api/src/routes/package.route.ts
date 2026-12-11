@@ -10,6 +10,7 @@ import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSche
 
 
 import { optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
+import { getPublicPackageFiltersController, listPublicPackagesController } from "../controllers/package.controller.js";
 import { CreatePackageEnquirySchema, PackageEnquiryParamSchema } from "../validators/package-enquiry.validator.js";
 
 import { setVendorPackageTagsController } from "../controllers/tag.controller.js";
@@ -31,6 +32,35 @@ const SuccessSchema = z
     data: z.any().optional(),
   })
   .openapi("PackageSuccessResponse");
+
+PackageRoutes.openapi(createRoute({
+  method: "get",
+  path: "/public",
+  tags: ["Package"],
+  summary: "List published public packages across treks",
+  middleware: [optionalAuthMiddleware],
+  request: { query: TrekPackagesQuerySchema },
+  responses: {
+    200: { content: { "application/json": { schema: SuccessSchema.extend({
+      total: z.number(),
+      page: z.number(),
+      limit: z.number(),
+      nextCursor: z.string().nullable(),
+      hasNextPage: z.boolean(),
+    }) } }, description: "Public package cards" },
+    400: { content: { "application/json": { schema: ErrorSchema } }, description: "Invalid filters" },
+  },
+}), listPublicPackagesController as any);
+
+PackageRoutes.openapi(createRoute({
+  method: "get",
+  path: "/filters",
+  tags: ["Package"],
+  summary: "Filter options for public packages",
+  responses: {
+    200: { content: { "application/json": { schema: SuccessSchema } }, description: "Available filter options" },
+  },
+}), getPublicPackageFiltersController as any);
 
 
 PackageRoutes.openapi(
@@ -2060,6 +2090,7 @@ PackageRoutes.openapi(
     method: "get",
 
     path: "/search",
+    middleware: [optionalAuthMiddleware],
 
     tags: ["Package"],
 
@@ -2100,6 +2131,7 @@ PackageRoutes.openapi(
   createRoute({
     method: "get",
     path: "/public/{id}",
+    middleware: [optionalAuthMiddleware],
     tags: ["Package"],
     summary: "Get public package detail",
 
@@ -2145,6 +2177,7 @@ PackageRoutes.openapi(
   createRoute({
     method: "get",
     path: "/location/{locationId}",
+    middleware: [optionalAuthMiddleware],
     tags: ["Package"],
     summary: "Get public packages by location",
 
@@ -2291,6 +2324,7 @@ PackageRoutes.openapi(
   createRoute({
     method: "get",
     path: "/master-trek/{masterTrekId}",
+    middleware: [optionalAuthMiddleware],
     tags: ["Package"],
     summary: "Packages for a trek (public)",
     description:

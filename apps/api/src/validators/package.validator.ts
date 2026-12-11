@@ -663,7 +663,11 @@ export const TrekPackagesParamSchema = z.object({
 });
 
 export const TrekPackagesQuerySchema = TableQuerySchema.extend({
-  difficulty: z.nativeEnum(Difficulty).optional(),
+  masterTrekId: z.string().min(1).optional(),
+  locationId: z.string().min(1).optional(),
+  difficulty: z.union([z.nativeEnum(Difficulty), z.array(z.nativeEnum(Difficulty))])
+    .transform((value) => Array.isArray(value) ? value : [value])
+    .optional(),
   startDate: z.coerce.date().optional().openapi({
     description: "Only packages with a departure on or after this date.",
     example: "2026-12-01",
@@ -690,7 +694,7 @@ export const TrekPackagesQuerySchema = TableQuerySchema.extend({
       example: "camping",
     }),
   sort: z
-    .enum(["bookings_desc", "price_asc", "price_desc", "rating_desc", "newest"])
+    .enum(["bookings_desc", "price_asc", "price_desc", "rating_desc", "newest", "departure_asc"])
     .default("bookings_desc")
     .openapi({
       description: "Default bookings_desc (most booked in the last 90 days). Missing prices/ratings sort last.",

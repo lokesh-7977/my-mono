@@ -1,14 +1,19 @@
+import type { Difficulty } from "@mono/database";
+
 export type TrekPackagesSort =
   | "bookings_desc"
   | "price_asc"
   | "price_desc"
   | "rating_desc"
-  | "newest";
+  | "newest"
+  | "departure_asc";
 
 export type TrekPackagesQuery = {
   cursor?: string;
   search?: string;
-  difficulty?: string;
+  masterTrekId?: string;
+  locationId?: string;
+  difficulty?: Difficulty[];
   startDate?: Date;
   endDate?: Date;
   minPrice?: number;
@@ -25,6 +30,10 @@ export type TrekPackagesQuery = {
 
 export type TrekPackageCard = {
   id: string;
+  slug: string;
+  masterTrek: { name: string; slug: string } | null;
+  location: { name: string; state: string | null } | null;
+  isWishlisted: boolean;
   title: string | null;
   /** First package image, else the trek cover. */
   image: string | null;

@@ -4,6 +4,8 @@
 
 **Audience:** Backend team.
 
+**Backend implementation:** Any authenticated role can save or remove a public package. Wishlist reads hide unpublished packages and restore their saved state if they are republished. No per-user cap is applied. The public upcoming-departures carousel can hydrate hearts with `GET /api/wishlist/ids`. Apply the Prisma schema to the target MongoDB environment before deploying the API.
+
 **Scope:** the heart on every package card in `apps/web` (all packages page, trek page, homepage carousels, package detail). A logged-in trekker can save packages and see them later. Today the heart (`apps/web/components/shared/package-card.tsx`) does nothing, and there is no wishlist in the schema or the API.
 
 **Related:** [`all-packages-listing-checklist.md`](./all-packages-listing-checklist.md) (cards that show the heart).

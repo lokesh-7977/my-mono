@@ -3,14 +3,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/trek-package.repository.js");
+vi.mock("../repositories/location.repository.js", () => ({ findPickerParents: vi.fn() }));
+vi.mock("../repositories/package.repository.js", () => ({ findLocationAndDescendantIds: vi.fn() }));
+vi.mock("../repositories/wishlist.repository.js", () => ({ findWishlistIds: vi.fn(), findWishlistPage: vi.fn() }));
 vi.mock("./booking-stats.service.js", async (orig) => ({
   ...(await orig<object>()),
   getBookingCounts: vi.fn(),
 }));
 
 const Repo = await import("../repositories/trek-package.repository.js");
+const Locations = await import("../repositories/location.repository.js");
+const PackageRepo = await import("../repositories/package.repository.js");
+const Wishlist = await import("../repositories/wishlist.repository.js");
 const Stats = await import("./booking-stats.service.js");
-const { listTrekPackagesService } = await import("./trek-package.service.js");
+const { listTrekPackagesService, listPublicPackages, listWishlistPackages } = await import("./trek-package.service.js");
 const { TrekPackagesQuerySchema } = await import("../validators/package.validator.js");
 
 const DAY = 86_400_000;
@@ -24,7 +30,8 @@ const pkg = (id: string, o: { price?: number | null; ratings?: number[]; days?: 
   distanceKm: 26,
   difficulty: o.difficulty ?? "MODERATE",
   createdAt: new Date(o.created ?? "2026-01-01"),
-  masterTrek: { coverImageUrl: "https://img/trek.jpg", maxAltitude: 4270 },
+  masterTrek: { name: "Triund", slug: "triund", coverImageUrl: "https://img/trek.jpg", maxAltitude: 4270 },
+  location: null,
   createdBy: { id: `g-${id}`, name: `Guide ${id}`, avatarUrl: null },
   schedules:
     o.price === null
@@ -38,6 +45,7 @@ const query = (q: Record<string, unknown> = {}) => TrekPackagesQuerySchema.parse
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(Repo.findActiveTrekById).mockResolvedValue({ id: "t1" } as never);
+  vi.mocked(Wishlist.findWishlistIds).mockResolvedValue(new Set());
   vi.mocked(Stats.getBookingCounts).mockResolvedValue({
     byPackage: new Map([["a", 3], ["c", 9]]),
     byTrek: new Map(),
@@ -66,6 +74,10 @@ describe("listTrekPackagesService", () => {
     const result = await listTrekPackagesService("t1", query());
     expect(result.packages.find((p) => p.id === "a")).toEqual({
       id: "a",
+      slug: "a",
+      masterTrek: { name: "Triund", slug: "triund" },
+      location: null,
+      isWishlisted: false,
       title: "Package a",
       image: "https://img/a.jpg",
       difficulty: "MODERATE",
@@ -111,6 +123,50 @@ describe("listTrekPackagesService", () => {
     const page2 = await listTrekPackagesService("t1", query({ page: "2", limit: "3" }));
     expect(ids(page2)).toEqual(["d"]);
     expect(page2).toMatchObject({ total: 4, page: 2, limit: 3, hasNextPage: false });
+  });
+});
+
+describe("public package cards", () => {
+  it("combines descendant, specialty and difficulty filters and personalizes only the returned page", async () => {
+    const town = { id: "town", name: "McLeod Ganj", type: "URBAN_LOCAL_BODY", parentId: "state", slug: null };
+    vi.mocked(PackageRepo.findLocationAndDescendantIds).mockResolvedValue(["state", "town"]);
+    vi.mocked(Locations.findPickerParents).mockResolvedValue([
+      { id: "state", name: "Himachal Pradesh", type: "STATE", parentId: null, slug: null },
+    ]);
+    vi.mocked(Repo.findTrekPackageRows).mockResolvedValue([
+      { ...pkg("a", { price: 4500 }), location: town, tags: [{ slug: "snow", label: "Snow", isActive: true, kind: "VENDOR" }] },
+      { ...pkg("b", { price: 3000, difficulty: "EASY" }), location: town, tags: [{ slug: "snow", label: "Snow", isActive: true, kind: "VENDOR" }] },
+      { ...pkg("c", { price: 2500 }), location: town },
+    ] as never);
+    vi.mocked(Wishlist.findWishlistIds).mockResolvedValue(new Set(["b"]));
+    const filters = query({ search: "SNOW", locationId: "state", difficulty: ["EASY", "MODERATE"], maxPrice: 5000, sort: "price_asc", limit: 1 });
+    const first = await listPublicPackages(filters, "user");
+    expect(Repo.findTrekPackageRows).toHaveBeenCalledWith(expect.objectContaining({
+      locationId: { in: ["state", "town"] },
+      difficulty: { in: ["EASY", "MODERATE"] },
+    }));
+    expect(first).toMatchObject({ total: 2, hasNextPage: true, nextCursor: "b" });
+    expect(first.packages).toMatchObject([{ id: "b", isWishlisted: true, location: { name: town.name, state: "Himachal Pradesh" } }]);
+    expect(Wishlist.findWishlistIds).toHaveBeenLastCalledWith("user", ["b"]);
+    expect(ids(await listPublicPackages({ ...filters, cursor: first.nextCursor! }, "user"))).toEqual(["a"]);
+  });
+
+  it("keeps wishlist save order and uses wishlist item cursors", async () => {
+    const createdAt = new Date("2026-12-01T00:00:00Z");
+    vi.mocked(Wishlist.findWishlistPage).mockResolvedValue([
+      { id: "save-b", packageId: "b", createdAt },
+      { id: "save-a", packageId: "a", createdAt },
+      { id: "save-c", packageId: "c", createdAt },
+    ]);
+    const page = await listWishlistPackages("user", 2);
+    expect(page).toMatchObject({
+      items: [{ id: "b", isWishlisted: true }, { id: "a", isWishlisted: true }],
+      hasNextPage: true,
+    });
+    expect(JSON.parse(Buffer.from(page.nextCursor!, "base64url").toString("utf8"))).toEqual({
+      id: "save-a",
+      key: createdAt.toISOString(),
+    });
   });
 });
 

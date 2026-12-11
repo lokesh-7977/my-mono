@@ -213,6 +213,7 @@ model User {
   masterTreks        MasterTrek[]
   packages           Package[]
   packageBookings    PackageBooking[]
+  wishlistItems      WishlistItem[]
   vendorProfile      VendorProfile?
 
   createdTeams        Team[]           @relation("TeamCreator")
@@ -772,12 +773,29 @@ model Package {
   location Location? @relation(fields: [locationId], references: [id])
   reviews  Review[]
   enquiries PackageEnquiry[]
+  wishlistItems WishlistItem[]
 
   @@index([createdByUserId, status])
   @@index([teamId])
   @@index([masterTrekId])
   @@index([locationId])
   @@index([status, visibility, createdAt])
+  @@index([status, visibility, difficulty])
+  @@index([status, visibility, durationDays])
+}
+
+model WishlistItem {
+  id        String   @id @map("_id")
+  userId    String
+  packageId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, packageId])
+  @@index([userId, createdAt, id])
+  @@index([packageId])
 }
 
 model PackageItineraryDay {

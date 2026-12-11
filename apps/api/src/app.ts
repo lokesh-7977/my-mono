@@ -17,6 +17,7 @@ import config from "./config/index.js";
 import { uploadRoutes } from "./routes/upload.route.js";
 import { tagRoutes } from "./routes/tag.route.js";
 import { languageRoutes } from "./routes/language.route.js";
+import { wishlistRoutes } from "./routes/wishlist.route.js";
 
 const app = new OpenAPIHono();
 
@@ -66,6 +67,7 @@ app.route("/api/team", teamRoutes);
 app.route("/api/master-trek", MasterTrekRoutes);
 app.route("/api/location", LocationRoutes);
 app.route("/api/package", PackageRoutes);
+app.route("/api/wishlist", wishlistRoutes);
 app.route("/api/booking", BookingRoutes);
 app.route("/api/payment", PaymentRoutes);
 app.route("/api/review", ReviewRoutes);

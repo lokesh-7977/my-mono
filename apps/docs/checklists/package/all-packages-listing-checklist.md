@@ -4,6 +4,10 @@
 
 **Audience:** Backend team.
 
+**Backend implementation:** `GET /api/package/public` and `GET /api/package/master-trek/{masterTrekId}` share filters and cards. The public endpoint returns cards in `data` with `nextCursor`, `hasNextPage`, and `total` on the envelope. `GET /api/package/filters` supplies filter options. Use `sort=departure_asc` for the homepage link. `/api/package/search` retains its legacy envelope and card fields.
+
+Search includes active tag names and slugs for specialty, and location names throughout the ancestor chain. Location filtering includes descendants of the selected node. Packages without upcoming departures appear with a null price unless a date or price filter is set. Package detail URLs still use the package ID, which is also returned as the card's `slug`. Eco Rating requires a product definition.
+
 **Scope:** a public "All Packages" page in `apps/web`. Unlike the trek page's package list (`GET /api/package/master-trek/{masterTrekId}`), it lists published packages from **every** master trek, with search, filters, sort and "Load More". The homepage "View All" next to "Popular Upcoming Departures" links here.
 
 **Related:** [`../done/master-trek/trek-packages-listing-checklist.md`](../done/master-trek/trek-packages-listing-checklist.md) (the per-trek list, whose card and filters this reuses), [`package-wishlist-checklist.md`](./package-wishlist-checklist.md) (the heart on each card), [`../location/location-lookup-checklist.md`](../location/location-lookup-checklist.md) §5 (ancestor paths, for filtering by state).
