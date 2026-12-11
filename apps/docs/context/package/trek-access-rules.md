@@ -47,11 +47,14 @@ A level includes every easier one: a Mountaineer can offer Easy and Moderate tre
 
 ## 3. Teams
 
-A vendor can create a package as themselves or for a team they belong to (`GET /api/package/creation-contexts`). A team counts as its **best trek-role member**: a Trek Leader in a team with a Mountaineer can offer every trek for that team. Experience-role members don't count. The select step uses the best level across the vendor's own role and their teams.
+A vendor acts either as **themselves** or as **a team** they belong to, and access follows the **active account**: personal uses the vendor's own trek role; a team uses its **best trek-role member's** level (experience-role members don't count). So a Local Trail Guide can't offer a Pro trek personally, but can from a team that employs a Mountaineer. The full model is in [`../team/team-accounts.md`](../team/team-accounts.md).
+
+Teams aren't built in the admin yet: every package is the vendor's own, and the select step uses only the vendor's own role.
 
 ## 4. How the admin applies it
 
 - `TREK_ROLES` lists the trek roles; any other role gets no trek access.
+- The select step uses the active account's level; today that is always the vendor's own role.
 - `TREK_ACCESS` maps each difficulty to certificate keys (`IDENTITY`, `BMC`, `AMC`, `SEARCH_AND_RESCUE`, `WILDERNESS_FIRST_AID`: the keys of `REQUIRED_DOCUMENTS` in `certificate.config.ts`). A trek role's level comes from the documents its onboarding requires (`requirementsFor(role)`), so the two rule sets can't drift apart.
 - Admins get every trek (`ADMIN_MAX_DIFFICULTY`) and read the staff trek list (`GET /api/master-trek?status=ACTIVE`), since the vendor list is VENDOR only.
 - A locked trek can't be selected and says what it needs, for example "Difficult treks need Advanced Mountaineering Course (AMC), Search and Rescue, Wilderness First Aid." An experience-role vendor is told trek packages are for trek roles.
