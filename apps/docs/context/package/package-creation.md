@@ -1,6 +1,6 @@
 # Creating a package: product decisions
 
-**What this is:** how a vendor builds a trek package in the admin "Add new package" wizard (`/treks/new`), and why. Decisions taken on 2026-12-11.
+**What this is:** how a vendor builds a trek package in the vendor portal's (`apps/admin`) "Add new package" wizard (`/treks/new`), and why. Decisions taken on 2026-12-11.
 
 **Related:** [`trek-access-rules.md`](./trek-access-rules.md) (which treks a vendor may pick), [`../team/team-accounts.md`](../team/team-accounts.md) (personal and team packages). Where the API differs: [`../../checklists/package/package-create-checklist.md`](../../checklists/package/package-create-checklist.md).
 
@@ -9,12 +9,14 @@
 ## 1. The flow
 
 ```
-Select Trek ──► Basics ──► Itinerary ──► Inclusions ──► (Schedules) ──► Publish
-   │
+Select Trek ──► Basics ──► Itinerary ──► Inclusions ──► Published ··► Departures (any time later)
+   │                                                        │                 │
+   │                                                        │                 └─ makes it bookable
+   │                                                        └─ live: trekkers can find it and enquire
    └─ creates the draft package (POST /api/package), owned by the vendor (teams later)
 ```
 
-Each step saves to the draft as the vendor continues, so a draft can be left and resumed.
+Each step saves to the draft as the vendor continues, so a draft can be left and resumed. Once the mandatory steps are done the package is **published**, even without departures (decided 2026-12-11): trekkers can find it and **enquire**, and the vendor adds departures later to make it bookable.
 
 ## 2. Master trek vs package
 
