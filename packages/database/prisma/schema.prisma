@@ -236,7 +236,10 @@ model VendorProfile {
   companyName     String?
   website         String?
   bio             String?
+  // Display names, derived from regionIds (kept for older readers).
   regionsWorkedIn String[]
+  // Location ids (states for now) from /api/location.
+  regionIds       String[] @default([])
 
   isAgeEligible            Boolean @default(false)
   hasRequiredExperience    Boolean @default(false)

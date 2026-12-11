@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { DocumentType } from "@mono/database";
 import { LanguageCodeSchema } from "./language.validator.js";
+import { MediaIdSchema, bothSent } from "./upload.validator.js";
 
 export const UpdateOnboardingProfileSchema = z.object({
   firstName: z.string().min(1).openapi({
@@ -29,21 +30,11 @@ export const UpdateOnboardingProfileSchema = z.object({
     example: "12 Civil Lines, Dehradun",
   }),
 
+  // Free-text state / city / country are no longer accepted (ignored if
+  // sent): they are derived from locationId so the two cannot disagree.
   locationId: z.string().trim().min(1).optional().openapi({
     description: "Home region from /api/location (a state, district or town). state, city and country are derived from it.",
     example: "STATE:5",
-  }),
-
-  city: z.string().min(1).optional().openapi({
-    example: "Jaipur",
-  }),
-
-  state: z.string().min(1).optional().openapi({
-    example: "Rajasthan",
-  }),
-
-  country: z.string().min(1).optional().openapi({
-    example: "India",
   }),
 
   pinCode: z.string().min(6).optional().openapi({
@@ -60,10 +51,18 @@ export const UpdateOnboardingProfileSchema = z.object({
   }),
 
   avatarUrl: z.string().url().optional().openapi({
-    description: "A confirmed AVATAR upload of the caller (or the current avatar unchanged).",
+    description: "Deprecated: send avatarMediaId. A confirmed AVATAR upload of the caller (or the current avatar unchanged).",
     example: "https://example.com/profile.jpg",
   }),
+
+  avatarMediaId: MediaIdSchema.optional().openapi({
+    description: "Media id of a confirmed AVATAR upload of the caller. Use instead of avatarUrl.",
+  }),
 }).superRefine((data, ctx) => {
+  if (bothSent(data.avatarUrl, data.avatarMediaId)) {
+    ctx.addIssue({ code: "custom", path: ["avatarMediaId"], message: "Send avatarMediaId or avatarUrl, not both" });
+  }
+
   if (data.permanentSameAsCurrent === false && !data.permanentAddress) {
     ctx.addIssue({
       code: "custom",
@@ -147,19 +146,36 @@ export const UpdateVendorExpertiseSchema = z.object({
       example: 20,
     }),
 
-  regionsWorkedIn: z
-    .array(z.string())
+  regionIds: z
+    .array(z.string().trim().min(1))
     .min(1)
+    .max(50)
+    .optional()
     .openapi({
-      example: [
-        "Uttarakhand",
-        "Himachal Pradesh",
-        "Kashmir",
-      ],
+      description: "Location ids from /api/location (states for now). Replaces regionsWorkedIn.",
+      example: ["STATE:5", "STATE:2"],
     }),
+
+  regionsWorkedIn: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .max(50)
+    .optional()
+    .openapi({
+      description: "Deprecated: send regionIds. State names, matched to state locations.",
+      example: ["Uttarakhand", "Himachal Pradesh"],
+    }),
+}).superRefine((data, ctx) => {
+  if (!data.regionIds && !data.regionsWorkedIn) {
+    ctx.addIssue({ code: "custom", path: ["regionIds"], message: "Send regionIds" });
+  }
+
+  if (bothSent(data.regionIds, data.regionsWorkedIn)) {
+    ctx.addIssue({ code: "custom", path: ["regionsWorkedIn"], message: "Send regionIds or regionsWorkedIn, not both" });
+  }
 });
 
-export const CreateUserExperienceSchema = z.object({
+const UserExperienceFields = z.object({
   description: z.string().trim().min(1).max(2500).openapi({
     example:
       "Led Hampta Pass trek with a group of 20 trekkers.",
@@ -169,16 +185,42 @@ export const CreateUserExperienceSchema = z.object({
     .array(z.string().url())
     .min(1)
     .max(3)
+    .optional()
     .openapi({
-      description: "Up to 3 confirmed EXPERIENCE_PROOF uploads of the caller.",
+      description: "Deprecated: send imageMediaIds. Up to 3 confirmed EXPERIENCE_PROOF uploads of the caller.",
       example: [
         "https://example.com/experience1.jpg",
         "https://example.com/experience2.jpg",
       ],
     }),
+
+  imageMediaIds: z
+    .array(MediaIdSchema)
+    .min(1)
+    .max(3)
+    .optional()
+    .openapi({
+      description: "Media ids of up to 3 confirmed EXPERIENCE_PROOF uploads of the caller. Use instead of imageUrls.",
+    }),
 });
 
-export const CreateUserCertificationSchema = z.object({
+const experienceImagesOnce = (data: { imageUrls?: unknown; imageMediaIds?: unknown }, ctx: z.RefinementCtx) => {
+  if (bothSent(data.imageUrls, data.imageMediaIds)) {
+    ctx.addIssue({ code: "custom", path: ["imageMediaIds"], message: "Send imageMediaIds or imageUrls, not both" });
+  }
+};
+
+export const CreateUserExperienceSchema = UserExperienceFields.superRefine((data, ctx) => {
+  experienceImagesOnce(data, ctx);
+
+  if (!data.imageUrls && !data.imageMediaIds) {
+    ctx.addIssue({ code: "custom", path: ["imageMediaIds"], message: "Send 1 to 3 images" });
+  }
+});
+
+const CURRENT_YEAR = new Date().getUTCFullYear();
+
+const UserCertificationFields = z.object({
   documentType: z.enum(DocumentType).openapi({
     description: "Keys of the admin certificate.config.ts.",
     example: "PROFESSIONAL_CERTIFICATION",
@@ -192,19 +234,29 @@ export const CreateUserCertificationSchema = z.object({
     example: "Nehru Institute of Mountaineering",
   }),
 
-  // Optional until the client decides whether to collect it (Aadhaar/PAN
-  // numbers are sensitive): onboarding-profile-checklist.md §6.
+  // Optional and not collected by the form: Aadhaar/PAN numbers are sensitive,
+  // so staff verify from the uploaded file (onboarding-profile-checklist.md §3).
   certificateNumber: z.string().min(1).optional().openapi({
     example: "NIM-BMC-2025-001",
   }),
 
-  certificateUrl: z.string().url().openapi({
-    description: "A confirmed CERTIFICATE upload of the caller.",
+  certificateUrl: z.string().url().optional().openapi({
+    description: "Deprecated: send certificateMediaId. A confirmed CERTIFICATE upload of the caller.",
     example: "https://example.com/certificate.pdf",
   }),
 
-  issuedAt: z.string().datetime().openapi({
+  certificateMediaId: MediaIdSchema.optional().openapi({
+    description: "Media id of a confirmed CERTIFICATE upload of the caller. Use instead of certificateUrl.",
+  }),
+
+  issuedAt: z.string().datetime().optional().openapi({
+    description: "Full issue date. Send this or issueYear.",
     example: "2025-01-01T00:00:00.000Z",
+  }),
+
+  issueYear: z.number().int().min(1950).max(CURRENT_YEAR).optional().openapi({
+    description: "Year of issue, when the form only asks for the year. Stored as issuedAt = 1 January of that year (UTC).",
+    example: 2025,
   }),
 
   expiresAt: z.string().datetime().optional().openapi({
@@ -212,15 +264,46 @@ export const CreateUserCertificationSchema = z.object({
   }),
 });
 
-export const UpdateUserExperienceSchema = CreateUserExperienceSchema.partial().refine(
-  (data) => Object.keys(data).length > 0,
-  "Send description and/or imageUrls",
-);
+const certificationOnce = (
+  data: { certificateUrl?: unknown; certificateMediaId?: unknown; issuedAt?: unknown; issueYear?: unknown },
+  ctx: z.RefinementCtx,
+) => {
+  if (bothSent(data.certificateUrl, data.certificateMediaId)) {
+    ctx.addIssue({ code: "custom", path: ["certificateMediaId"], message: "Send certificateMediaId or certificateUrl, not both" });
+  }
 
-export const UpdateUserCertificationSchema = CreateUserCertificationSchema.partial().refine(
-  (data) => Object.keys(data).length > 0,
-  "Send at least one field",
-);
+  if (bothSent(data.issuedAt, data.issueYear)) {
+    ctx.addIssue({ code: "custom", path: ["issueYear"], message: "Send issueYear or issuedAt, not both" });
+  }
+};
+
+export const CreateUserCertificationSchema = UserCertificationFields.superRefine((data, ctx) => {
+  certificationOnce(data, ctx);
+
+  if (!data.certificateUrl && !data.certificateMediaId) {
+    ctx.addIssue({ code: "custom", path: ["certificateMediaId"], message: "Send the uploaded document" });
+  }
+
+  if (!data.issuedAt && data.issueYear === undefined) {
+    ctx.addIssue({ code: "custom", path: ["issueYear"], message: "Send the year of issue" });
+  }
+});
+
+export const UpdateUserExperienceSchema = UserExperienceFields.partial().superRefine((data, ctx) => {
+  experienceImagesOnce(data, ctx);
+
+  if (Object.keys(data).length === 0) {
+    ctx.addIssue({ code: "custom", message: "Send description and/or images" });
+  }
+});
+
+export const UpdateUserCertificationSchema = UserCertificationFields.partial().superRefine((data, ctx) => {
+  certificationOnce(data, ctx);
+
+  if (Object.keys(data).length === 0) {
+    ctx.addIssue({ code: "custom", message: "Send at least one field" });
+  }
+});
 
 export const OnboardingItemIdParamSchema = z.object({
   id: z.string().min(1).openapi({ param: { name: "id", in: "path" } }),

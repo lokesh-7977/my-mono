@@ -1,4 +1,4 @@
-// onboarding-profile-checklist.md §2-§6, language-options-checklist.md §4
+// onboarding-profile-checklist.md §1-§6, language-options-checklist.md §4
 // and location-lookup-checklist.md §3.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UpdateOnboardingProfileSchema } from "../validators/onboarding.validator.js";
@@ -19,6 +19,9 @@ vi.mock("../repositories/onboarding.repository.js", () => ({
   deleteUserCertification: vi.fn(),
   findUserExperienceById: vi.fn(),
   deleteUserExperience: vi.fn(),
+  updateVendorExpertise: vi.fn(async (_id: string, data: Record<string, unknown>) => ({
+    id: "vp1", userId: "u1", ...data,
+  })),
   submitVendorProfile: vi.fn(async () => ({ id: "vp1", verificationStatus: "PENDING" })),
 }));
 vi.mock("./language.service.js", () => ({
@@ -40,7 +43,18 @@ vi.mock("./location.service.js", () => ({
         ]
       : []),
 }));
-vi.mock("./media-ownership.service.js", () => ({ assertOwnUploads: vi.fn(async () => undefined) }));
+vi.mock("./media-ownership.service.js", () => ({
+  resolveImageField: vi.fn(async (_userId: string, field: { urls?: string[]; mediaIds?: string[] }) =>
+    field.mediaIds ? field.mediaIds.map((id) => `https://cdn/${id}.jpg`) : field.urls),
+}));
+vi.mock("../repositories/location.repository.js", () => ({
+  findPickerParents: vi.fn(async (ids: string[]) =>
+    [{ id: "STATE:HP", name: "Himachal Pradesh", type: "STATE" }, { id: "STATE:UK", name: "Uttarakhand", type: "STATE" }]
+      .filter((row) => ids.includes(row.id))),
+  findLocationsByNames: vi.fn(async (names: string[]) =>
+    [{ id: "STATE:UK", name: "Uttarakhand", type: "STATE" }]
+      .filter((row) => names.some((name) => name.toLowerCase() === row.name.toLowerCase()))),
+}));
 
 const Repo = await import("../repositories/onboarding.repository.js");
 const Media = await import("./media-ownership.service.js");
@@ -91,7 +105,31 @@ describe("profile", () => {
 
   it("checks a new avatar against the caller's uploads, allowing the current one", async () => {
     await Service.updateOnboardingProfileService("u1", { ...base, avatarUrl: "https://cdn/a.jpg" });
-    expect(Media.assertOwnUploads).toHaveBeenCalledWith("u1", ["https://cdn/a.jpg"], "AVATAR", ["https://google/pic.jpg"]);
+    expect(Media.resolveImageField).toHaveBeenCalledWith(
+      "u1", { urls: ["https://cdn/a.jpg"], mediaIds: undefined }, "AVATAR", ["https://google/pic.jpg"],
+    );
+  });
+
+  it("stores the URL of an avatar sent as a media id", async () => {
+    await Service.updateOnboardingProfileService("u1", { ...base, avatarMediaId: "m1" });
+    expect(vi.mocked(Repo.updateOnboardingProfile).mock.calls[0]![1]).toMatchObject({ avatarUrl: "https://cdn/m1.jpg" });
+  });
+
+  it("ignores free-text state, city and country", () => {
+    const parsed = UpdateOnboardingProfileSchema.parse({ ...base, state: "Typo Pradesh", city: "X", country: "Y" });
+    expect(parsed).not.toHaveProperty("state");
+    expect(parsed).not.toHaveProperty("city");
+    expect(parsed).not.toHaveProperty("country");
+  });
+
+  it("returns the resolved permanent address", async () => {
+    vi.mocked(Repo.updateOnboardingProfile).mockResolvedValueOnce({
+      id: "u1", email: "a@x.test", name: null, firstName: "Asha", lastName: "Rawat", phone: null,
+      address: "12 Civil Lines", permanentAddress: null, permanentSameAsCurrent: true, locationId: null,
+      city: null, state: null, country: null, pinCode: null, languages: [], avatarUrl: null, bio: null,
+    } as never);
+    const result = await Service.updateOnboardingProfileService("u1", { ...base, permanentSameAsCurrent: true });
+    expect(result.permanentAddressResolved).toBe("12 Civil Lines");
   });
 });
 
@@ -149,8 +187,50 @@ describe("documents", () => {
   });
 });
 
+describe("expertise", () => {
+  const expertise = { experienceYears: 5, treksLed: 20 };
+
+  it("stores region ids and returns them with names", async () => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("DRAFT"));
+    const result = await Service.updateVendorExpertiseService("u1", { ...expertise, regionIds: ["STATE:UK", "STATE:HP"] });
+    expect(vi.mocked(Repo.updateVendorExpertise).mock.calls[0]![1]).toMatchObject({
+      regionIds: ["STATE:UK", "STATE:HP"], regionsWorkedIn: ["Uttarakhand", "Himachal Pradesh"],
+    });
+    expect(result.regions).toEqual([
+      { id: "STATE:UK", name: "Uttarakhand", type: "STATE" },
+      { id: "STATE:HP", name: "Himachal Pradesh", type: "STATE" },
+    ]);
+  });
+
+  it("rejects unknown region ids", async () => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("DRAFT"));
+    await expect(Service.updateVendorExpertiseService("u1", { ...expertise, regionIds: ["STATE:NOPE"] }))
+      .rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("still accepts state names during the transition", async () => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("DRAFT"));
+    await Service.updateVendorExpertiseService("u1", { ...expertise, regionsWorkedIn: ["uttarakhand"] });
+    expect(vi.mocked(Repo.updateVendorExpertise).mock.calls[0]![1]).toMatchObject({ regionIds: ["STATE:UK"] });
+  });
+
+  it("is locked after submitting", async () => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("PENDING"));
+    await expect(Service.updateVendorExpertiseService("u1", { ...expertise, regionIds: ["STATE:UK"] }))
+      .rejects.toMatchObject({ statusCode: 409 });
+    expect(Repo.updateVendorExpertise).not.toHaveBeenCalled();
+  });
+});
+
 describe("experiences", () => {
+  it("can't be deleted after submitting", async () => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("PENDING"));
+    await expect(Service.deleteUserExperienceService("u1", "e1")).rejects.toMatchObject({ statusCode: 409 });
+    expect(Repo.deleteUserExperience).not.toHaveBeenCalled();
+  });
+
   it("can't delete a reviewed experience", async () => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(profile("DRAFT"));
     vi.mocked(Repo.findUserExperienceById).mockResolvedValueOnce({
       id: "e1", userId: "u1", source: "SELF_SUBMITTED", verificationStatus: "APPROVED",
     } as never);

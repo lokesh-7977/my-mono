@@ -31,3 +31,9 @@ export const findMediaByUrls = (
 ): Promise<MediaResponse[]> => {
   return prisma.media.findMany({ where: { url: { in: urls } } });
 };
+
+export const findMediaByIds = (
+  ids: string[],
+): Promise<MediaResponse[]> => {
+  return prisma.media.findMany({ where: { id: { in: ids } } });
+};

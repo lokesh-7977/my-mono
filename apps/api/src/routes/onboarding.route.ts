@@ -188,6 +188,7 @@ onboardingRoutes.openapi(
     path: "/vendor-profile/eligibility",
     tags: ["Onboarding"],
     summary: "Update vendor eligibility",
+    description: "Allowed while the vendor profile is DRAFT or REJECTED; 409 once onboarding is submitted (PENDING) or APPROVED.",
     security: [
       {
         bearerAuth: [],
@@ -235,6 +236,14 @@ onboardingRoutes.openapi(
         },
         description: "Vendor profile not found",
       },
+      409: {
+        content: {
+          "application/json": {
+            schema: ErrorSchema,
+          },
+        },
+        description: "Eligibility locked after submitting onboarding",
+      },
       500: {
         content: {
           "application/json": {
@@ -255,6 +264,7 @@ onboardingRoutes.openapi(
     path: "/vendor-profile/expertise",
     tags: ["Onboarding"],
     summary: "Update vendor expertise",
+    description: "Allowed while the vendor profile is DRAFT or REJECTED; 409 once submitted. Send regionIds (location ids from /api/location; unknown ids are a 400). regionsWorkedIn (state names) is still accepted during the transition. The response includes regions: [{ id, name, type }].",
     security: [
       {
         bearerAuth: [],
@@ -302,6 +312,14 @@ onboardingRoutes.openapi(
         },
         description: "Vendor profile not found",
       },
+      409: {
+        content: {
+          "application/json": {
+            schema: ErrorSchema,
+          },
+        },
+        description: "Expertise locked after submitting onboarding",
+      },
       500: {
         content: {
           "application/json": {
@@ -322,6 +340,7 @@ onboardingRoutes.openapi(
     path: "/experiences",
     tags: ["Onboarding"],
     summary: "Add user experience",
+    description: "Allowed while the vendor profile is DRAFT or REJECTED. Send images as imageMediaIds (confirmed EXPERIENCE_PROOF uploads); imageUrls is still accepted.",
     security: [
       {
         bearerAuth: [],
@@ -369,6 +388,14 @@ onboardingRoutes.openapi(
         },
         description: "Vendor profile not found",
       },
+      409: {
+        content: {
+          "application/json": {
+            schema: ErrorSchema,
+          },
+        },
+        description: "Experiences locked after submitting onboarding",
+      },
       500: {
         content: {
           "application/json": {
@@ -389,6 +416,7 @@ onboardingRoutes.openapi(
     path: "/certifications",
     tags: ["Onboarding"],
     summary: "Add vendor certification",
+    description: "Allowed while the vendor profile is DRAFT or REJECTED. Send the file as certificateMediaId (a confirmed CERTIFICATE upload); certificateUrl is still accepted. Send issueYear, or issuedAt for a full date.",
     security: [
       {
         bearerAuth: [],
@@ -435,6 +463,14 @@ onboardingRoutes.openapi(
           },
         },
         description: "Vendor profile not found",
+      },
+      409: {
+        content: {
+          "application/json": {
+            schema: ErrorSchema,
+          },
+        },
+        description: "Documents locked after submitting onboarding",
       },
       500: {
         content: {
@@ -603,14 +639,14 @@ onboardingRoutes.openapi(
     path: "/experiences/{id}",
     tags: ["Onboarding"],
     summary: "Edit my experience",
-    description: "Owner only, while the experience is unverified (PENDING).",
+    description: "Owner only, while the vendor profile is DRAFT or REJECTED and the experience is unverified (PENDING).",
     security: [{ bearerAuth: [] }],
     request: { params: OnboardingItemIdParamSchema, ...jsonBody(UpdateUserExperienceSchema) },
     responses: {
       200: { ...json(SuccessSchema), description: "Experience updated successfully" },
       400: { ...json(ErrorSchema), description: "Invalid request body or image" },
       404: { ...json(ErrorSchema), description: "Experience not found" },
-      409: { ...json(ErrorSchema), description: "Experience already reviewed" },
+      409: { ...json(ErrorSchema), description: "Experience already reviewed, or onboarding submitted" },
       ...commonErrors,
     },
     middleware: [authMiddleware],
@@ -624,13 +660,13 @@ onboardingRoutes.openapi(
     path: "/experiences/{id}",
     tags: ["Onboarding"],
     summary: "Delete my experience",
-    description: "Owner only, while the experience is unverified (PENDING).",
+    description: "Owner only, while the vendor profile is DRAFT or REJECTED and the experience is unverified (PENDING).",
     security: [{ bearerAuth: [] }],
     request: { params: OnboardingItemIdParamSchema },
     responses: {
       200: { ...json(SuccessSchema), description: "Experience deleted successfully" },
       404: { ...json(ErrorSchema), description: "Experience not found" },
-      409: { ...json(ErrorSchema), description: "Experience already reviewed" },
+      409: { ...json(ErrorSchema), description: "Experience already reviewed, or onboarding submitted" },
       ...commonErrors,
     },
     middleware: [authMiddleware],

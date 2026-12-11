@@ -7,13 +7,11 @@ import type {
   VendorProfileDetailResponse,
   UpdateVendorEligibilityInput,
   VendorEligibilityResponse,
-  UpdateVendorExpertiseInput,
+  VendorExpertiseData,
   VendorExpertiseResponse,
-  CreateUserExperienceInput,
-  UpdateUserExperienceInput,
+  UserExperienceData,
   UserExperienceResponse,
-  CreateUserCertificationInput,
-  UpdateUserCertificationInput,
+  UserCertificationData,
   UserCertificationResponse,
   VendorSubmitResponse,
 } from "../types/index.js";
@@ -116,15 +114,21 @@ export const findVendorProfileByUserId = async (userId: string) => {
   });
 };
 
+/** Stored rows; the service adds the resolved `regions` / `issueYear`. */
+export type StoredVendorProfileDetail = Omit<VendorProfileDetailResponse, "regions">;
+export type StoredVendorExpertise = Omit<VendorExpertiseResponse, "regions">;
+export type StoredUserCertification = Omit<UserCertificationResponse, "issueYear">;
+
 export const findVendorProfileDetail = async (
   userId: string,
-): Promise<VendorProfileDetailResponse | null> => {
+): Promise<StoredVendorProfileDetail | null> => {
   return prisma.vendorProfile.findUnique({
     where: { userId },
     select: {
       ...vendorProfileSelect,
       treksLed: true,
       regionsWorkedIn: true,
+      regionIds: true,
       isAgeEligible: true,
       hasRequiredExperience: true,
       hasFirstAidCertification: true,
@@ -161,8 +165,8 @@ export const updateVendorEligibility = async (
 
 export const updateVendorExpertise = async (
   userId: string,
-  data: UpdateVendorExpertiseInput,
-): Promise<VendorExpertiseResponse> => {
+  data: VendorExpertiseData,
+): Promise<StoredVendorExpertise> => {
   return prisma.vendorProfile.update({
     where: {
       userId,
@@ -174,6 +178,7 @@ export const updateVendorExpertise = async (
       experienceYears: true,
       treksLed: true,
       regionsWorkedIn: true,
+      regionIds: true,
     },
   });
 };
@@ -189,7 +194,7 @@ const experienceSelect = {
 
 export const createUserExperience = async (
   userId: string,
-  data: CreateUserExperienceInput,
+  data: UserExperienceData,
 ): Promise<UserExperienceResponse> => {
   return prisma.userExperience.create({
     data: {
@@ -222,7 +227,7 @@ export const findUserExperienceById = async (id: string) => {
 
 export const updateUserExperience = async (
   id: string,
-  data: UpdateUserExperienceInput,
+  data: Partial<UserExperienceData>,
 ): Promise<UserExperienceResponse> => {
   return prisma.userExperience.update({
     where: { id },
@@ -249,13 +254,10 @@ const certificationSelect = {
   createdAt: true,
 } as const;
 
-const toDate = (value: string | undefined) =>
-  value === undefined ? undefined : new Date(value);
-
 export const createUserCertification = async (
   userId: string,
-  data: CreateUserCertificationInput,
-): Promise<UserCertificationResponse> => {
+  data: UserCertificationData & { title: string; issuingOrganization: string; certificateUrl: string },
+): Promise<StoredUserCertification> => {
   return prisma.userCertification.create({
     data: {
       id: uuidv7(),
@@ -265,8 +267,8 @@ export const createUserCertification = async (
       issuingOrganization: data.issuingOrganization,
       certificateNumber: data.certificateNumber ?? null,
       certificateUrl: data.certificateUrl,
-      issuedAt: toDate(data.issuedAt) ?? null,
-      expiresAt: toDate(data.expiresAt) ?? null,
+      issuedAt: data.issuedAt ?? null,
+      expiresAt: data.expiresAt ?? null,
     },
     select: certificationSelect,
   });
@@ -274,7 +276,7 @@ export const createUserCertification = async (
 
 export const findUserCertifications = async (
   userId: string,
-): Promise<UserCertificationResponse[]> => {
+): Promise<StoredUserCertification[]> => {
   return prisma.userCertification.findMany({
     where: { userId },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -291,16 +293,12 @@ export const findUserCertificationById = async (id: string) => {
 
 export const updateUserCertification = async (
   id: string,
-  data: UpdateUserCertificationInput,
-): Promise<UserCertificationResponse> => {
-  const { issuedAt, expiresAt, ...rest } = data;
-
+  data: UserCertificationData,
+): Promise<StoredUserCertification> => {
   return prisma.userCertification.update({
     where: { id },
     data: {
-      ...rest,
-      ...(issuedAt !== undefined && { issuedAt: new Date(issuedAt) }),
-      ...(expiresAt !== undefined && { expiresAt: new Date(expiresAt) }),
+      ...data,
       // An edited document needs checking again.
       verificationStatus: "PENDING",
       verifiedAt: null,

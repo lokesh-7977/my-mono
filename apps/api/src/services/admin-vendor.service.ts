@@ -8,6 +8,7 @@ import type {
   VendorReviewResponse,
 } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
+import { resolvePermanentAddress, resolveRegions } from "./onboarding.service.js";
 
 export const getPendingVendorApplicationsService = async (query: TableQuery): Promise<
   PendingVendorApplicationResponse[]
@@ -43,7 +44,11 @@ export const getVendorApplicationByUserIdService = async (
     "Vendor application details fetched successfully",
   );
 
-  return application;
+  return {
+    ...application,
+    regions: await resolveRegions(application.regionIds),
+    user: { ...application.user, permanentAddressResolved: resolvePermanentAddress(application.user) },
+  };
 };
 
 export const approveVendorApplicationService = async (

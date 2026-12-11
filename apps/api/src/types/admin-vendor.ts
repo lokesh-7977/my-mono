@@ -43,7 +43,10 @@ export type VendorApplicationDetailsResponse = {
     | null;
   experienceYears: number | null;
   treksLed: number | null;
+  /** Deprecated: names of `regions`. */
   regionsWorkedIn: string[];
+  regionIds: string[];
+  regions: Array<{ id: string; name: string; type: string }>;
   isAgeEligible: boolean;
   hasRequiredExperience: boolean;
   hasFirstAidCertification: boolean;
@@ -62,6 +65,10 @@ export type VendorApplicationDetailsResponse = {
     phone: string | null;
     avatarUrl: string | null;
     address: string | null;
+    permanentSameAsCurrent: boolean;
+    permanentAddress: string | null;
+    /** The permanent address to show: `address` when permanentSameAsCurrent, else permanentAddress. */
+    permanentAddressResolved: string | null;
     city: string | null;
     state: string | null;
     country: string | null;
@@ -104,3 +111,8 @@ export type VendorReviewResponse = {
   rejectionReason: string | null;
 };
 
+
+/** The stored application; the service adds `regions` and `permanentAddressResolved`. */
+export type StoredVendorApplication = Omit<VendorApplicationDetailsResponse, "regions" | "user"> & {
+  user: Omit<VendorApplicationDetailsResponse["user"], "permanentAddressResolved">;
+};

@@ -37,7 +37,9 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
   [
     "#16 onboarding profile",
     UpdateOnboardingProfileSchema,
-    [...req("firstName", "lastName"), ...opt("phone", "bio", "avatarUrl", "address", "city", "state", "country", "pinCode")],
+    // city/state/country are derived from locationId: onboarding-profile-checklist.md §4.
+    [...req("firstName", "lastName"), ...opt("phone", "bio", "avatarUrl", "avatarMediaId", "address", "locationId", "pinCode")],
+    ["city", "state", "country"],
   ],
   [
     "#17 vendor profile",
@@ -49,7 +51,12 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
     "#21 certification",
     CreateUserCertificationSchema,
     // certificateNumber optional, documentType added: onboarding-profile-checklist.md §6.
-    [...req("documentType", "title", "issuingOrganization", "certificateUrl", "issuedAt"), ...opt("certificateNumber", "expiresAt")],
+    // The document (certificateUrl or certificateMediaId) and the issue date
+    // (issuedAt or issueYear) are each required as one of two fields, enforced by a refinement.
+    [
+      ...req("documentType", "title", "issuingOrganization"),
+      ...opt("certificateUrl", "certificateMediaId", "issuedAt", "issueYear", "certificateNumber", "expiresAt"),
+    ],
   ],
   ["#28 team vendor search", SearchTeamVendorQuerySchema, opt("q", "search", "limit", "cursor")],
   [

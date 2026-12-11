@@ -30,6 +30,8 @@ export type OnboardingProfileResponse = {
   permanentSameAsCurrent: boolean;
   /** null when permanentSameAsCurrent is true. */
   permanentAddress: string | null;
+  /** The permanent address to show: `address` when permanentSameAsCurrent, else permanentAddress. */
+  permanentAddressResolved: string | null;
   city: string | null;
   state: string | null;
   country: string | null;
@@ -75,10 +77,16 @@ export type VendorProfileResponse = {
   verificationStatus: VendorVerificationStatus;
 };
 
+/** A region the vendor has worked in: a location from /api/location. */
+export type VendorRegion = { id: string; name: string; type: string };
+
 /** GET /api/onboarding/vendor-profile: role, expertise, eligibility and status. */
 export type VendorProfileDetailResponse = VendorProfileResponse & {
   treksLed: number | null;
+  /** Deprecated: names of `regions`. */
   regionsWorkedIn: string[];
+  regionIds: string[];
+  regions: VendorRegion[];
   isAgeEligible: boolean;
   hasRequiredExperience: boolean;
   hasFirstAidCertification: boolean;
@@ -111,6 +119,17 @@ export type VendorExpertiseResponse = {
   userId: string;
   experienceYears: number | null;
   treksLed: number | null;
+  /** Deprecated: names of `regions`. */
+  regionsWorkedIn: string[];
+  regionIds: string[];
+  regions: VendorRegion[];
+};
+
+/** What the repository stores for PATCH /vendor-profile/expertise. */
+export type VendorExpertiseData = {
+  experienceYears: number;
+  treksLed: number;
+  regionIds: string[];
   regionsWorkedIn: string[];
 };
 
@@ -119,6 +138,9 @@ export type CreateUserExperienceInput =
 
 export type UpdateUserExperienceInput =
   z.infer<typeof UpdateUserExperienceSchema>;
+
+/** Stored experience fields; images are already resolved to our upload URLs. */
+export type UserExperienceData = { description: string; imageUrls: string[] };
 
 export type UserExperienceResponse = {
   id: string;
@@ -135,6 +157,17 @@ export type CreateUserCertificationInput =
 export type UpdateUserCertificationInput =
   z.infer<typeof UpdateUserCertificationSchema>;
 
+/** Stored certification fields; the document is resolved to our upload URL. */
+export type UserCertificationData = {
+  documentType?: DocumentType;
+  title?: string;
+  issuingOrganization?: string;
+  certificateNumber?: string;
+  certificateUrl?: string;
+  issuedAt?: Date;
+  expiresAt?: Date;
+};
+
 export type UserCertificationResponse = {
   id: string;
   userId: string;
@@ -144,6 +177,8 @@ export type UserCertificationResponse = {
   certificateNumber: string | null;
   certificateUrl: string;
   issuedAt: Date | null;
+  /** UTC year of issuedAt. */
+  issueYear: number | null;
   expiresAt: Date | null;
   verificationStatus: VerificationStatus;
   createdAt: Date;

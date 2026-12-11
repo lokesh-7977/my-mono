@@ -144,3 +144,13 @@ export const updateLocationContent = async (
     data,
   });
 };
+
+/** Locations of one type whose name matches one of `names`, ignoring case. */
+export const findLocationsByNames = (names: string[], type: "STATE") =>
+  prisma.location.findMany({
+    where: {
+      type,
+      OR: names.map((name) => ({ name: { equals: name, mode: "insensitive" as const } })),
+    },
+    select: { id: true, name: true, type: true },
+  });

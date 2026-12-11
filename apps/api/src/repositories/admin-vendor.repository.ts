@@ -1,6 +1,7 @@
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { prisma } from "../utils/prisma.js";
 import type {
+  StoredVendorApplication,
   PendingVendorApplicationResponse,
   RejectVendorApplicationInput,
   VendorApplicationDetailsResponse,
@@ -38,7 +39,7 @@ export const getPendingVendorApplications = async (query: TableQuery): Promise<
 
 export const getVendorApplicationByUserId = async (
   userId: string,
-): Promise<VendorApplicationDetailsResponse | null> => {
+): Promise<StoredVendorApplication | null> => {
   return prisma.vendorProfile.findUnique({
     where: {
       userId,
@@ -50,6 +51,7 @@ export const getVendorApplicationByUserId = async (
       experienceYears: true,
       treksLed: true,
       regionsWorkedIn: true,
+      regionIds: true,
       isAgeEligible: true,
       hasRequiredExperience: true,
       hasFirstAidCertification: true,
@@ -65,6 +67,8 @@ export const getVendorApplicationByUserId = async (
           phone: true,
           avatarUrl: true,
           address: true,
+          permanentSameAsCurrent: true,
+          permanentAddress: true,
           city: true,
           state: true,
           country: true,

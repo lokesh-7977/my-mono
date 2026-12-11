@@ -1,5 +1,5 @@
 import type { MediaPurpose } from "@mono/database";
-import { findMediaByUrls } from "../repositories/upload.repository.js";
+import { findMediaByIds, findMediaByUrls } from "../repositories/upload.repository.js";
 import { CustomError } from "../utils/custom-error.js";
 
 /**
@@ -42,4 +42,57 @@ export const assertOwnUploads = async (
       400,
     );
   }
+};
+
+/**
+ * Admin access checklist §8 (recommended fix): image fields may be sent as
+ * media ids from /api/upload. Each id must be a confirmed (UPLOADED) upload of
+ * the caller for the field's purpose; the returned URLs, in the order of
+ * `ids`, come from our own Media rows, never from the client.
+ */
+export const resolveOwnMediaUrls = async (
+  userId: string,
+  ids: string[],
+  purpose: MediaPurpose,
+): Promise<string[]> => {
+  if (ids.length === 0) {
+    return [];
+  }
+
+  const media = new Map((await findMediaByIds([...new Set(ids)])).map((row) => [row.id, row]));
+  const invalid = ids.filter((id) => {
+    const row = media.get(id);
+    return !row || row.ownerId !== userId || row.purpose !== purpose || row.status !== "UPLOADED";
+  });
+
+  if (invalid.length > 0) {
+    throw new CustomError(
+      `Upload not found, not confirmed, or not uploaded as ${purpose}: ${invalid.join(", ")}`,
+      400,
+    );
+  }
+
+  return ids.map((id) => media.get(id)!.url);
+};
+
+/**
+ * One image field sent either as URLs (transition) or as media ids. Returns
+ * the URLs to store, checked either way; undefined when neither was sent.
+ */
+export const resolveImageField = async (
+  userId: string,
+  field: { urls?: Array<string | null | undefined>; mediaIds?: string[] },
+  purpose: MediaPurpose,
+  alreadyStored: Iterable<string | null | undefined> = [],
+): Promise<string[] | undefined> => {
+  if (field.mediaIds !== undefined) {
+    return resolveOwnMediaUrls(userId, field.mediaIds, purpose);
+  }
+
+  if (field.urls !== undefined) {
+    await assertOwnUploads(userId, field.urls, purpose, alreadyStored);
+    return field.urls.filter((url): url is string => Boolean(url));
+  }
+
+  return undefined;
 };

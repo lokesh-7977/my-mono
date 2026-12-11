@@ -46,3 +46,12 @@ export const MediaIdParamSchema = z.object({
       example: "0193a8f2-6c1e-7b3a-9f10-1f2e3d4c5b6a",
     }),
 });
+
+/** A media id from POST /api/upload, sent instead of its URL (admin access checklist §8). */
+export const MediaIdSchema = z.string().trim().min(1).openapi({
+  description: "Id of a confirmed upload of the caller (POST /api/upload, then /confirm).",
+  example: "0199a0c2-6b33-71ee-a28b-993a58ba431c",
+});
+
+/** For refinements: a URL field and its media id field must not both be sent. */
+export const bothSent = (a: unknown, b: unknown) => a !== undefined && b !== undefined;
