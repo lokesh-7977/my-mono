@@ -12,20 +12,3 @@ export const STEP_LABELS: Record<Step, string> = {
   INCLUSIONS: "Inclusions",
   SUCCESS: "Success",
 };
-
-/** Inclusions still keeps its values in the wizard until it saves to the API (its own slice). Basics and Itinerary save to the draft. */
-export type PackageDetails = {
-  inclusions: { item: string; status: "yes" | "no" }[];
-  pricing: string;
-  group_size: string;
-  fitness_description: string;
-  requirements: string[];
-};
-
-export const EMPTY_PACKAGE_DETAILS: PackageDetails = {
-  inclusions: [],
-  pricing: "",
-  group_size: "",
-  fitness_description: "",
-  requirements: [],
-};
