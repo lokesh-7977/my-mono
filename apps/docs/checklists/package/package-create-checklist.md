@@ -44,6 +44,7 @@ The itinerary is stored as days: `PackageItineraryDay.dayNumber` (unique per pac
 - [ ] Duration: accept the trek's duration in **hours** (`durationHours Int?` on `Package`, set on `PATCH /basics`) for single-day treks, keeping `durationDays` for multi-day ones, so lists and filters stay structured (filters by days treat single-day treks as 1 day).
 - [ ] Itinerary items for single-day treks: an order and a time of day instead of a day number, for example `sequence Int` + `time String` ("06:00"), with `dayNumber` only for multi-day treks. Either one model with both kinds (`type: DAY | STOP`) or a package-level flag (`itineraryType: MULTI_DAY | SINGLE_DAY`) that decides which fields are required.
 - [ ] Decide how the public package page and the cards show duration for single-day treks ("6 hours" instead of "1 day").
+- [ ] **Flag master trek routes as single-day or multi-day** (details and staff route editor: [`../master-trek/master-trek-routes-checklist.md`](../master-trek/master-trek-routes-checklist.md)). `TrekRoute` has no such field today, so neither the route template nor the admin can tell which kind of itinerary a route describes. Add it to the route (for example `itineraryType: MULTI_DAY | SINGLE_DAY`, set by staff when creating the route), return it from `GET /{id}/routes` and `GET /{id}/itinerary/{routeId}`, and store single-day template stops with a time instead of a day number (same model as the package's items above). The admin's itinerary editor will use it as the **default** for its Multi Day / Single Day switch. The vendor can still change it (decided 2026-12-11): a vendor may know a faster line that does a usually multi-day route in one day, so the package's own type (§4 above) is what's stored, not the route's.
 
 ## 5. The route template is optional
 
@@ -60,7 +61,7 @@ Today `POST /{id}/itinerary` **requires** `routeId` (`CreatePackageItinerarySche
 
 - [x] **One photo per itinerary item.** The admin sends `imageUrls: [url]`; the API already takes an array.
 - [x] **Distance and altitude as numbers** (`distanceKm`, `altitude` in metres), as the API already expects.
-- [x] **Start and end location optional**, as the API already has them.
+- [ ] **Optional day fields are required by the API.** `PackageItineraryDaySchema` (used by `POST /{id}/itinerary` and `POST /{id}/itinerary/day`) requires every field: `startLocation`, `endLocation`, `duration` (strings), `distanceKm` and `altitude` (positive numbers), `imageUrls`. The database columns are optional. Make `startLocation`, `endLocation` and `duration` optional (decided: start and end are optional), and decide whether `distanceKm` and `altitude` are required per day. Until then the admin sends `""` for blank text fields and requires distance and altitude on every day.
 - [ ] Altitude unit: confirm metres (the admin shows feet on trek cards and converts).
 
 ## 7. Admins
