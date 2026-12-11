@@ -11,9 +11,10 @@ import {
   getPackageRoutes,
   getRouteTemplate,
   updatePackageBasics,
+  updatePackageInclusions,
   updatePackageItineraryDay,
 } from "./package.api";
-import type { ItineraryDayInput, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput } from "./package.types";
+import type { ItineraryDayInput, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 import { packageEndpoints } from "./package.endpoints";
 
 /** Who the vendor can create packages as, and the hardest trek each may offer. Changes rarely: cached for 5 minutes. */
@@ -136,5 +137,15 @@ export function useSaveItinerary(id: string) {
         store((current) => ({ ...current, days: [...current.days, day] }));
       }
     },
+  });
+}
+
+/** PATCH /api/package/{id}/inclusions. The saved lists are merged into the cached draft. */
+export function useUpdatePackageInclusions(id: string) {
+  const { getAccessToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation<Partial<PackageDraft>, Error, UpdatePackageInclusionsInput>({
+    mutationFn: async (input) => updatePackageInclusions(id, input, await getAccessToken()),
+    onSuccess: (saved) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, ...saved } : current)),
   });
 }

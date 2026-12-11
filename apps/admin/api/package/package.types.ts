@@ -34,7 +34,22 @@ export interface PackageDraft {
   durationDays: number | null;
   distanceKm: number | null;
   galleryImages?: string[];
+  /** Set by PATCH /inclusions (absent until then in this visit). */
+  inclusions?: string[];
+  exclusions?: string[];
+  packingList?: string[];
+  highlights?: string[];
+  fitnessAndExperienceRequirement?: string | null;
   status: PackageStatus;
+}
+
+/** Body of PATCH /api/package/{id}/inclusions (any subset; arrays replace the stored lists). */
+export interface UpdatePackageInclusionsInput {
+  inclusions?: string[];
+  exclusions?: string[];
+  packingList?: string[];
+  highlights?: string[];
+  fitnessAndExperienceRequirement?: string;
 }
 
 /** One of the master trek's routes (GET /api/package/{id}/routes): a template the vendor can start from. */

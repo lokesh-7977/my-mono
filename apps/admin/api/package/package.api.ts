@@ -1,6 +1,6 @@
 import { apiRequest, apiRequestPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { ItineraryDay, ItineraryDayInput, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput } from "./package.types";
+import type { ItineraryDay, ItineraryDayInput, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -47,4 +47,9 @@ export async function updatePackageItineraryDay(id: string, dayId: string, input
 
 export async function deletePackageItineraryDay(id: string, dayId: string, accessToken: string): Promise<void> {
   await apiRequest<unknown>({ url: packageEndpoints.itineraryDay(id, dayId).endpoint, method: "DELETE", headers: auth(accessToken) });
+}
+
+/** Save the Inclusions step (owner only). Returns the saved lists. */
+export async function updatePackageInclusions(id: string, input: UpdatePackageInclusionsInput, accessToken: string): Promise<Partial<PackageDraft>> {
+  return apiRequest<Partial<PackageDraft>>({ url: packageEndpoints.inclusions(id).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
 }
