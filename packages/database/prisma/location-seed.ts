@@ -8,6 +8,7 @@ import {
   LocationType,
 } from "../src/generated/prisma/client.js";
 import { assignLocationSlugs } from "../../../apps/api/src/utils/location-slug.js";
+import { computeAncestry, type Ancestry } from "../../../apps/api/src/utils/location-ancestry.js";
 
 const prisma = new PrismaClient();
 
@@ -23,7 +24,11 @@ type LocationRow = {
 
 const BATCH_SIZE = 100;
 
-async function processBatch(rows: LocationRow[], slugs: Map<string, string>) {
+async function processBatch(
+  rows: LocationRow[],
+  slugs: Map<string, string>,
+  ancestry: Map<string, Ancestry>,
+) {
   await Promise.all(
     rows.map((row) =>
       prisma.location.upsert({
@@ -36,6 +41,7 @@ async function processBatch(rows: LocationRow[], slugs: Map<string, string>) {
           sourceCode: row.source_code,
           localBodyType: row.local_body_type || null,
           parentId: row.parent_key || null,
+          ...ancestry.get(row.location_key),
         },
         // Only new rows get a slug; existing ones keep theirs. The unique index
         // on slug allows at most one location without one.
@@ -47,6 +53,7 @@ async function processBatch(rows: LocationRow[], slugs: Map<string, string>) {
           sourceCode: row.source_code,
           localBodyType: row.local_body_type || null,
           parentId: row.parent_key || null,
+          ...ancestry.get(row.location_key),
         },
       })
     )
@@ -92,6 +99,11 @@ async function main() {
     })),
     new Set(existing.flatMap((location) => (location.slug ? [location.slug] : []))),
   );
+  // Ancestor paths (location-lookup-checklist.md §5): parents come first in
+  // the CSV hierarchy, so every chain resolves inside validRows.
+  const ancestry = computeAncestry(
+    validRows.map((row) => ({ id: row.location_key, parentId: row.parent_key || null })),
+  );
   console.log(
     `New locations: ${validRows.filter((row) => !existingIds.has(row.location_key)).length}`,
   );
@@ -116,7 +128,7 @@ async function main() {
     for (let i = 0; i < typeRows.length; i += BATCH_SIZE) {
       const batch = typeRows.slice(i, i + BATCH_SIZE);
 
-      await processBatch(batch, slugs);
+      await processBatch(batch, slugs, ancestry);
 
       totalProcessed += batch.length;
 

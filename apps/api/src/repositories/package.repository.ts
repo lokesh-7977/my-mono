@@ -1386,6 +1386,22 @@ export const findPublicPackagesByLocationIds = async (
 export const findLocationAndDescendantIds = async (
   locationId: string,
 ): Promise<string[]> => {
+  // Backfilled locations: one indexed query on ancestorIds
+  // (location-lookup-checklist.md §5); otherwise walk down level by level.
+  const root = await prisma.location.findUnique({
+    where: { id: locationId },
+    select: { depth: true },
+  });
+
+  if (root?.depth != null) {
+    const descendants = await prisma.location.findMany({
+      where: { ancestorIds: { has: locationId } },
+      select: { id: true },
+    });
+
+    return [locationId, ...descendants.map((location) => location.id)];
+  }
+
   const locationIds = new Set([locationId]);
   let currentLevelIds: string[] = [locationId];
 

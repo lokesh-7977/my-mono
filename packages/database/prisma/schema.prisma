@@ -478,6 +478,14 @@ model Location {
 
   parentId String?
 
+  // Array-of-ancestors pattern: ids from the root down to the parent (not
+  // itself), and depth = ancestorIds.length (null = not backfilled yet, so
+  // readers fall back to walking parentId). Maintained by the API
+  // (apps/api/src/utils/location-ancestry.ts); backfill with
+  // `pnpm --filter api backfill:location-ancestors`.
+  ancestorIds String[] @default([])
+  depth       Int?
+
   // Page content (see apps/docs/checklists/location). All optional: most rows are
   // only hierarchy nodes and never get a written page.
   slug          String?               @unique
@@ -509,6 +517,7 @@ model Location {
   updatedAt DateTime @updatedAt
 
   @@index([parentId, name])
+  @@index([ancestorIds])
 }
 
 model Review {

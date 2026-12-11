@@ -74,6 +74,28 @@ describe("resolveLocationAncestors", () => {
     expect(await resolveLocationAncestors("NOPE")).toEqual([]);
   });
 
+  it("reads a backfilled chain from ancestorIds in one query", async () => {
+    byId.set("MANALI", { id: "MANALI", name: "Manali", type: "URBAN_LOCAL_BODY", parentId: "KULLU", slug: "manali", ancestorIds: ["IN", "HP", "KULLU"], depth: 3 } as Row);
+    vi.mocked(Repo.findPickerParents).mockImplementation(async (ids: string[]) => ids.map((id) => byId.get(id)!) as never);
+
+    const chain = await resolveLocationAncestors("MANALI");
+
+    expect(chain.map((c) => c.id)).toEqual(["IN", "HP", "KULLU", "MANALI"]);
+    expect(Repo.findPickerParents).toHaveBeenCalledTimes(1);
+    expect(Repo.findLocationByIdRepo).toHaveBeenCalledTimes(1);
+    byId.delete("MANALI");
+  });
+
+  it("falls back to walking parentId when a stored ancestor is missing", async () => {
+    byId.set("MANALI", { id: "MANALI", name: "Manali", type: "URBAN_LOCAL_BODY", parentId: "KULLU", ancestorIds: ["IN", "GONE"], depth: 2 } as Row);
+    vi.mocked(Repo.findPickerParents).mockResolvedValue([byId.get("IN")!] as never);
+
+    const chain = await resolveLocationAncestors("MANALI");
+
+    expect(chain.map((c) => c.id)).toEqual(["IN", "HP", "KULLU", "MANALI"]);
+    byId.delete("MANALI");
+  });
+
   it("stops on a parent cycle instead of looping forever", async () => {
     byId.set("A", { id: "A", name: "A", type: "STATE", parentId: "B" });
     byId.set("B", { id: "B", name: "B", type: "STATE", parentId: "A" });

@@ -167,6 +167,30 @@ export const resolveLocationAncestors = async (
   const seen = new Set<string>();
   let nextId = locationId ?? null;
 
+  // Backfilled rows carry their ancestors: one query for the whole chain
+  // (location-lookup-checklist.md §5). Falls back to the walk below when the
+  // row is not backfilled or an ancestor is missing.
+  if (nextId) {
+    const self = (await findLocationByIdRepo(nextId)) as (LocationNode & { ancestorIds?: string[]; depth?: number | null }) | null;
+
+    if (!self) {
+      return [];
+    }
+
+    const toAncestor = (node: { id: string; name: string; type: string; slug?: string | null }): LocationAncestor => ({
+      id: node.id, name: node.name, type: node.type as LocationAncestor["type"], slug: node.slug ?? null,
+    });
+
+    if (self.depth != null && self.ancestorIds) {
+      const ids = self.ancestorIds;
+      const byId = new Map((ids.length ? await findPickerParents(ids) : []).map((node) => [node.id, node]));
+
+      if (ids.every((id) => byId.has(id))) {
+        return [...ids.map((id) => toAncestor(byId.get(id)!)), toAncestor(self)];
+      }
+    }
+  }
+
   while (nextId && !seen.has(nextId) && chain.length < MAX_ANCESTOR_DEPTH) {
     seen.add(nextId);
 
