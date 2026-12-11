@@ -1,6 +1,6 @@
-import { apiRequest } from "../service/api-handler";
+import { apiRequest, apiRequestPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { PackageCreationContext, PackageDraft, UpdatePackageBasicsInput } from "./package.types";
+import type { ItineraryDay, ItineraryDayInput, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -15,4 +15,36 @@ export async function createPackage(masterTrekId: string, accessToken: string): 
 /** Save the Basics step (owner only). */
 export async function updatePackageBasics(id: string, input: UpdatePackageBasicsInput, accessToken: string): Promise<PackageDraft> {
   return apiRequest<PackageDraft>({ url: packageEndpoints.basics(id).endpoint, method: "PATCH", data: input, headers: { Authorization: `Bearer ${accessToken}` } });
+}
+
+const auth = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
+
+/** The package's master trek routes (first page, max 20: treks have a handful). */
+export async function getPackageRoutes(id: string, accessToken: string): Promise<PackageRoute[]> {
+  const page = await apiRequestPage<PackageRoute>({ url: packageEndpoints.routes(id).endpoint, params: { limit: 20 }, headers: auth(accessToken) });
+  return page.items;
+}
+
+/** A route's template days, to prefill the package's itinerary. */
+export async function getRouteTemplate(id: string, routeId: string, accessToken: string): Promise<RouteTemplate> {
+  return apiRequest<RouteTemplate>({ url: packageEndpoints.routeTemplate(id, routeId).endpoint, headers: auth(accessToken) });
+}
+
+/** Create the package's itinerary (once; 409 after) from a route template and the vendor's days. */
+export async function createPackageItinerary(id: string, input: { routeId: string; days: ItineraryDayInput[] }, accessToken: string) {
+  return apiRequest<{ packageId: string; routeId: string; days: Array<ItineraryDay & { id: string }> }>({
+    url: packageEndpoints.itinerary(id).endpoint, method: "POST", data: input, headers: auth(accessToken),
+  });
+}
+
+export async function addPackageItineraryDay(id: string, input: ItineraryDayInput, accessToken: string) {
+  return apiRequest<ItineraryDay & { id: string }>({ url: packageEndpoints.addItineraryDay(id).endpoint, method: "POST", data: input, headers: auth(accessToken) });
+}
+
+export async function updatePackageItineraryDay(id: string, dayId: string, input: Partial<ItineraryDayInput>, accessToken: string) {
+  return apiRequest<ItineraryDay & { id: string }>({ url: packageEndpoints.itineraryDay(id, dayId).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
+}
+
+export async function deletePackageItineraryDay(id: string, dayId: string, accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: packageEndpoints.itineraryDay(id, dayId).endpoint, method: "DELETE", headers: auth(accessToken) });
 }
