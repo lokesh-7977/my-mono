@@ -12,6 +12,10 @@
  * - Keeps 14 real LGD Location rows (India > HP/Uttarakhand > districts >
  *   towns), deletes every other Location, and writes legacy page content,
  *   coordinates, hero images and clean slugs onto the kept rows.
+ * - Upserts all 36 states and union territories under India from the LGD CSV
+ *   (packages/database/prisma/data), so pickers list every region; pass
+ *   --with-districts to add each state's districts too. Then recomputes
+ *   Location.ancestorIds/depth.
  * - Deletes every master trek, route, FAQ, package, schedule and enquiry
  *   (bookings, payments and reviews too, if any exist), then creates 12
  *   master treks and 20 packages run by the four seed vendors.
@@ -23,12 +27,16 @@ import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
 import { uuidv7 } from "uuidv7";
-import { PrismaClient } from "@mono/database";
+import { PrismaClient, type DocumentType, type LocationType } from "@mono/database";
+import { assignLocationSlugs } from "../utils/location-slug.js";
+import { recomputeLocationAncestry } from "./backfill-location-ancestors.js";
 
 const dryRun = process.argv.includes("--dry-run");
+const withDistricts = process.argv.includes("--with-districts");
 const prisma = new PrismaClient();
 
 const DOCS = path.resolve(process.cwd(), "../docs");
+const LGD_CSV = path.resolve(process.cwd(), "../../packages/database/prisma/data/locations_lgd_india.csv");
 const IMAGE_BASE = "https://images.scoutripper.com/";
 
 // ---------------------------------------------------------------- CSV
@@ -213,29 +221,32 @@ function firstSaturdayAfter(minDaysAhead: number) {
  * certifications and platform badges (both show as chips). Ratings and the
  * quote come from reviews, which need bookings, so they are not seeded here.
  */
-const GUIDE_CREDENTIALS: Record<VendorKey, { experienceYears: number; bio: string; certifications: [string, string][]; badges: string[] }> = {
+/** [title, issuing organization, documentType]; titles follow REQUIRED_DOCUMENTS (utils/onboarding-documents.ts). */
+type SeedCertification = [string, string, DocumentType];
+
+const GUIDE_CREDENTIALS: Record<VendorKey, { experienceYears: number; bio: string; certifications: SeedCertification[]; badges: string[] }> = {
   "rishabh-singh": {
     experienceYears: 12,
     bio: "Mountaineer from Manali who has led high-altitude crossings like Hampta Pass and Bhrigu Lake for over a decade. Rishabh keeps groups small, paces every climb for acclimatisation, and is known for calm calls on weather days.",
-    certifications: [["IMF Certified", "Indian Mountaineering Foundation"], ["Wilderness First Responder", "NOLS"]],
+    certifications: [["BMC", "Atal Bihari Vajpayee Institute of Mountaineering", "PROFESSIONAL_CERTIFICATION"], ["Wilderness First Responder", "NOLS", "SAFETY_TRAINING"]],
     badges: ["Eco Certified"],
   },
   "aditi-rao": {
     experienceYears: 8,
     bio: "Trek leader based in Dharamshala who started guiding on the Triund ridge and now runs treks across Himachal and Garhwal. Aditi is a favourite with first-time trekkers for her clear briefings and unhurried pace.",
-    certifications: [["Basic Mountaineering Course", "Nehru Institute of Mountaineering"], ["Wilderness First Aid", "Red Cross"]],
+    certifications: [["BMC", "Nehru Institute of Mountaineering", "PROFESSIONAL_CERTIFICATION"], ["Wilderness First Aid", "Red Cross", "SAFETY_TRAINING"]],
     badges: ["Eco Certified"],
   },
   "karan-mehta": {
     experienceYears: 5,
     bio: "Former outdoor educator who leads weekend and winter treks from Sankri and Dharamshala. Karan focuses on beginner groups, camp-craft and leave-no-trace habits, and plans every batch around the snow line.",
-    certifications: [["Wilderness First Aid", "Red Cross"]],
+    certifications: [["Wilderness First Aid", "Red Cross", "SAFETY_TRAINING"]],
     badges: ["Eco Certified"],
   },
   "priya-nair": {
     experienceYears: 10,
     bio: "HMI-trained mountaineer who specialises in Garhwal's meadow and pass treks, from Valley of Flowers to Har Ki Dun. Priya pairs each route with notes on local flora and village culture along the trail.",
-    certifications: [["IMF Certified", "Indian Mountaineering Foundation"], ["Advanced Mountaineering Course", "Himalayan Mountaineering Institute"]],
+    certifications: [["BMC", "Himalayan Mountaineering Institute", "PROFESSIONAL_CERTIFICATION"], ["AMC", "Himalayan Mountaineering Institute", "PROFESSIONAL_CERTIFICATION"]],
     badges: [],
   },
 };
@@ -256,8 +267,8 @@ export async function seedGuideCredentials(client: PrismaClient = prisma) {
     await client.vendorProfile.update({ where: { userId }, data: { experienceYears: guide.experienceYears, bio: guide.bio } });
     await client.userCertification.deleteMany({ where: { userId } });
     await client.userCertification.createMany({
-      data: guide.certifications.map(([title, issuingOrganization], i) => ({
-        id: uuidv7(), userId, title, issuingOrganization,
+      data: guide.certifications.map(([title, issuingOrganization, documentType], i) => ({
+        id: uuidv7(), userId, title, issuingOrganization, documentType,
         certificateUrl: "https://scoutripper.com/certificates/staging-placeholder.pdf",
         issuedAt: new Date(Date.UTC(2026 - guide.experienceYears + i * 2, 4, 1)),
         verificationStatus: "APPROVED" as const, verifiedAt: new Date(),
@@ -439,12 +450,22 @@ async function main() {
   const legacyTreks = new Map(parseCsv(path.join(DOCS, "treks_rows (1).csv")).map((r) => [r.slug!, r]));
 
   // Prerequisites: the kept LGD rows and the four seed vendors must exist.
-  const keepIds = LOCATIONS.map((l) => l.id);
-  const kept = await prisma.location.findMany({ where: { id: { in: keepIds } }, select: { id: true, parentId: true } });
-  const missing = keepIds.filter((id) => !kept.some((k) => k.id === id));
+  const planIds = LOCATIONS.map((l) => l.id);
+  // Every state/UT (and optionally district) of the LGD hierarchy, so the
+  // region pickers are complete (location-lookup-checklist.md §4).
+  const extraTypes = new Set(withDistricts ? ["STATE", "DISTRICT"] : ["STATE"]);
+  const lgdRows = parseCsv(LGD_CSV).filter((r) => r.parent_status === "OK");
+  const lgdIds = new Set(lgdRows.map((r) => r.location_key));
+  const extraRows = lgdRows.filter((r) => extraTypes.has(r.entity_type!) && !planIds.includes(r.location_key!));
+  const missingParent = extraRows.filter((r) => !planIds.includes(r.parent_key!) && !extraRows.some((x) => x.location_key === r.parent_key));
+  if (missingParent.length) throw new Error(`LGD rows without a kept parent: ${missingParent.map((r) => r.location_key).join(", ")}`);
+  if (!lgdIds.has("COUNTRY:IN")) throw new Error("COUNTRY:IN missing from the LGD CSV");
+  const keepIds = [...planIds, ...extraRows.map((r) => r.location_key!)];
+  const kept = await prisma.location.findMany({ where: { id: { in: planIds } }, select: { id: true, parentId: true } });
+  const missing = planIds.filter((id) => !kept.some((k) => k.id === id));
   if (missing.length) throw new Error(`Location rows not found: ${missing.join(", ")}`);
   for (const k of kept) {
-    if (k.parentId && !keepIds.includes(k.parentId)) throw new Error(`${k.id} has parent ${k.parentId}, which would be deleted`);
+    if (k.parentId && !planIds.includes(k.parentId)) throw new Error(`${k.id} has parent ${k.parentId}, which would be deleted`);
   }
 
   const vendorIds = new Map<VendorKey, string>();
@@ -477,7 +498,24 @@ async function main() {
     locations.push({ id: plan.id, data: await buildLocation(plan, legacy, trekCovers) });
   }
 
+  // Slugs for the added rows; the plan's slugs and any other kept slug stay taken.
+  const takenSlugs = new Set([
+    ...LOCATIONS.map((l) => l.slug),
+    ...(await prisma.location.findMany({ where: { id: { in: keepIds }, slug: { not: null } }, select: { slug: true } })).map((l) => l.slug!),
+  ]);
+  const existingExtra = new Map(
+    (await prisma.location.findMany({ where: { id: { in: extraRows.map((r) => r.location_key!) } }, select: { id: true, slug: true } }))
+      .map((l) => [l.id, l.slug]),
+  );
+  const extraSlugs = assignLocationSlugs(
+    extraRows.filter((r) => !existingExtra.get(r.location_key!)).map((r) => ({
+      id: r.location_key!, name: r.name!, parentId: r.parent_key || null, type: r.entity_type!,
+    })),
+    takenSlugs,
+  );
+
   // ---- report
+  console.log(`\nExtra LGD locations upserted: ${extraRows.length} (${[...extraTypes].join(", ").toLowerCase()})`);
   console.log(`\nLocations kept (${locations.length}):`);
   for (const l of locations) {
     console.log(`  ${l.id.padEnd(13)} /location/${l.data.slug.padEnd(18)} content=${l.data.overview ? "yes" : "no "} hl=${l.data.highlights.length} info=${l.data.generalInfo.length} geo=${l.data.latitude !== null ? "yes" : "no"} hero=${l.data.heroImageUrl ? "yes" : "no"}`);
@@ -527,6 +565,27 @@ async function main() {
   // ---- locations
   for (const l of locations) await prisma.location.update({ where: { id: l.id }, data: l.data as never });
   console.log(`Updated ${locations.length} locations.`);
+
+  // States first, then districts, so a parent always exists before its children.
+  for (const r of [...extraRows].sort((a, b) => (a.entity_type === "STATE" ? 0 : 1) - (b.entity_type === "STATE" ? 0 : 1))) {
+    const fields = {
+      name: r.name!,
+      type: r.entity_type as LocationType,
+      sourceCode: r.source_code!,
+      localBodyType: r.local_body_type || null,
+      parentId: r.parent_key || null,
+    };
+    const slug = extraSlugs.get(r.location_key!);
+    await prisma.location.upsert({
+      where: { id: r.location_key! },
+      update: { ...fields, ...(slug && { slug }) },
+      create: { id: r.location_key!, ...fields, slug: slug ?? existingExtra.get(r.location_key!) ?? null },
+    });
+  }
+  console.log(`Upserted ${extraRows.length} more LGD locations.`);
+
+  const ancestry = await recomputeLocationAncestry(prisma);
+  console.log(`Location ancestry: ${ancestry.changed} of ${ancestry.total} rows updated.`);
 
   // ---- treks
   for (const t of treks) {
