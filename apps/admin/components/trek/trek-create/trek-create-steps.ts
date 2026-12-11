@@ -1,5 +1,3 @@
-import type { ItineraryItem } from "./itinerary-editor";
-
 /** Steps of the create-package wizard, in order. Select Trek creates the draft; the rest save to it. */
 export const STEPS = ["SELECT_TREK", "BASICS", "ITINERARY", "INCLUSIONS", "SUCCESS"] as const;
 export type Step = (typeof STEPS)[number];
@@ -15,13 +13,8 @@ export const STEP_LABELS: Record<Step, string> = {
   SUCCESS: "Success",
 };
 
-/**
- * Itinerary and Inclusions still keep their values in the wizard until they save to the API
- * (their own refactor slices). Basics saves to the draft.
- */
+/** Inclusions still keeps its values in the wizard until it saves to the API (its own slice). Basics and Itinerary save to the draft. */
 export type PackageDetails = {
-  itinerary: ItineraryItem[];
-  isMultiDayActivity: boolean;
   inclusions: { item: string; status: "yes" | "no" }[];
   pricing: string;
   group_size: string;
@@ -30,8 +23,6 @@ export type PackageDetails = {
 };
 
 export const EMPTY_PACKAGE_DETAILS: PackageDetails = {
-  itinerary: [],
-  isMultiDayActivity: true,
   inclusions: [],
   pricing: "",
   group_size: "",
