@@ -894,8 +894,12 @@ export const findVendorPackages = async (
 ) => {
   const direction = query.sortBy === "oldest" ? "asc" : "desc";
 
+  // Account scope (team-accounts-checklist.md §2): a team's packages, or the
+  // caller's personal ones (teamId null or unset).
   const where = {
-    createdByUserId: userId,
+    ...(query.teamId
+      ? { teamId: query.teamId }
+      : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] }),
 
     ...(query.status && {
       status: query.status,

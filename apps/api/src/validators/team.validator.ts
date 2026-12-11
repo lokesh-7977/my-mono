@@ -26,26 +26,29 @@ export const CreateTeamSchema = z.object({
       example: "https://example.com/team-logo.jpg",
     }),
 
-  city: z
+  // A location id, not free-text city / state / country (location-lookup-checklist.md §3);
+  // the names are derived from it.
+  locationId: z
     .string()
+    .trim()
+    .min(1, "Location ID cannot be empty")
     .optional()
     .openapi({
-      example: "Dehradun",
+      description: "Team base from /api/location (a state, district or town). city, state and country are derived from it.",
+      example: "STATE:5",
     }),
+});
 
-  state: z
-    .string()
-    .optional()
-    .openapi({
-      example: "Uttarakhand",
-    }),
+export const TeamMemberParamSchema = z.object({
+  teamId: z.string().min(1).openapi({ param: { name: "teamId", in: "path" }, example: "01a0c26b-3311-71ee-a28b-993a58ba431c" }),
+  userId: z.string().min(1).openapi({ param: { name: "userId", in: "path" }, example: "01a0c26b-3311-71ee-a28b-993a58ba4999" }),
+});
 
-  country: z
-    .string()
-    .optional()
-    .openapi({
-      example: "India",
-    }),
+export const TransferTeamOwnershipSchema = z.object({
+  userId: z.string().min(1).openapi({
+    description: "An active member of the team who becomes its owner.",
+    example: "01a0c26b-3311-71ee-a28b-993a58ba4999",
+  }),
 });
 
 

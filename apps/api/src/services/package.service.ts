@@ -66,7 +66,10 @@ import {
 } from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
-import { findTeamMember } from "../repositories/team.repository.js";
+import { findTeamLevelMemberTypes, findTeamMember } from "../repositories/team.repository.js";
+import { findById as findUser } from "../repositories/auth.repository.js";
+
+const findUserRole = async (userId: string) => (await findUser(userId))?.role ?? null;
 
 /** Gallery photos a package needs before it can be published. */
 export const MIN_GALLERY_IMAGES = 5;
@@ -1246,6 +1249,22 @@ export const publishPackageService = async (
     );
   }
 
+  // A team package needs the team to still reach the trek's level
+  // (team-accounts-checklist.md §1); members may have left since the draft.
+  if (existingPackage.teamId && (await findUserRole(userId)) !== "ADMIN") {
+    const trek = await findMasterTrekById(existingPackage.masterTrekId);
+    const level = teamMaxDifficulty(await findTeamLevelMemberTypes(existingPackage.teamId));
+
+    if (trek?.difficulty && (!level || !reaches(level.maxDifficulty, trek.difficulty))) {
+      throw new CustomError(
+        level
+          ? `This team can publish packages up to ${level.maxDifficulty} difficulty`
+          : "This team has no approved trek-role member",
+        403,
+      );
+    }
+  }
+
   // No departure is needed: a published package without one can be found
   // and enquired about, and becomes bookable once a departure opens
   // (package-create-checklist.md Â§7).
@@ -1307,6 +1326,14 @@ export const getMyActivitiesService = async (
   userId: string,
   query: GetMyActivitiesQuery,
 ): Promise<GetMyActivitiesResponse> => {
+  if (query.teamId) {
+    const member = await findTeamMember(query.teamId, userId);
+
+    if (member?.status !== "ACTIVE") {
+      throw new CustomError("You are not an active member of this team", 403);
+    }
+  }
+
   const { packages, total } =
     await findVendorPackages(userId, query);
 

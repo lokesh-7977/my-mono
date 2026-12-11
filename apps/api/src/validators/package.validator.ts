@@ -543,6 +543,15 @@ export const BulkCancelPackageSchedulesSchema = z.object({
 
 export const GetMyActivitiesQuerySchema = TableQuerySchema.extend({
 
+  teamId: z
+    .string()
+    .min(1)
+    .optional()
+    .openapi({
+      description: "Team account: that team's packages (caller must be an active member). Without it: the caller's personal packages only (no team).",
+      example: "01a0c26b-3311-71ee-a28b-993a58ba431c",
+    }),
+
   status: z
     .enum(["DRAFT", "PUBLISHED", "INACTIVE", "CANCELLED"])
     .optional()

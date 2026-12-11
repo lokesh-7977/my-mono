@@ -1,8 +1,8 @@
 import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { acceptTeamInvitationController, createTeam, getMyTeamInvitationsController, getTeamBookingsController, getTeamDashboardController, getTeamDetailsController, getTeamMembersController, getTeamPublicProfileController, inviteTeamVendorController, inviteVendorOnboardingController, rejectTeamInvitationController, searchTeamVendorsController, updateTeamController } from "../controllers/team.controller.js";
+import { acceptTeamInvitationController, createTeam, getMyTeamInvitationsController, getTeamBookingsController, getTeamDashboardController, getTeamDetailsController, getTeamMembersController, getTeamPublicProfileController, inviteTeamVendorController, inviteVendorOnboardingController, rejectTeamInvitationController, searchTeamVendorsController, updateTeamController, getMyTeamsController, leaveTeamController, removeTeamMemberController, transferTeamOwnershipController } from "../controllers/team.controller.js";
 import { authMiddleware, requireRole } from "../middlewares/auth.middleware.js";
-import { CreateTeamSchema, InviteTeamVendorSchema, InviteVendorOnboardingSchema, SearchTeamVendorQuerySchema, TeamBookingsQuerySchema, TeamDashboardParamsSchema, TeamIdParamSchema, TeamInvitationParamSchema, UpdateTeamSchema } from "../validators/team.validator.js";
+import { CreateTeamSchema, InviteTeamVendorSchema, InviteVendorOnboardingSchema, SearchTeamVendorQuerySchema, TeamBookingsQuerySchema, TeamDashboardParamsSchema, TeamIdParamSchema, TeamInvitationParamSchema, UpdateTeamSchema, TeamMemberParamSchema, TransferTeamOwnershipSchema } from "../validators/team.validator.js";
 
 export const teamRoutes = new OpenAPIHono();
 
@@ -20,6 +20,91 @@ const SuccessSchema = z
     data: z.any().optional(),
   })
   .openapi("TeamSuccessResponse");
+
+const errors = (descriptions: Record<number, string>) =>
+  Object.fromEntries(
+    Object.entries(descriptions).map(([status, description]) => [
+      status,
+      { content: { "application/json": { schema: ErrorSchema } }, description },
+    ]),
+  );
+
+// Registered before /{teamId} so "mine" is not read as a team id.
+teamRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/mine",
+    tags: ["Team"],
+    summary: "My teams (account switcher)",
+    description:
+      "Teams the caller is an active member of, with the caller's role (OWNER / MEMBER) and the team's trek level: maxDifficulty and highestVendorType from its best approved trek-role member (null when it has none).",
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Teams fetched successfully" },
+      ...errors({ 401: "Unauthorized", 403: "Not a vendor", 500: "Failed to fetch your teams" }),
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  getMyTeamsController as any,
+);
+
+teamRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/{teamId}/leave",
+    tags: ["Team"],
+    summary: "Leave a team",
+    description:
+      "The caller's membership becomes LEFT. The owner must hand over ownership first (409). The team's level follows its remaining members; its published packages stay published.",
+    security: [{ bearerAuth: [] }],
+    request: { params: TeamIdParamSchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "You left the team" },
+      ...errors({ 401: "Unauthorized", 403: "Not an active member", 409: "The owner must hand over ownership first", 500: "Failed to leave the team" }),
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  leaveTeamController as any,
+);
+
+teamRoutes.openapi(
+  createRoute({
+    method: "delete",
+    path: "/{teamId}/members/{userId}",
+    tags: ["Team"],
+    summary: "Remove a team member (owner)",
+    description: "The member's membership becomes REMOVED. Owner only; the owner can't remove themselves.",
+    security: [{ bearerAuth: [] }],
+    request: { params: TeamMemberParamSchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Team member removed" },
+      ...errors({ 401: "Unauthorized", 403: "Not the team owner", 404: "Team member not found", 409: "The owner can't remove themselves", 500: "Failed to remove the team member" }),
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  removeTeamMemberController as any,
+);
+
+teamRoutes.openapi(
+  createRoute({
+    method: "post",
+    path: "/{teamId}/transfer-ownership",
+    tags: ["Team"],
+    summary: "Hand over team ownership (owner)",
+    description: "Another active member becomes OWNER; the caller stays in the team as a MEMBER.",
+    security: [{ bearerAuth: [] }],
+    request: {
+      params: TeamIdParamSchema,
+      body: { required: true, content: { "application/json": { schema: TransferTeamOwnershipSchema } } },
+    },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Team ownership handed over" },
+      ...errors({ 400: "The new owner is not an active member", 401: "Unauthorized", 403: "Not the team owner", 409: "Already the owner", 500: "Failed to hand over ownership" }),
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  transferTeamOwnershipController as any,
+);
 
 teamRoutes.openapi(
   createRoute({

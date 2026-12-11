@@ -6,7 +6,12 @@ import type { CreateTeamInput, CreateTeamResponse, MyTeamInvitation, TeamBooking
 import type { TeamInvitation } from "@mono/database";
 
 export const createTeam = async (
-  data: CreateTeamInput,
+  data: Omit<CreateTeamInput, "locationId"> & {
+    locationId?: string;
+    city?: string;
+    state?: string;
+    country?: string;
+  },
   userId: string,
 ): Promise<CreateTeamResponse> => {
   return prisma.$transaction(async (tx) => {
@@ -16,6 +21,7 @@ export const createTeam = async (
         name: data.name,
         description: data.description,
         logoUrl: data.logoUrl,
+        locationId: data.locationId,
         city: data.city,
         state: data.state,
         country: data.country,
@@ -1007,5 +1013,70 @@ export const findTeamAccess = async (
       id: true,
       createdByUserId: true,
     },
+  });
+};
+
+/** Active members who count for a team's trek level: approved vendors. */
+const levelMembersSelect = {
+  where: {
+    status: "ACTIVE" as const,
+    user: {
+      role: "VENDOR" as const,
+      status: "ACTIVE" as const,
+      isDeleted: false,
+      vendorProfile: { is: { verificationStatus: "APPROVED" as const } },
+    },
+  },
+  select: { user: { select: { vendorProfile: { select: { vendorType: true } } } } },
+};
+
+/** Teams the user is an active member of, for the account switcher (team-accounts-checklist.md §3). */
+export const findMyTeams = async (userId: string) => {
+  return prisma.teamMember.findMany({
+    where: { userId, status: "ACTIVE" },
+    orderBy: [{ joinedAt: "asc" }, { id: "asc" }],
+    select: {
+      role: true,
+      joinedAt: true,
+      team: {
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+          members: levelMembersSelect,
+        },
+      },
+    },
+  });
+};
+
+/** Vendor roles of a team's approved active members. */
+export const findTeamLevelMemberTypes = async (teamId: string) => {
+  const members = await prisma.teamMember.findMany({
+    where: { teamId, ...levelMembersSelect.where },
+    select: levelMembersSelect.select,
+  });
+
+  return members.map((member) => member.user.vendorProfile?.vendorType ?? null);
+};
+
+/** Ends a membership: LEFT when the member leaves, REMOVED when the owner removes them. */
+export const endTeamMembership = async (memberId: string, status: "LEFT" | "REMOVED") => {
+  return prisma.teamMember.update({
+    where: { id: memberId },
+    data: { status },
+    select: { id: true, teamId: true, userId: true, role: true, status: true, updatedAt: true },
+  });
+};
+
+/** Makes another active member the owner; the old owner stays a member. */
+export const transferTeamOwnership = async (fromMemberId: string, toMemberId: string) => {
+  return prisma.$transaction(async (tx) => {
+    await tx.teamMember.update({ where: { id: fromMemberId }, data: { role: "MEMBER" } });
+    return tx.teamMember.update({
+      where: { id: toMemberId },
+      data: { role: "OWNER" },
+      select: { id: true, teamId: true, userId: true, role: true, status: true, updatedAt: true },
+    });
   });
 };

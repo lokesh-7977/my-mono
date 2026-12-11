@@ -2,11 +2,15 @@ import { type TableQuery } from "../utils/table-page.js";
 import { sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
+import { resolveLocationAncestors } from "./location.service.js";
+import { namesFromChain } from "./onboarding.service.js";
+import { teamMaxDifficulty } from "../utils/vendor-capability.js";
 
-import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
-import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
+import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, findMyTeams, endTeamMembership, transferTeamOwnership, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
+import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, MyTeam, TeamMembershipChange, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
 import { toRupees } from "../utils/money.js";
+import { logger } from "../utils/logger.js";
 
 export const createTeamService = async (
   userId: string,
@@ -28,7 +32,19 @@ export const createTeamService = async (
     );
   }
 
-  return createTeam(data, userId);
+  let location = {};
+
+  if (data.locationId !== undefined) {
+    const chain = await resolveLocationAncestors(data.locationId);
+
+    if (chain.length === 0) {
+      throw new CustomError("Location not found", 404);
+    }
+
+    location = { locationId: data.locationId, ...namesFromChain(chain) };
+  }
+
+  return createTeam({ ...data, ...location }, userId);
 };
 
 
@@ -590,3 +606,111 @@ export const getTeamBookingsService = async (
 };
 
 
+
+
+/**
+ * GET /api/team/mine: the caller's teams for the account switcher
+ * (team-accounts-checklist.md §3), each with the caller's role and the team's
+ * trek level (null when no approved trek-role member).
+ */
+export const getMyTeamsService = async (userId: string): Promise<MyTeam[]> => {
+  const memberships = await findMyTeams(userId);
+
+  return memberships.map(({ role, joinedAt, team }) => {
+    const level = teamMaxDifficulty(team.members.map((member) => member.user.vendorProfile?.vendorType));
+
+    return {
+      id: team.id,
+      name: team.name,
+      logoUrl: team.logoUrl,
+      role,
+      joinedAt,
+      maxDifficulty: level?.maxDifficulty ?? null,
+      highestVendorType: level?.vendorType ?? null,
+    };
+  });
+};
+
+const requireActiveMembership = async (teamId: string, userId: string) => {
+  const membership = await findTeamMember(teamId, userId);
+
+  if (!membership || membership.status !== "ACTIVE") {
+    throw new CustomError("You are not an active member of this team", 403);
+  }
+
+  return membership;
+};
+
+/**
+ * A member leaves a team (§4). The owner must hand over ownership first.
+ * The team's level follows its remaining members; its published packages
+ * stay published (decided 2026-12-11).
+ */
+export const leaveTeamService = async (userId: string, teamId: string): Promise<TeamMembershipChange> => {
+  const membership = await requireActiveMembership(teamId, userId);
+
+  if (membership.role === "OWNER") {
+    throw new CustomError("Hand over ownership to another member before leaving the team", 409);
+  }
+
+  const result = await endTeamMembership(membership.id, "LEFT");
+  logger.info({ userId, teamId }, "Team member left");
+
+  return result;
+};
+
+/** The owner removes a member (§4). */
+export const removeTeamMemberService = async (
+  userId: string,
+  teamId: string,
+  memberUserId: string,
+): Promise<TeamMembershipChange> => {
+  const owner = await requireActiveMembership(teamId, userId);
+
+  if (owner.role !== "OWNER") {
+    throw new CustomError("Only the team owner can remove members", 403);
+  }
+
+  if (memberUserId === userId) {
+    throw new CustomError("Hand over ownership instead of removing yourself", 409);
+  }
+
+  const member = await findTeamMember(teamId, memberUserId);
+
+  if (!member || member.status !== "ACTIVE") {
+    throw new CustomError("Team member not found", 404);
+  }
+
+  const result = await endTeamMembership(member.id, "REMOVED");
+  logger.info({ userId, teamId, memberUserId }, "Team member removed");
+
+  return result;
+};
+
+/** The owner hands the team to another active member, who becomes OWNER. */
+export const transferTeamOwnershipService = async (
+  userId: string,
+  teamId: string,
+  newOwnerUserId: string,
+): Promise<TeamMembershipChange> => {
+  const owner = await requireActiveMembership(teamId, userId);
+
+  if (owner.role !== "OWNER") {
+    throw new CustomError("Only the team owner can hand over ownership", 403);
+  }
+
+  if (newOwnerUserId === userId) {
+    throw new CustomError("You already own this team", 409);
+  }
+
+  const member = await findTeamMember(teamId, newOwnerUserId);
+
+  if (!member || member.status !== "ACTIVE") {
+    throw new CustomError("The new owner must be an active member of the team", 400);
+  }
+
+  const result = await transferTeamOwnership(owner.id, member.id);
+  logger.info({ userId, teamId, newOwnerUserId }, "Team ownership transferred");
+
+  return result;
+};

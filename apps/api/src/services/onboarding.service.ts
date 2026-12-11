@@ -123,7 +123,7 @@ const toProfileResponse = async (
 };
 
 /** state / city / country names for display, derived from the location chain. */
-const namesFromChain = (chain: LocationAncestor[]) => {
+export const namesFromChain = (chain: LocationAncestor[]) => {
   const byType = (type: string) => chain.find((node) => node.type === type)?.name;
   const self = chain[chain.length - 1]!;
 

@@ -1,5 +1,6 @@
 import type { CreateTeamSchema, InviteTeamVendorSchema, InviteVendorOnboardingSchema, SearchTeamVendorQuerySchema, UpdateTeamSchema } from "../validators/team.validator.js";
 import type z from "zod";
+import type { Difficulty, TeamMemberRole, TeamMemberStatus, VendorType } from "@mono/database";
 
 export type CreateTeamResponse = {
   id: string;
@@ -351,3 +352,26 @@ export type TeamBookingsResponse =
     nextCursor: string | null;
     hasNextPage: boolean;
   };
+
+/** GET /api/team/mine: one of the caller's teams (team-accounts-checklist.md §3). */
+export type MyTeam = {
+  id: string;
+  name: string;
+  logoUrl: string | null;
+  /** The caller's role in the team. */
+  role: TeamMemberRole;
+  joinedAt: Date | null;
+  /** The team's trek level: its best approved trek-role member's; null when none. */
+  maxDifficulty: Difficulty | null;
+  highestVendorType: VendorType | null;
+};
+
+/** A membership after leaving, removal or an ownership change. */
+export type TeamMembershipChange = {
+  id: string;
+  teamId: string;
+  userId: string;
+  role: TeamMemberRole;
+  status: TeamMemberStatus;
+  updatedAt: Date;
+};

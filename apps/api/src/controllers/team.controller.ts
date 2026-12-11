@@ -5,7 +5,7 @@ import * as TeamService from "../services/team.service.js";
 import ApiResponse from "../utils/api-response.js";
 import { CustomError } from "../utils/custom-error.js";
 import { logger } from "../utils/logger.js";
-import { acceptTeamInvitationService, getMyTeamInvitationsService, getTeamBookingsService, getTeamDashboardService, getTeamDetailsService, getTeamMembersService, getTeamPublicProfileService, inviteTeamVendorService, inviteVendorOnboardingService, rejectTeamInvitationService, searchTeamVendorsService, updateTeamService } from "../services/team.service.js";
+import { acceptTeamInvitationService, getMyTeamInvitationsService, getTeamBookingsService, getTeamDashboardService, getTeamDetailsService, getTeamMembersService, getTeamPublicProfileService, inviteTeamVendorService, inviteVendorOnboardingService, rejectTeamInvitationService, searchTeamVendorsService, updateTeamService, getMyTeamsService, leaveTeamService, removeTeamMemberService, transferTeamOwnershipService } from "../services/team.service.js";
 
 export const createTeam = async (
   c: Context,
@@ -596,3 +596,50 @@ export const getTeamBookingsController = async (
     ).send(c);
   }
 };
+
+/** Runs a team action and maps CustomError to its status; anything else is a 500. */
+const teamAction = async (
+  c: Context,
+  failure: string,
+  run: () => Promise<{ message: string; data: unknown }>,
+): Promise<Response> => {
+  try {
+    const { message, data } = await run();
+    return ApiResponse.success(message, data, 200).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ userId: c.get("userId"), error: error.message }, failure);
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ userId: c.get("userId"), error }, failure);
+    return ApiResponse.error(failure, 500).send(c);
+  }
+};
+
+export const getMyTeamsController = (c: Context) =>
+  teamAction(c, "Failed to fetch your teams", async () => ({
+    message: "Teams fetched successfully",
+    data: await getMyTeamsService(c.get("userId")),
+  }));
+
+export const leaveTeamController = (c: Context) =>
+  teamAction(c, "Failed to leave the team", async () => ({
+    message: "You left the team",
+    data: await leaveTeamService(c.get("userId"), c.req.param("teamId")!),
+  }));
+
+export const removeTeamMemberController = (c: Context) =>
+  teamAction(c, "Failed to remove the team member", async () => ({
+    message: "Team member removed",
+    data: await removeTeamMemberService(c.get("userId"), c.req.param("teamId")!, c.req.param("userId")!),
+  }));
+
+export const transferTeamOwnershipController = (c: Context) =>
+  teamAction(c, "Failed to hand over ownership", async () => {
+    const body = c.req.valid("json" as never) as { userId: string };
+    return {
+      message: "Team ownership handed over",
+      data: await transferTeamOwnershipService(c.get("userId"), c.req.param("teamId")!, body.userId),
+    };
+  });
