@@ -52,9 +52,10 @@ export default function TrekSelectStep({ onConfirm }: { onConfirm: (trek: TrekIt
     const isAdmin = useUser().role === "ADMIN";
     const treks = useSelectableMasterTreks(useDebouncedValue(search.trim()), isAdmin);
     const contexts = usePackageCreationContexts({ enabled: !isAdmin });
-    // A vendor may build packages as themselves or for a team (whose best member's role counts),
-    // so their access is the best of those roles.
-    const roles = (contexts.data ?? []).map((context) => (context.type === "INDIVIDUAL" ? context.vendorType : context.highestVendorType) as VendorType);
+    // Access follows the account the vendor is acting as. Packages are the vendor's own for now
+    // (team accounts come later, see apps/docs/context/team/team-accounts.md), so only their own role counts.
+    const own = contexts.data?.find((context) => context.type === "INDIVIDUAL");
+    const roles = own ? [own.vendorType as VendorType] : [];
     const checkingAccess = !isAdmin && contexts.isPending;
     const maxDifficulty = isAdmin ? ADMIN_MAX_DIFFICULTY : maxDifficultyForAny(roles);
     const items = (treks.data?.treks ?? []).map((trek) => toTrekItem(trek, checkingAccess ? undefined : maxDifficulty));
