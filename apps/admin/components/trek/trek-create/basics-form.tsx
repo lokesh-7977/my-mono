@@ -7,6 +7,7 @@ import { LockKeyhole } from "lucide-react";
 import FormInput from "@/components/shared/form-input";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormLabel from "@/components/shared/form-label";
+import FormError from "@/components/shared/form-error";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { FormField } from "@/components/shared/form-field";
 import { ImageUploadGrid } from "@/components/shared/image-upload-grid";
@@ -51,7 +52,7 @@ export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty
     }));
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-8">
+        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-1.5">
             <FormField control={control} name="title">
                 {(field) => <FormInput label="Package Name" placeholder="e.g. Hampta Pass Trek with Rishabh" maxLength={TITLE_MAX} required {...field} />}
             </FormField>
@@ -82,12 +83,14 @@ export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty
             <div className="space-y-2">
                 <FormLabel label="Difficulty Level" />
                 <div className="flex h-13 items-center gap-3 rounded-xl border border-border/60 bg-surface px-4 text-base font-medium">
-                    {getDifficultySVG(difficulty.toLowerCase(), "35px", "35px")}
+                    {getDifficultySVG(difficulty.toLowerCase(), "28px", "28px")}
                     {DIFFICULTY_LABEL[difficulty]}
                     <span className="ml-auto flex items-center gap-1 text-xs text-foreground/60">
                         <LockKeyhole className="size-3.5" /> Set by the trek
                     </span>
                 </div>
+                {/* Not editable, so never an error, but it keeps the same row as the other fields so the spacing matches. */}
+                <FormError />
             </div>
 
             <FormField control={control} name="description">
