@@ -1,7 +1,7 @@
 import { createReview, deleteReview, findBookingForReview, findReviewById, findReviewsByPackageId, findReviewsByTeamId, findReviewsByVendorId, findReviewSummaryByPackageId, findReviewSummaryByTeamId, findReviewSummaryByVendorId, updateReview } from "../repositories/review.repository.js";
 import type { CreateReviewInput, CreateReviewResponse, GetReviewsResponse, ReviewListItem, ReviewPaginationQuery, ReviewSummary, UpdateReviewInput, UpdateReviewResponse } from "../types/review.js";
 import { CustomError } from "../utils/custom-error.js";
-import { assertOwnUploads } from "./media-ownership.service.js";
+import { resolveImageField } from "./media-ownership.service.js";
 import type { UserRole } from "@mono/database";
 
 
@@ -46,7 +46,13 @@ export const createReviewService = async (
   const packageId =
     booking.schedule.package.id;
 
-  await assertOwnUploads(userId, input.imageUrls ?? [], "REVIEW_IMAGE");
+  // Media ids (or URLs during the transition) of the caller's own uploads
+  // (admin-access-checklist.md §8).
+  const imageUrls = await resolveImageField(
+    userId,
+    { urls: input.imageUrls, mediaIds: input.imageMediaIds },
+    "REVIEW_IMAGE",
+  ) ?? [];
 
   return createReview({
     userId,
@@ -62,7 +68,7 @@ export const createReviewService = async (
 
     title: input.title,
     comment: input.comment,
-    imageUrls: input.imageUrls ?? [],
+    imageUrls,
   });
 };
 
@@ -89,13 +95,17 @@ export const updateReviewService = async (
     );
   }
 
-  if (input.imageUrls) {
-    await assertOwnUploads(userId, input.imageUrls, "REVIEW_IMAGE", review.imageUrls);
-  }
+  const { imageMediaIds, ...fields } = input;
+  const imageUrls = await resolveImageField(
+    userId,
+    { urls: input.imageUrls, mediaIds: imageMediaIds },
+    "REVIEW_IMAGE",
+    review.imageUrls,
+  );
 
   return updateReview(
     reviewId,
-    input,
+    { ...fields, ...(imageUrls !== undefined && { imageUrls }) },
   );
 };
 

@@ -65,6 +65,10 @@ export const UpdateLocationContentSchema = z.object({
     example: "https://images.scoutripper.com/locations/himachal-pradesh.jpg",
   }),
 
+  heroImageMediaId: z.string().trim().min(1).optional().openapi({
+    description: "Media id of a confirmed TREK_COVER (or TREK_GALLERY) upload by staff (admin-access-checklist.md §8). Used instead of heroImageUrl when sent.",
+  }),
+
   overview: z.string().trim().max(10000).nullable().optional().openapi({
     description: "Plain text. Separate paragraphs with a blank line.",
     example: "Himachal Pradesh sits in the western Himalaya...\n\nBest months are May to October.",

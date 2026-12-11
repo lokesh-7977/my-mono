@@ -1,5 +1,6 @@
 import { TableQuerySchema } from "../utils/table-page.js";
 import z from "zod";
+import { MediaIdSchema, bothSent } from "./upload.validator.js";
 
 
 export const ReviewPaginationQuerySchema = TableQuerySchema.extend({
@@ -85,12 +86,25 @@ export const CreateReviewSchema = z
       .array(z.string().url())
       .max(5)
       .optional()
-      .default([])
       .openapi({
+        description: "Deprecated: send imageMediaIds.",
         example: [
           "https://example.com/review-1.jpg",
         ],
       }),
+
+    imageMediaIds: z
+      .array(MediaIdSchema)
+      .max(5)
+      .optional()
+      .openapi({
+        description: "Up to 5 media ids of the caller's confirmed REVIEW_IMAGE uploads. Use instead of imageUrls.",
+      }),
+  })
+  .superRefine((data, ctx) => {
+    if (bothSent(data.imageUrls, data.imageMediaIds)) {
+      ctx.addIssue({ code: "custom", path: ["imageMediaIds"], message: "Send imageMediaIds or imageUrls, not both" });
+    }
   })
   .openapi("CreateReview");
 
@@ -163,6 +177,15 @@ export const UpdateReviewSchema = z
       .array(z.string().url())
       .max(5)
       .optional(),
+
+    imageMediaIds: z
+      .array(MediaIdSchema)
+      .max(5)
+      .optional(),
+  })
+  .refine((data) => !bothSent(data.imageUrls, data.imageMediaIds), {
+    message: "Send imageMediaIds or imageUrls, not both",
+    path: ["imageMediaIds"],
   })
   .refine(
     (data) =>

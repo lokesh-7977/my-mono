@@ -98,10 +98,12 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
         "name", "shortDescription", "description", "difficulty", "durationDays", "maxAltitude",
         "distanceKm", "distinctRoutes", "locationId", "latitude", "longitude", "bestSeason",
         "beginnerFriendly", "overview", "howToReach", "fitnessInfo", "safetyInfo", "permitInfo",
-        "sustainabilityInfo", "coverImageUrl", "galleryImages", "status", "activities", "routes",
+        "sustainabilityInfo", "status", "activities", "routes",
         "faqs",
       ),
-      ...opt("tagline", "videoUrl"),
+      // Cover and gallery as URLs or staff media ids (admin-access-checklist.md §8);
+      // a cover is required on create by the service.
+      ...opt("tagline", "videoUrl", "coverImageUrl", "coverImageMediaId", "galleryImages", "galleryMediaIds"),
     ],
   ],
 ];

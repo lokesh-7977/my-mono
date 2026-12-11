@@ -24,6 +24,10 @@ export const ActivityInputSchema = z.object({
     example:
       "https://res.cloudinary.com/demo/image/upload/camping.png",
   }),
+
+  iconMediaId: z.string().trim().min(1).optional().openapi({
+    description: "Media id of a confirmed ICON upload by staff. Used instead of iconUrl when sent.",
+  }),
 });
 
 export const TrekItineraryDayInputSchema = z.object({
@@ -74,6 +78,13 @@ export const TrekItineraryDayInputSchema = z.object({
       "https://res.cloudinary.com/demo/image/upload/day-1-2.jpg",
     ],
   }),
+
+  imageMediaIds: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .openapi({
+      description: "Media ids of confirmed TREK_GALLERY or ITINERARY_IMAGE uploads by staff. Replace imageUrls when sent.",
+    }),
 
   activities: z
     .array(ActivityInputSchema)
@@ -348,9 +359,16 @@ export const CreateMasterTrekSchema = z.object({
       "Avoid single-use plastics and follow leave-no-trace practices.",
   }),
 
-  coverImageUrl: z.string().url().openapi({
+  // Cover and gallery: URLs, or media ids of staff uploads (admin-access-checklist.md §8).
+  // A new trek needs a cover from one of the two.
+  coverImageUrl: z.string().url().optional().openapi({
+    description: "Required on create unless coverImageMediaId is sent.",
     example:
       "https://res.cloudinary.com/demo/image/upload/kedarkantha-cover.jpg",
+  }),
+
+  coverImageMediaId: z.string().trim().min(1).optional().openapi({
+    description: "Media id of a confirmed TREK_COVER (or TREK_GALLERY) upload by staff. Used instead of coverImageUrl when sent.",
   }),
 
   videoUrl: z.string().url().optional().openapi({
@@ -358,8 +376,16 @@ export const CreateMasterTrekSchema = z.object({
       "https://example.com/kedarkantha-video.mp4",
   }),
 
+  galleryMediaIds: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .openapi({
+      description: "Media ids of confirmed TREK_GALLERY uploads by staff, in order. Replace galleryImages when sent.",
+    }),
+
   galleryImages: z
     .array(z.string().url())
+    .optional()
     .openapi({
       example: [
         "https://res.cloudinary.com/demo/image/upload/kedarkantha-1.jpg",

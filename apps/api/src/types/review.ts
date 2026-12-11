@@ -11,7 +11,10 @@ export type CreateReviewInput = {
 
   title?: string;
   comment?: string;
+  /** Deprecated: send imageMediaIds. */
   imageUrls?: string[];
+  /** Media ids of the caller's confirmed REVIEW_IMAGE uploads. */
+  imageMediaIds?: string[];
 };
 
 export type CreateReviewRepoInput = {
@@ -59,7 +62,10 @@ export type UpdateReviewInput = {
 
   title?: string;
   comment?: string;
+  /** Deprecated: send imageMediaIds. */
   imageUrls?: string[];
+  /** Media ids of the caller's confirmed REVIEW_IMAGE uploads. */
+  imageMediaIds?: string[];
 };
 
 export type UpdateReviewResponse = {

@@ -83,6 +83,8 @@ export type UpdateLocationContentInput = {
   slug?: string;
   tagline?: string | null;
   heroImageUrl?: string | null;
+  /** Staff upload; resolved to heroImageUrl. */
+  heroImageMediaId?: string;
   overview?: string | null;
   backdropTitle?: string | null;
   backdrop?: string | null;

@@ -21,15 +21,22 @@ import {
 
 import type { CreateMasterTrekRequest, GetAllMasterTreksResponse, GetAllMasterTreksUserResponse, GetAllMasterTreksVendorResponse, MasterTrekByIdResponse, MasterTrekUserListItemResponse, MasterTrekUserResponse, MasterTrekVendorResponse, UpdateMasterTrekRequest } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
+import { resolveTrekMedia } from "./staff-media.service.js";
 import type { MasterTrek, TrekStatus } from "@mono/database";
 import { uuidv7 } from "uuidv7";
 
 
 export const createMasterTrek = async (
-  data: CreateMasterTrekRequest,
+  input: CreateMasterTrekRequest,
   userId: string,
 ): Promise<MasterTrek> => {
   try {
+    const data = await resolveTrekMedia(input);
+
+    if (!data.coverImageUrl) {
+      throw new CustomError("Send coverImageUrl or coverImageMediaId", 400);
+    }
+
     const location = await findLocationById(
       data.locationId,
     );
@@ -206,7 +213,7 @@ export const createMasterTrek = async (
         videoUrl:
           data.videoUrl,
         galleryImages:
-          data.galleryImages,
+          data.galleryImages ?? [],
 
         status:
           data.status,
@@ -257,9 +264,11 @@ export const createMasterTrek = async (
 
 export const updateMasterTrekService = async (
   trekId: string,
-  data: UpdateMasterTrekRequest,
+  input: UpdateMasterTrekRequest,
 ): Promise<MasterTrekByIdResponse> => {
   try {
+    const data = await resolveTrekMedia(input);
+
     const existing =
       await findMasterTrekById(trekId);
 

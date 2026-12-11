@@ -37,3 +37,11 @@ export const findMediaByIds = (
 ): Promise<MediaResponse[]> => {
   return prisma.media.findMany({ where: { id: { in: ids } } });
 };
+
+/** Roles of the given users, for checking who uploaded media. */
+export const findUserRolesByIds = (ids: string[]) => {
+  return prisma.user.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, role: true },
+  });
+};

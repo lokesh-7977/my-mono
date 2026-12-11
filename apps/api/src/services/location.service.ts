@@ -1,3 +1,4 @@
+import { COVER_PURPOSES, resolveStaffMediaUrls } from "./staff-media.service.js";
 import type { LocationSearch } from "../validators/location.validator.js";
 import { findLocationAndDescendantIds } from "../repositories/package.repository.js";
 import { cursorPage } from "../utils/cursor-page.js";
@@ -412,8 +413,13 @@ export const updateLocationContentService = async (
   const movesPoint =
     input.latitude !== undefined || input.longitude !== undefined;
 
+  const { heroImageMediaId, ...content } = input;
+
   return updateLocationContent(locationId, {
-    ...input,
+    ...content,
+    ...(heroImageMediaId !== undefined && {
+      heroImageUrl: (await resolveStaffMediaUrls([heroImageMediaId], COVER_PURPOSES))[0],
+    }),
     // A partial update keeps the stored value of the other coordinate.
     ...(movesPoint && {
       geoPoint: toGeoPoint(
