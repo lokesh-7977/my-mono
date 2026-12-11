@@ -9,6 +9,7 @@
  * - Payment: one payment per gateway order id
  * - Session: MongoDB deletes expired sessions from now on
  * - TrekRoute / Package: itineraryType MULTI_DAY where missing
+ * - TrekRoute / Package: ascent/descent times as plain hours ("4 hours" → "4")
  *
  * Safe to re-run.
  */
@@ -17,6 +18,7 @@ import { PrismaClient } from "@mono/database";
 import { createExtraIndexes } from "../utils/db-integrity.js";
 import { migrateLocationGeo } from "../utils/location-geo.js";
 import { backfillItineraryTypes } from "../utils/itinerary-type-backfill.js";
+import { backfillHours } from "../utils/hours-backfill.js";
 
 const prisma = new PrismaClient();
 
@@ -33,6 +35,12 @@ const main = async () => {
 
   const backfilled = await backfillItineraryTypes(prisma);
   console.log(`Itinerary types: ${backfilled.TrekRoute} route(s) and ${backfilled.Package} package(s) set to MULTI_DAY.`);
+
+  const hours = await backfillHours(prisma);
+  console.log(`Ascent/descent times: ${hours.fixed} record(s) rewritten as plain hours.`);
+  if (hours.unreadable) {
+    console.warn(`${hours.unreadable} ascent/descent time(s) are not a single number (e.g. "5 - 6 hours"); edit them to hours.`);
+  }
 };
 
 main()

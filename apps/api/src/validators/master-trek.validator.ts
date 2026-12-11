@@ -1,3 +1,4 @@
+import { HoursSchema } from "./hours.validator.js";
 import { z } from "@hono/zod-openapi";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
 import { Difficulty, ItineraryType, TrekStatus } from "@mono/database";
@@ -125,13 +126,9 @@ export const TrekRouteInputSchema = z.object({
     example: 1200,
   }),
 
-  ascentTime: z.string().optional().openapi({
-    example: "7 hours",
-  }),
+  ascentTime: HoursSchema.optional(),
 
-  descentTime: z.string().optional().openapi({
-    example: "5 hours",
-  }),
+  descentTime: HoursSchema.optional(),
 
   ascentDistanceKm: z.number().min(0).optional().openapi({
     example: 6.5,
@@ -428,8 +425,8 @@ export const CreateMasterTrekSchema = z.object({
           distanceKm: 20,
           difficulty: Difficulty.MODERATE,
           elevationGain: 1200,
-          ascentTime: "7 hours",
-          descentTime: "5 hours",
+          ascentTime: 7,
+          descentTime: 5,
           startPoint: "Sankri",
           endPoint: "Kedarkantha Summit",
           isPopular: true,

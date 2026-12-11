@@ -1,3 +1,4 @@
+import { HoursSchema } from "./hours.validator.js";
 import { TableQuerySchema } from "../utils/table-page.js";
 import { pageQuery } from "../utils/cursor-page.js";
 import { z } from "@hono/zod-openapi";
@@ -34,17 +35,13 @@ export const UpdatePackageBasicsSchema = z.object({
     example: 6.5,
   }),
 
-  ascentTime: z.string().trim().max(40).nullable().optional().openapi({
-    example: "5 - 6 hours",
-  }),
+  ascentTime: HoursSchema.nullable().optional(),
 
   descentDistanceKm: z.number().min(0).max(100).nullable().optional().openapi({
     example: 4,
   }),
 
-  descentTime: z.string().trim().max(40).nullable().optional().openapi({
-    example: "3 hours",
-  }),
+  descentTime: HoursSchema.nullable().optional(),
 
   title: z
     .string()

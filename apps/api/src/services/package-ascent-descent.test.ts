@@ -74,11 +74,16 @@ describe("validation", () => {
   it("vendor can edit the four stats in the basics step", () => {
     const ok = UpdatePackageBasicsSchema.safeParse({
       ascentDistanceKm: 6.5,
-      ascentTime: "5 - 6 hours",
+      ascentTime: 5.5,
       descentDistanceKm: 4,
-      descentTime: "3 hours",
+      descentTime: "3",
     });
     expect(ok.success).toBe(true);
+    // Hours are numeric and stored as a plain number string (frontend-integration-checklist.md §3).
+    expect(ok.data).toMatchObject({ ascentTime: "5.5", descentTime: "3" });
+    expect(UpdatePackageBasicsSchema.safeParse({ ascentTime: "5 - 6 hours" }).success).toBe(false);
+    expect(UpdatePackageBasicsSchema.safeParse({ ascentTime: 0 }).success).toBe(false);
+    expect(UpdatePackageBasicsSchema.safeParse({ ascentTime: 49 }).success).toBe(false);
     expect(UpdatePackageBasicsSchema.safeParse({ ascentDistanceKm: -1 }).success).toBe(false);
     expect(UpdatePackageBasicsSchema.safeParse({ ascentTime: null }).success).toBe(true);
   });
