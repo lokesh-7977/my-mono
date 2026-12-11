@@ -54,6 +54,7 @@ export const toTrekCard = (row: TrekCardRow): TrekCard => {
     locationName: row.location?.name ?? null,
     difficulty: row.difficulty,
     durationDays: row.durationDays,
+    durationHours: row.durationHours ?? null,
     distanceKm: row.distanceKm ?? null,
     maxAltitude: row.maxAltitude ?? null,
     maxAltitudeFt: row.maxAltitude != null ? Math.round(row.maxAltitude * FEET_PER_METRE) : null,

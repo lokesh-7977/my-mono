@@ -8,6 +8,7 @@
  * - Location: 2dsphere, for nearby locations
  * - Payment: one payment per gateway order id
  * - Session: MongoDB deletes expired sessions from now on
+ * - TrekRoute / Package: itineraryType MULTI_DAY where missing
  *
  * Safe to re-run.
  */
@@ -15,6 +16,7 @@ import "dotenv/config";
 import { PrismaClient } from "@mono/database";
 import { createExtraIndexes } from "../utils/db-integrity.js";
 import { migrateLocationGeo } from "../utils/location-geo.js";
+import { backfillItineraryTypes } from "../utils/itinerary-type-backfill.js";
 
 const prisma = new PrismaClient();
 
@@ -28,6 +30,9 @@ const main = async () => {
 
   await createExtraIndexes(prisma);
   console.log("Payment and Session indexes are in place.");
+
+  const backfilled = await backfillItineraryTypes(prisma);
+  console.log(`Itinerary types: ${backfilled.TrekRoute} route(s) and ${backfilled.Package} package(s) set to MULTI_DAY.`);
 };
 
 main()

@@ -14,7 +14,7 @@ const { UpdatePackageBasicsSchema } = await import("../validators/package.valida
 
 const draft = (extra: Record<string, unknown> = {}) => ({
   id: "p1", createdByUserId: "v1", teamId: null, masterTrekId: "t1", routeId: null, status: "DRAFT",
-  title: "Hampta Pass", locationId: "STATE:HP", durationDays: 4, difficulty: "MODERATE", publishedAt: null,
+  itineraryType: "MULTI_DAY", title: "Hampta Pass", locationId: "STATE:HP", durationDays: 4, difficulty: "MODERATE", publishedAt: null,
   galleryImages: ["a", "b", "c", "d", "e"], inclusions: ["Meals"], exclusions: [], packingList: ["Boots"],
   fitnessAndExperienceRequirement: "Jog 5 km", itineraryDays: [{ id: "d1" }], schedules: [],
   defaultPricePaise: null, defaultGroupSize: null,
@@ -29,6 +29,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(Repo.findPackageItineraryImageUrls).mockResolvedValue([]);
   vi.mocked(Repo.findMasterTrekRouteImageUrls).mockResolvedValue([]);
+  vi.mocked(Repo.findPackageItineraryItems).mockResolvedValue([]);
   vi.mocked(Repo.getVendorActiveTeamsForPackageCreation).mockResolvedValue([]);
   vi.mocked(Repo.createPackage).mockResolvedValue({ id: "p1" } as never);
 });
@@ -103,7 +104,7 @@ describe("itinerary", () => {
     ];
     const result = await Service.createPackageItineraryService("v1", "p1", { days } as never);
     expect(Repo.findRouteForMasterTrek).not.toHaveBeenCalled();
-    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", undefined, days.map((d) => ({ ...d, imageUrls: [] })), {});
+    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", undefined, "MULTI_DAY", days.map((d) => ({ ...d, imageUrls: [] })), {});
     expect(result.routeId).toBeNull();
   });
 
@@ -112,7 +113,7 @@ describe("itinerary", () => {
     vi.mocked(Repo.findPackageItineraryDayByNumber).mockResolvedValue(null);
     vi.mocked(Repo.addPackageItineraryDay).mockResolvedValue({ id: "d2" } as never);
     await Service.addPackageItineraryDayService("v1", "p1", { dayNumber: 2, title: "Two" } as never);
-    expect(Repo.syncPackageDurationDays).toHaveBeenCalledWith("p1");
+    expect(Repo.syncPackageDurationDays).toHaveBeenCalledWith("p1", "MULTI_DAY");
   });
 });
 
@@ -148,5 +149,49 @@ describe("publish", () => {
       statusCode: 400,
       message: "Complete these before publishing: at least 5 gallery photos, inclusions or exclusions, packing list, fitness and experience requirement",
     });
+  });
+});
+
+// package-create-checklist.md §4 and master-trek-routes-checklist.md §2.
+describe("single-day itineraries", () => {
+  const stops = [
+    { dayNumber: 1, time: "06:00", title: "Start at the base", description: "", distanceKm: 1, altitude: 2000 },
+    { dayNumber: 2, time: "09:30", title: "Summit", description: "", distanceKm: 4, altitude: 3200 },
+  ];
+
+  beforeEach(() => {
+    vi.mocked(Repo.findPackageById).mockResolvedValue(draft() as never);
+    vi.mocked(Repo.countPackageItineraryDays).mockResolvedValue(0);
+    vi.mocked(Repo.createPackageItinerary).mockResolvedValue({ id: "p1", routeId: null, itineraryDays: [] } as never);
+  });
+
+  it("stores timed stops on a single-day package", async () => {
+    const result = await Service.createPackageItineraryService("v1", "p1", { itineraryType: "SINGLE_DAY", days: stops } as never);
+    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", undefined, "SINGLE_DAY", expect.any(Array), {});
+    expect(result.itineraryType).toBe("SINGLE_DAY");
+  });
+
+  it("defaults to the route's type, which the vendor may override", async () => {
+    vi.mocked(Repo.findRouteForMasterTrek).mockResolvedValue({ id: "r1", itineraryType: "SINGLE_DAY" } as never);
+    await Service.createPackageItineraryService("v1", "p1", { routeId: "r1", days: stops } as never);
+    expect(vi.mocked(Repo.createPackageItinerary).mock.calls[0]![2]).toBe("SINGLE_DAY");
+
+    const days = stops.map(({ time: _time, ...day }) => day);
+    await Service.createPackageItineraryService("v1", "p1", { routeId: "r1", itineraryType: "MULTI_DAY", days } as never);
+    expect(vi.mocked(Repo.createPackageItinerary).mock.calls[1]![2]).toBe("MULTI_DAY");
+  });
+
+  it("needs a time on every stop, in order", async () => {
+    await expect(Service.createPackageItineraryService("v1", "p1", {
+      itineraryType: "SINGLE_DAY", days: [stops[0], { ...stops[1], time: undefined }],
+    } as never)).rejects.toMatchObject({ statusCode: 400 });
+    await expect(Service.createPackageItineraryService("v1", "p1", {
+      itineraryType: "SINGLE_DAY", days: [stops[0], { ...stops[1], time: "05:00" }],
+    } as never)).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("refuses times on a multi-day itinerary", async () => {
+    await expect(Service.createPackageItineraryService("v1", "p1", { days: stops } as never))
+      .rejects.toMatchObject({ statusCode: 400 });
   });
 });

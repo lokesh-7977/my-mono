@@ -1,3 +1,4 @@
+import type { ItineraryType } from "@mono/database";
 import type z from "zod";
 import type { VendorBookingsQuerySchema } from "../validators/vendor.validator.js";
 
@@ -69,6 +70,8 @@ export type VendorPublicProfileResponse = {
     description: string | null;
     galleryImages: string[];
     durationDays: number | null;
+    durationHours: number | null;
+    itineraryType: ItineraryType;
     distanceKm: number | null;
     difficulty: string | null;
     trek: { name: string; slug: string; maxAltitude: number | null };

@@ -77,6 +77,7 @@ export const createMasterTrek = async (
               return {
                 id: uuidv7(),
                 dayNumber: day.dayNumber,
+                time: day.time ?? null,
                 title: day.title,
                 description:
                   day.description,
@@ -124,6 +125,7 @@ export const createMasterTrek = async (
             route.isPopular,
           isDefault:
             route.isDefault,
+          itineraryType: route.itineraryType,
 
           itineraryDays: {
             create: itineraryDays,
@@ -165,6 +167,7 @@ export const createMasterTrek = async (
           data.difficulty,
         durationDays:
           data.durationDays,
+        durationHours: data.durationHours ?? null,
         maxAltitude:
           data.maxAltitude,
         distanceKm:
@@ -336,6 +339,7 @@ export const updateMasterTrekService = async (
                         id: uuidv7(),
                         dayNumber:
                           day.dayNumber,
+                time: day.time ?? null,
                         title:
                           day.title,
                         description:
@@ -386,6 +390,7 @@ export const updateMasterTrekService = async (
                   route.isPopular,
                 isDefault:
                   route.isDefault,
+          itineraryType: route.itineraryType,
 
                 itineraryDays: {
                   create:

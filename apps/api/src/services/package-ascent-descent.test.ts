@@ -50,7 +50,7 @@ describe("prefill from the route when the itinerary is created", () => {
 
     await createPackageItineraryService("v1", "p1", input as never).catch(() => undefined);
 
-    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", storedDays, {
+    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", "MULTI_DAY", storedDays, {
       ascentDistanceKm: 6.5,
       ascentTime: "5 - 6 hours",
       descentDistanceKm: 4,
@@ -63,7 +63,7 @@ describe("prefill from the route when the itinerary is created", () => {
 
     await createPackageItineraryService("v1", "p1", input as never).catch(() => undefined);
 
-    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", storedDays, {
+    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", "MULTI_DAY", storedDays, {
       ascentDistanceKm: 6.5,
       descentTime: "3 hours",
     });

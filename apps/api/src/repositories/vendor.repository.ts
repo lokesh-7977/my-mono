@@ -133,6 +133,8 @@ export const findVendorPublicProfileById = async (
                 galleryImages: true,
                 // Card fields, so the profile page needs no request per package.
                 durationDays: true,
+                durationHours: true,
+                itineraryType: true,
                 distanceKm: true,
                 difficulty: true,
                 masterTrek: { select: { name: true, slug: true, maxAltitude: true } },

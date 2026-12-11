@@ -35,6 +35,13 @@ enum TrekStatus {
   ARCHIVED
 }
 
+/// Multi-day itineraries are numbered days; single-day ones are timed stops
+/// through one day (master-trek-routes-checklist.md §2, package-create-checklist.md §4).
+enum ItineraryType {
+  MULTI_DAY
+  SINGLE_DAY
+}
+
 enum PackageStatus {
   DRAFT
   PUBLISHED
@@ -590,6 +597,8 @@ model MasterTrek {
 
   difficulty     Difficulty
   durationDays   Int
+  // Single-day treks: duration in hours (durationDays is 1).
+  durationHours  Float?
   maxAltitude    Float?
   distanceKm     Float?
   distinctRoutes Int        @default(1)
@@ -673,6 +682,9 @@ model TrekRoute {
   isPopular Boolean @default(false)
   isDefault Boolean @default(false)
 
+  // Default for packages built from this route; a package may choose the other type.
+  itineraryType ItineraryType @default(MULTI_DAY)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -687,7 +699,10 @@ model TrekItineraryDay {
   id      String @id @map("_id")
   routeId String
 
+  // Multi-day: the day number. Single-day: the stop's order (1, 2, 3...).
   dayNumber   Int
+  // Single-day stops: time of day, "HH:MM".
+  time        String?
   title       String
   description String?
 
@@ -767,6 +782,10 @@ model Package {
   visibility   PackageVisibility @default(PUBLIC)
   status       PackageStatus     @default(DRAFT)
   durationDays Int?
+  // Single-day packages: duration in hours (durationDays is 1).
+  durationHours Float?
+  // The package's own type; defaults to its route's but may differ.
+  itineraryType ItineraryType @default(MULTI_DAY)
 
   meetingPoint String?
   instructions String?
@@ -819,7 +838,10 @@ model PackageItineraryDay {
   id        String @id @map("_id")
   packageId String
 
+  // Multi-day: the day number. Single-day: the stop's order (1, 2, 3...).
   dayNumber   Int
+  // Single-day stops: time of day, "HH:MM".
+  time        String?
   title       String
   description String?
 

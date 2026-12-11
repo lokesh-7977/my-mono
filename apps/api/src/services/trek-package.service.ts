@@ -101,6 +101,8 @@ const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolea
     image: row.galleryImages.find(Boolean) ?? row.masterTrek?.coverImageUrl ?? null,
     difficulty: row.difficulty ?? null,
     durationDays: row.durationDays ?? null,
+    durationHours: row.durationHours ?? null,
+    itineraryType: row.itineraryType,
     distanceKm: row.distanceKm ?? null,
     maxAltitudeFt: maxAltitude !== null ? Math.round(maxAltitude * FEET_PER_METRE) : null,
     startingPrice,

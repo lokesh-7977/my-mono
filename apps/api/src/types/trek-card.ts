@@ -7,6 +7,8 @@ export type TrekCard = {
   locationName: string | null;
   difficulty: string;
   durationDays: number;
+  /** Single-day treks: duration in hours, shown instead of days. */
+  durationHours: number | null;
   distanceKm: number | null;
   /** Metres. */
   maxAltitude: number | null;

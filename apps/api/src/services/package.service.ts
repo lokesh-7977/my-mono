@@ -9,7 +9,8 @@ import {
 } from "./package-tags.service.js";
 import { getGuideProfileService } from "./guide-profile.service.js";
 import { getLocationContextService } from "./location.service.js";
-import type { Difficulty } from "@mono/database";
+import type { Difficulty, ItineraryType } from "@mono/database";
+import { itineraryProblems } from "../utils/itinerary-type.js";
 import {
   addPackageItineraryDay,
   bulkCancelPackageSchedules,
@@ -30,6 +31,7 @@ import {
   findPackageForOwner,
   findPackageForPublish,
   findPackageItineraryImageUrls,
+  findPackageItineraryItems,
   syncPackageDurationDays,
   findPackageItineraryDay,
   findPackageItineraryDayByNumber,
@@ -87,6 +89,15 @@ const missingForPublish = (pkg: {
   ...(pkg.packingList.length === 0 ? ["packing list"] : []),
   ...(!pkg.fitnessAndExperienceRequirement?.trim() ? ["fitness and experience requirement"] : []),
 ];
+
+/** 400 unless the items fit the itinerary type (timed stops for single-day). */
+const assertItinerary = (type: ItineraryType, items: Array<{ dayNumber: number; time?: string | null }>) => {
+  const problems = itineraryProblems(type, items);
+
+  if (problems.length > 0) {
+    throw new CustomError(problems.join("; "), 400);
+  }
+};
 
 /** Photos an itinerary day may reuse: the package's own and its trek's route templates. */
 const itineraryImagesOnRecord = async (pkg: { id: string; masterTrekId: string }) => [
@@ -329,6 +340,7 @@ export const getPackageItineraryService = async (
   return {
     routeId: route.id,
     routeName: route.name,
+    itineraryType: route.itineraryType,
     days: route.itineraryDays,
   };
 };
@@ -411,6 +423,11 @@ export const createPackageItineraryService = async (
   }
 
 
+  // The package's own type: as sent, else the route's, else multi-day. It may
+  // differ from the route's (package-create-checklist.md §4).
+  const itineraryType: ItineraryType = input.itineraryType ?? route?.itineraryType ?? "MULTI_DAY";
+  assertItinerary(itineraryType, input.days);
+
   const reusable = await itineraryImagesOnRecord(existingPackage);
   const days = [];
 
@@ -422,6 +439,7 @@ export const createPackageItineraryService = async (
     await createPackageItinerary(
       packageId,
       input.routeId,
+      itineraryType,
       days,
       stats,
     );
@@ -436,6 +454,7 @@ export const createPackageItineraryService = async (
   return {
     packageId: result.id,
     routeId: result.routeId,
+    itineraryType,
     days: result.itineraryDays,
   };
 };
@@ -485,6 +504,14 @@ export const updatePackageItineraryDayService = async (
     }
   }
 
+  if (input.dayNumber !== undefined || input.time !== undefined) {
+    const items = await findPackageItineraryItems(packageId);
+    assertItinerary(existingPackage.itineraryType, items.map((item) =>
+      item.id === dayId
+        ? { dayNumber: input.dayNumber ?? item.dayNumber, time: input.time ?? item.time }
+        : item));
+  }
+
   const imageUrls = input.imageUrls !== undefined || input.imageMediaIds !== undefined
     ? await resolveItineraryImages(userId, input, await itineraryImagesOnRecord(existingPackage))
     : undefined;
@@ -526,7 +553,7 @@ export const deletePackageItineraryDayService = async (
   }
 
   const deleted = await deletePackageItineraryDay(dayId);
-  await syncPackageDurationDays(packageId);
+  await syncPackageDurationDays(packageId, existingPackage.itineraryType);
 
   return deleted;
 };
@@ -563,11 +590,16 @@ export const addPackageItineraryDayService = async (
   }
 
 
+  assertItinerary(existingPackage.itineraryType, [
+    ...(await findPackageItineraryItems(packageId)),
+    { dayNumber: input.dayNumber, time: input.time },
+  ]);
+
   const day = await addPackageItineraryDay(packageId, {
     ...input,
     imageUrls: await resolveItineraryImages(userId, input, await itineraryImagesOnRecord(existingPackage)),
   });
-  await syncPackageDurationDays(packageId);
+  await syncPackageDurationDays(packageId, existingPackage.itineraryType);
 
   return day;
 };
@@ -1351,6 +1383,8 @@ export const getMyActivitiesService = async (
       title: pkg.title,
       status: pkg.status,
       durationDays: pkg.durationDays,
+      durationHours: pkg.durationHours ?? null,
+      itineraryType: pkg.itineraryType,
 
       nextSchedule: nextSchedule
         ? {
@@ -1473,6 +1507,8 @@ export const searchPublicPackagesService = async (
         location: pkg.location,
         difficulty: pkg.difficulty,
         durationDays: pkg.durationDays,
+        durationHours: pkg.durationHours ?? null,
+        itineraryType: pkg.itineraryType,
 
         trekLeader: pkg.createdBy
           ? {
@@ -1612,6 +1648,8 @@ export const getPublicPackageDetailService = async (
 
     difficulty: pkg.difficulty,
     durationDays: pkg.durationDays,
+    durationHours: pkg.durationHours ?? null,
+    itineraryType: pkg.itineraryType,
     distanceKm: pkg.distanceKm,
 
     // For team packages the guide is the member who created the package.
@@ -1759,6 +1797,8 @@ export const getPackagesByLocationService = async (
 
       difficulty: pkg.difficulty,
       durationDays: pkg.durationDays,
+      durationHours: pkg.durationHours ?? null,
+      itineraryType: pkg.itineraryType,
 
       trekLeader: pkg.createdBy
         ? {
@@ -1811,6 +1851,8 @@ export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuer
       location: pkg.location,
       difficulty: pkg.difficulty,
       durationDays: pkg.durationDays,
+      durationHours: pkg.durationHours ?? null,
+      itineraryType: pkg.itineraryType,
       distanceKm: pkg.distanceKm ?? trek.distanceKm,
       maxAltitude: trek.maxAltitude,
       rating: pkg.reviews.length ? Math.round(ratingSum * 10 / pkg.reviews.length) / 10 : null,

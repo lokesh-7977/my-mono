@@ -1,6 +1,7 @@
 import { ScheduleStatus } from "@mono/database";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
-import type { MasterTrek, ScheduleType } from "@mono/database";
+import type { ItineraryType, MasterTrek, ScheduleType } from "@mono/database";
+import { durationDaysFor } from "../utils/itinerary-type.js";
 import { uuidv7 } from "uuidv7";
 import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
 import { toPaise } from "../utils/money.js";
@@ -171,6 +172,7 @@ export const findMasterTrekItinerary = async (
     select: {
       id: true,
       name: true,
+      itineraryType: true,
 
       itineraryDays: {
         orderBy: {
@@ -179,6 +181,7 @@ export const findMasterTrekItinerary = async (
 
         select: {
           dayNumber: true,
+          time: true,
           title: true,
           description: true,
           startLocation: true,
@@ -230,6 +233,7 @@ export const findMasterTrekRoutes = async (
       endPoint: true,
 
       isPopular: true,
+      itineraryType: true,
     },
   });
 };
@@ -249,6 +253,7 @@ export type PackageTrailStats = {
 export const createPackageItinerary = async (
   packageId: string,
   routeId: string | undefined,
+  itineraryType: ItineraryType,
   days: Array<CreatePackageItineraryInput["days"][number] & { imageUrls: string[] }>,
   stats: PackageTrailStats = {},
 ) => {
@@ -261,7 +266,8 @@ export const createPackageItinerary = async (
 
       data: {
         ...(routeId && { route: { connect: { id: routeId } } }),
-        durationDays: days.length,
+        itineraryType,
+        durationDays: durationDaysFor(itineraryType, days.length),
         ...stats,
       },
     });
@@ -273,6 +279,7 @@ export const createPackageItinerary = async (
           packageId,
 
           dayNumber: day.dayNumber,
+          time: day.time ?? null,
           title: day.title,
           description: day.description,
 
@@ -303,6 +310,7 @@ export const createPackageItinerary = async (
           select: {
             id: true,
             dayNumber: true,
+            time: true,
             title: true,
             description: true,
             startLocation: true,
@@ -348,6 +356,10 @@ export const updatePackageItineraryDay = async (
         dayNumber: data.dayNumber,
       }),
 
+      ...(data.time !== undefined && {
+        time: data.time,
+      }),
+
       ...(data.title !== undefined && {
         title: data.title,
       }),
@@ -386,6 +398,8 @@ export const updatePackageItineraryDay = async (
       packageId: true,
 
       dayNumber: true,
+
+      time: true,
       title: true,
       description: true,
 
@@ -416,6 +430,7 @@ export const deletePackageItineraryDay = async (
     select: {
       id: true,
       dayNumber: true,
+      time: true,
     },
   });
 };
@@ -433,6 +448,7 @@ export const findPackageItineraryDayByNumber = async (
     select: {
       id: true,
       dayNumber: true,
+      time: true,
     },
   });
 };
@@ -448,6 +464,7 @@ export const addPackageItineraryDay = async (
       packageId,
 
       dayNumber: input.dayNumber,
+      time: input.time ?? null,
       title: input.title,
       description: input.description,
 
@@ -466,6 +483,8 @@ export const addPackageItineraryDay = async (
       packageId: true,
 
       dayNumber: true,
+
+      time: true,
       title: true,
       description: true,
 
@@ -506,6 +525,7 @@ export const findRouteForMasterTrek = async (
     },
     select: {
       id: true,
+      itineraryType: true,
       ascentDistanceKm: true,
       ascentTime: true,
       descentDistanceKm: true,
@@ -922,6 +942,8 @@ export const findVendorPackages = async (
         title: true,
         status: true,
         durationDays: true,
+        durationHours: true,
+        itineraryType: true,
         createdAt: true,
 
         schedules: {
@@ -1089,6 +1111,8 @@ export const searchPublicPackages = async (
         galleryImages: true,
         difficulty: true,
         durationDays: true,
+        durationHours: true,
+        itineraryType: true,
 
         location: {
           select: {
@@ -1200,6 +1224,8 @@ export const findPublicPackageDetail = async (
 
       difficulty: true,
       durationDays: true,
+      durationHours: true,
+      itineraryType: true,
       distanceKm: true,
 
       inclusions: true,
@@ -1236,6 +1262,7 @@ export const findPublicPackageDetail = async (
         select: {
           id: true,
           dayNumber: true,
+          time: true,
           title: true,
           description: true,
 
@@ -1346,6 +1373,8 @@ export const findPublicPackagesByLocationIds = async (
         galleryImages: true,
         difficulty: true,
         durationDays: true,
+        durationHours: true,
+        itineraryType: true,
 
         location: {
           select: {
@@ -1505,6 +1534,8 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
           galleryImages: true,
           difficulty: true,
           durationDays: true,
+          durationHours: true,
+          itineraryType: true,
           distanceKm: true,
           reviews: { select: { rating: true } },
 
@@ -1737,13 +1768,13 @@ export const findPackageScheduleForCompletion = async (
 };
 
 
-/** durationDays follows the itinerary's day count (package-create-checklist.md §5). */
-export const syncPackageDurationDays = async (packageId: string) => {
+/** durationDays follows the itinerary (package-create-checklist.md §5); single-day counts as 1. */
+export const syncPackageDurationDays = async (packageId: string, itineraryType: ItineraryType) => {
   const days = await prisma.packageItineraryDay.count({ where: { packageId } });
 
   return prisma.package.update({
     where: { id: packageId },
-    data: { durationDays: days > 0 ? days : null },
+    data: { durationDays: durationDaysFor(itineraryType, days) },
     select: { id: true, durationDays: true },
   });
 };
@@ -1787,6 +1818,8 @@ export const findPackageForOwner = async (packageId: string) => {
       difficulty: true,
       distanceKm: true,
       durationDays: true,
+      durationHours: true,
+      itineraryType: true,
       ascentDistanceKm: true,
       ascentTime: true,
       descentDistanceKm: true,
@@ -1809,6 +1842,7 @@ export const findPackageForOwner = async (packageId: string) => {
           slug: true,
           difficulty: true,
           durationDays: true,
+          durationHours: true,
           distanceKm: true,
           maxAltitude: true,
           locationId: true,
@@ -1820,6 +1854,7 @@ export const findPackageForOwner = async (packageId: string) => {
         select: {
           id: true,
           dayNumber: true,
+          time: true,
           title: true,
           description: true,
           startLocation: true,
@@ -1832,5 +1867,13 @@ export const findPackageForOwner = async (packageId: string) => {
       },
       _count: { select: { schedules: true } },
     },
+  });
+};
+
+/** A package's itinerary items, for validating stops against its type. */
+export const findPackageItineraryItems = async (packageId: string) => {
+  return prisma.packageItineraryDay.findMany({
+    where: { packageId },
+    select: { id: true, dayNumber: true, time: true },
   });
 };

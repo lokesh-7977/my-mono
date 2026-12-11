@@ -3,7 +3,8 @@ import { pageQuery } from "../utils/cursor-page.js";
 import { z } from "@hono/zod-openapi";
 import { isWholePaise } from "../utils/money.js";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
-import { Difficulty, PackageStatus } from "@mono/database";
+import { Difficulty, ItineraryType, PackageStatus } from "@mono/database";
+import { TIME_OF_DAY, TIME_OF_DAY_MESSAGE } from "../utils/itinerary-type.js";
 import { MediaIdSchema, bothSent } from "./upload.validator.js";
 
 const RupeeAmountSchema = z
@@ -78,6 +79,18 @@ export const UpdatePackageBasicsSchema = z.object({
     .positive()
     .optional()
     .openapi({
+      description: "Set from the itinerary once it exists (a single-day itinerary counts as 1 day).",
+      example: 6,
+    }),
+
+  durationHours: z
+    .number()
+    .positive()
+    .max(24)
+    .nullable()
+    .optional()
+    .openapi({
+      description: "Single-day packages: duration in hours, shown instead of days. null clears it.",
       example: 6,
     }),
 
@@ -128,7 +141,19 @@ export const PackageItineraryDaySchema = z.object({
     .number()
     .int()
     .positive()
-    .openapi({ example: 1 }),
+    .openapi({
+      description: "Multi-day itineraries: the day number. Single-day itineraries: the stop's order (1, 2, 3...).",
+      example: 1,
+    }),
+
+  time: z
+    .string()
+    .regex(TIME_OF_DAY, TIME_OF_DAY_MESSAGE)
+    .optional()
+    .openapi({
+      description: "Single-day itineraries only: the stop's time of day (24-hour), required for every stop.",
+      example: "06:00",
+    }),
 
   title: z
     .string()
@@ -216,6 +241,14 @@ export const CreatePackageItinerarySchema = z.object({
       example: "01a0b464-0c2e-76f7-943b-15c39886dd68",
     }),
 
+  itineraryType: z
+    .enum(ItineraryType)
+    .optional()
+    .openapi({
+      description: "MULTI_DAY (numbered days) or SINGLE_DAY (timed stops). Defaults to the route's type when routeId is sent, else MULTI_DAY. May differ from the route's.",
+      example: "SINGLE_DAY",
+    }),
+
   days: z
     .array(PackageItineraryDaySchema)
     .min(1, "At least one itinerary day is required")
@@ -229,6 +262,15 @@ export const UpdatePackageItineraryDaySchema = z.object({
     .positive()
     .optional()
     .openapi({ example: 2 }),
+
+  time: z
+    .string()
+    .regex(TIME_OF_DAY, TIME_OF_DAY_MESSAGE)
+    .optional()
+    .openapi({
+      description: "Single-day itineraries only: the stop's time of day.",
+      example: "09:30",
+    }),
 
   title: z
     .string()

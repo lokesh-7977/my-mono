@@ -13,6 +13,7 @@ const trekCardSelect = (now: Date) =>
     coverImageUrl: true,
     difficulty: true,
     durationDays: true,
+    durationHours: true,
     distanceKm: true,
     maxAltitude: true,
     isFeatured: true,

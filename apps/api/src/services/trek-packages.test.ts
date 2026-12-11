@@ -82,6 +82,7 @@ describe("listTrekPackagesService", () => {
       image: "https://img/a.jpg",
       difficulty: "MODERATE",
       durationDays: 5,
+      durationHours: null,
       distanceKm: 26,
       maxAltitudeFt: 14009,
       startingPrice: 12000,

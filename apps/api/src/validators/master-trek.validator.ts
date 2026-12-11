@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
-import { Difficulty, TrekStatus } from "@mono/database";
+import { Difficulty, ItineraryType, TrekStatus } from "@mono/database";
+import { TIME_OF_DAY, TIME_OF_DAY_MESSAGE, itineraryProblems } from "../utils/itinerary-type.js";
 import { TableQuerySchema } from "../utils/table-page.js";
 
 /** Admin trek list: optional status filter; staff see every status by default. */
@@ -27,7 +28,13 @@ export const ActivityInputSchema = z.object({
 
 export const TrekItineraryDayInputSchema = z.object({
   dayNumber: z.number().int().positive().openapi({
+    description: "Multi-day routes: the day number. Single-day routes: the stop's order (1, 2, 3...).",
     example: 1,
+  }),
+
+  time: z.string().regex(TIME_OF_DAY, TIME_OF_DAY_MESSAGE).optional().openapi({
+    description: "Single-day routes only: the stop's time of day (24-hour), required for every stop.",
+    example: "06:00",
   }),
 
   title: z.string().min(1).openapi({
@@ -139,6 +146,11 @@ export const TrekRouteInputSchema = z.object({
     example: true,
   }),
 
+  itineraryType: z.enum(ItineraryType).default("MULTI_DAY").openapi({
+    description: "MULTI_DAY: numbered days. SINGLE_DAY: timed stops through one day (each itinerary item needs a time; dayNumber is the stop's order). The default for packages built from this route; a vendor may still choose the other type.",
+    example: "MULTI_DAY",
+  }),
+
   itineraryDays: z
     .array(TrekItineraryDayInputSchema)
     .refine(hasUniqueDayNumbers, DUPLICATE_DAY_MESSAGE)
@@ -171,6 +183,10 @@ export const TrekRouteInputSchema = z.object({
         },
       ],
     }),
+}).superRefine((route, ctx) => {
+  for (const message of itineraryProblems(route.itineraryType, route.itineraryDays)) {
+    ctx.addIssue({ code: "custom", path: ["itineraryDays"], message });
+  }
 });
 
 export const MasterTrekFaqInputSchema = z.object({
@@ -247,6 +263,11 @@ export const CreateMasterTrekSchema = z.object({
   }),
 
   durationDays: z.number().int().positive().openapi({
+    example: 6,
+  }),
+
+  durationHours: z.number().positive().max(24).nullable().optional().openapi({
+    description: "Single-day treks: duration in hours (send durationDays 1). Lists and cards show it instead of days.",
     example: 6,
   }),
 

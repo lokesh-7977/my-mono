@@ -24,8 +24,9 @@ beforeEach(() => {
 
 describe("updatePackageItineraryDayService", () => {
   beforeEach(() => {
-    vi.mocked(PackageRepo.findPackageById).mockResolvedValue({ id: "p1", createdByUserId: "u1" } as never);
+    vi.mocked(PackageRepo.findPackageById).mockResolvedValue({ id: "p1", createdByUserId: "u1", itineraryType: "MULTI_DAY" } as never);
     vi.mocked(PackageRepo.findPackageItineraryDay).mockResolvedValue({ id: "d1", dayNumber: 1 } as never);
+    vi.mocked(PackageRepo.findPackageItineraryItems).mockResolvedValue([{ id: "d1", dayNumber: 1, time: null }]);
   });
 
   it("409s when another day already has that number", async () => {

@@ -451,7 +451,7 @@ PackageRoutes.openapi(
 
     summary: "Create package itinerary",
     description:
-      "routeId is optional: with it, the route is recorded as the template the days started from and ascent/descent are prefilled from it; without it, the itinerary is built from scratch. The days are the vendor's own and are not compared with the route. durationDays is set to the number of days. startLocation, endLocation and duration are optional. Images: imageMediaIds (or imageUrls) of the caller's ITINERARY_IMAGE uploads or the trek's route photos.",
+      "routeId is optional: with it, the route is recorded as the template the days started from and ascent/descent are prefilled from it; without it, the itinerary is built from scratch. The days are the vendor's own and are not compared with the route. durationDays is set to the number of days. startLocation, endLocation and duration are optional. Images: imageMediaIds (or imageUrls) of the caller's ITINERARY_IMAGE uploads or the trek's route photos. itineraryType: MULTI_DAY (numbered days) or SINGLE_DAY (timed stops: dayNumber is the stop's order and every stop needs a time, HH:MM, in order); defaults to the route's type, else MULTI_DAY, and may differ from it. A single-day itinerary counts as 1 day; set durationHours on PATCH /basics.",
 
     security: [
       {

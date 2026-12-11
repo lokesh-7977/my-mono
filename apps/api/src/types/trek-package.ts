@@ -1,4 +1,4 @@
-import type { Difficulty } from "@mono/database";
+import type { Difficulty, ItineraryType } from "@mono/database";
 
 export type TrekPackagesSort =
   | "bookings_desc"
@@ -39,6 +39,9 @@ export type TrekPackageCard = {
   image: string | null;
   difficulty: string | null;
   durationDays: number | null;
+  /** Single-day packages: duration in hours, shown instead of days. */
+  durationHours: number | null;
+  itineraryType: ItineraryType;
   distanceKm: number | null;
   maxAltitudeFt: number | null;
   startingPrice: number | null;

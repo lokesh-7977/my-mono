@@ -53,6 +53,7 @@ describe("toTrekCard", () => {
       locationName: "Kullu",
       difficulty: "MODERATE",
       durationDays: 5,
+      durationHours: null,
       distanceKm: 26,
       maxAltitude: 4270,
       maxAltitudeFt: 14009,

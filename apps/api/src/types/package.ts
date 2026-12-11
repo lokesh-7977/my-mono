@@ -1,4 +1,4 @@
-import type { DepositType, Difficulty, PackageStatus, ScheduleStatus, ScheduleType } from "@mono/database";
+import type { DepositType, Difficulty, ItineraryType, PackageStatus, ScheduleStatus, ScheduleType } from "@mono/database";
 import type { BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, GetMyActivitiesQuerySchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 import z from "zod";
 
@@ -58,9 +58,14 @@ export type UpdatePackageBasicsResponse = {
 export type GetPackageItineraryResponse = {
   routeId: string;
   routeName: string;
+  /** The route's type: the default for the package's itinerary. */
+  itineraryType: ItineraryType;
 
   days: {
+    /** Multi-day: the day. Single-day: the stop's order. */
     dayNumber: number;
+    /** Single-day stops: time of day ("HH:MM"). */
+    time: string | null;
     title: string;
     description: string | null;
 
@@ -99,6 +104,7 @@ export type GetPackageRoutesResponse = {
   endPoint: string | null;
 
   isPopular: boolean;
+  itineraryType: ItineraryType;
 }[];
 
 
@@ -109,6 +115,7 @@ export type CreatePackageItineraryInput =
   packageId: string;
   /** null when the itinerary was built without a route template. */
   routeId: string | null;
+  itineraryType: ItineraryType;
 
   days: {
     id: string;
@@ -222,6 +229,7 @@ export type PackageOwnerResponse = {
     slug: string;
     difficulty: Difficulty;
     durationDays: number;
+    durationHours: number | null;
     distanceKm: number | null;
     maxAltitude: number | null;
     locationId: string;
@@ -236,6 +244,9 @@ export type PackageOwnerResponse = {
   difficulty: Difficulty;
   distanceKm: number | null;
   durationDays: number | null;
+  /** Single-day packages: hours. */
+  durationHours: number | null;
+  itineraryType: ItineraryType;
   ascentDistanceKm: number | null;
   ascentTime: string | null;
   descentDistanceKm: number | null;
@@ -250,6 +261,7 @@ export type PackageOwnerResponse = {
   itineraryDays: {
     id: string;
     dayNumber: number;
+    time: string | null;
     title: string;
     description: string | null;
     startLocation: string | null;
@@ -446,6 +458,9 @@ export type MyActivityItem = {
   title: string | null;
   status: PackageStatus;
   durationDays: number | null;
+  /** Single-day packages: duration in hours, shown instead of days. */
+  durationHours: number | null;
+  itineraryType: ItineraryType;
 
   nextSchedule: {
     id: string;
@@ -490,6 +505,9 @@ export type PublicPackageSearchItem = {
  difficulty: Difficulty | null;
 
   durationDays: number | null;
+  /** Single-day packages: duration in hours, shown instead of days. */
+  durationHours: number | null;
+  itineraryType: ItineraryType;
 
   trekLeader: {
     id: string;
@@ -571,6 +589,9 @@ export type PublicPackageDetail = {
 
   difficulty: Difficulty | null;
   durationDays: number | null;
+  /** Single-day packages: duration in hours, shown instead of days. */
+  durationHours: number | null;
+  itineraryType: ItineraryType;
   distanceKm: number | null;
 
   trekLeader: {
