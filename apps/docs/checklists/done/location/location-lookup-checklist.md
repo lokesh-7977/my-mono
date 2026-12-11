@@ -1,6 +1,6 @@
 # Location lookup for forms — backend checklist
 
-**Status:** Implemented (2026-12-10) except the items moved to [`../../location/location-lookup-checklist.md`](../../location/location-lookup-checklist.md).
+**Status:** Implemented (2026-12-10; the rest 2026-12-11, see the second Resolution).
 
 **Audience:** Backend team.
 
@@ -59,3 +59,11 @@ Not urgent: breadcrumbs today cost 4–6 small queries on pages cached for 5 min
 - **§1-§2** `GET /api/location` and `/{id}/children` take optional `search`, `type` (comma-separated), `parentId` / `withinId`, `cursor` and `limit` (max 20), return `{ id, name, type, parentId, slug, parents }`, and page with `nextCursor` / `hasNextPage`.
 - **§3** `PATCH /api/onboarding/profile` accepts `locationId` (400 if it doesn't exist) and fills `state`, `city` (the district or town itself) and `country` from its chain. Both `GET` and `PATCH` return `location: { id, name, type, chain }`, the chain running from the country down to the location. Team and vendor-profile locations are still a decision.
 - **§4** Data task, not code: run `pnpm exec tsx prisma/location-seed.ts` in `packages/database` against staging to load every state from the LGD CSV.
+
+## Resolution (backend, 2026-12-11)
+
+The items that were left open are done:
+
+- **§3 Location ids on other forms.** Vendor profile: `regionIds` on `PATCH /api/onboarding/vendor-profile/expertise` (see the onboarding checklist). Team: `POST /api/team` takes `locationId` (city, state and country are derived from its chain; 404 for an unknown id) instead of free text, like `PATCH /api/team/{teamId}`.
+- **§4 Staging data.** `apps/api/src/scripts/seed-staging.ts` upserts all 36 states and union territories from the LGD CSV (`--with-districts` adds districts) and recomputes ancestry (commit `2c4a823`).
+- **§5 Ancestor paths.** `Location.ancestorIds` (root down to the parent) and `depth`, indexed on `ancestorIds`; breadcrumbs read the chain in one query and descendant lookups (`withinId`, package location filters) use one indexed query, falling back to walking `parentId` for rows not backfilled (commit `f3928c3`). The LGD seed writes them; backfill existing rows with `pnpm --filter api backfill:location-ancestors`. No endpoint reparents a location today; one that does must recompute the moved location's and its descendants' `ancestorIds`.

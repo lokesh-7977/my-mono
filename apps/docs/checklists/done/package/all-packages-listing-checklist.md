@@ -6,7 +6,7 @@
 
 **Scope:** a public "All Packages" page in `apps/web`. Unlike the trek page's package list (`GET /api/package/master-trek/{masterTrekId}`), it lists published packages from **every** master trek, with search, filters, sort and "Load More". The homepage "View All" next to "Popular Upcoming Departures" links here.
 
-**Related:** [`../master-trek/trek-packages-listing-checklist.md`](../master-trek/trek-packages-listing-checklist.md) (the per-trek list, whose card and filters this reuses), [`package-wishlist-checklist.md`](./package-wishlist-checklist.md) (the heart on each card), [`../../location/location-lookup-checklist.md`](../../location/location-lookup-checklist.md) §5 (ancestor paths, for filtering by state).
+**Related:** [`../master-trek/trek-packages-listing-checklist.md`](../master-trek/trek-packages-listing-checklist.md) (the per-trek list, whose card and filters this reuses), [`package-wishlist-checklist.md`](./package-wishlist-checklist.md) (the heart on each card), [`../location/location-lookup-checklist.md`](../location/location-lookup-checklist.md) §5 (ancestor paths, for filtering by state).
 
 ---
 

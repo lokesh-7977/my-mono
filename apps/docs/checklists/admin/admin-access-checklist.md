@@ -1,6 +1,6 @@
 # Admin portal access — backend checklist
 
-**Status:** Open. Only what is left; the implemented part and its Resolution are in [`../done/admin/admin-access-checklist.md`](../done/admin/admin-access-checklist.md).
+**Status:** Open (§8 partly shipped 2026-12-11). Only what is left; the implemented part and its Resolution are in [`../done/admin/admin-access-checklist.md`](../done/admin/admin-access-checklist.md).
 
 **Audience:** Backend team.
 
@@ -54,10 +54,12 @@ Fields affected (`apps/api/src/validators/`):
 | Team (`team.validator.ts`) | `logoUrl` | decide (`ICON`?) |
 | Master trek and location (admin only) | `coverImageUrl`, `galleryImages[]`, `imageUrls[]`, `iconUrl`, `heroImageUrl` | `TREK_COVER`, `TREK_GALLERY`, `ICON`; lower priority, staff only |
 
+**Progress (2026-12-11).** Media ids are accepted (URLs still accepted during the transition, not both in one request) for `avatarMediaId`, experience `imageMediaIds[]` and `certificateMediaId` (onboarding), package `galleryMediaIds[]` and itinerary `imageMediaIds[]`. Each id must be a confirmed (`UPLOADED`) upload of the caller with the field's purpose, or media already on the record or its master trek (staff photos); the stored URL comes from the `Media` row (`resolveImageField` in `services/media-ownership.service.ts`). **Still open:** reviews (`imageUrls`, URL check only), team `logoUrl` (no check; needs the purpose decision), and the staff-only master trek and location fields.
+
 **Fix (recommended): accept media ids, not URLs.**
 
-- [ ] Replace each URL field with a media id field (for example `avatarMediaId`, `experienceMediaIds[]`, `certificateMediaId`), or accept both during a transition.
-- [ ] For each id, load the `Media` row and reject (400) unless `ownerId` is the caller, `purpose` matches the field (table above) and `status` is `UPLOADED`. Staff-only endpoints may allow media owned by any admin.
+- [ ] Replace each URL field with a media id field, or accept both during a transition. Done for onboarding and packages; left: reviews, team logo, master trek and location (staff).
+- [ ] For each id, load the `Media` row and reject (400) unless `ownerId` is the caller, `purpose` matches the field (table above) and `status` is `UPLOADED`. Staff-only endpoints may allow media owned by any admin. Done wherever ids are accepted.
 - [ ] Store the row's own `url` (or, better, a relation to `Media`), so the stored address always comes from our data.
 - [ ] Optionally mark media as attached, so a cleanup job can delete uploads that were never used or were replaced.
 
