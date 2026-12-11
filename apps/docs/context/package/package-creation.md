@@ -1,0 +1,53 @@
+# Creating a package: product decisions
+
+**What this is:** how a vendor builds a trek package in the admin "Add new package" wizard (`/treks/new`), and why. Decisions taken on 2026-12-11.
+
+**Related:** [`trek-access-rules.md`](./trek-access-rules.md) (which treks a vendor may pick), [`../team/team-accounts.md`](../team/team-accounts.md) (personal and team packages). Where the API differs: [`../../checklists/package/package-create-checklist.md`](../../checklists/package/package-create-checklist.md).
+
+---
+
+## 1. The flow
+
+```
+Select Trek ──► Basics ──► Itinerary ──► Inclusions ──► (Schedules) ──► Publish
+   │
+   └─ creates the draft package (POST /api/package), owned by the vendor (teams later)
+```
+
+Each step saves to the draft as the vendor continues, so a draft can be left and resumed.
+
+## 2. Master trek vs package
+
+A **master trek** is staff's description of a trail: its difficulty, an approximate distance, its region, and one or more **routes** with template days. A **package** is one vendor's offer on that trek: their own itinerary, photos, inclusions, price and departures.
+
+| Field | Source | Vendor can change? | Why |
+|---|---|---|---|
+| Difficulty | Master trek | **No** (locked) | It decides who may offer the trek ([trek access](./trek-access-rules.md)); a vendor must not relabel a Pro trek as Easy |
+| Region / location | Prefilled from the master trek | Yes | A trail can cross a state border; the vendor may name a specific place or town |
+| Distance | Prefilled from the master trek | Yes | The trek's distance is approximate across its routes; the vendor gives their trail's exact figure |
+| Title, intro, gallery | Vendor | Yes | |
+
+In most cases vendors keep the prefilled region and distance.
+
+## 3. Itinerary: the route is a template, not a rule
+
+A master trek's routes are a **rough estimate**, averaged from what many professional mountaineers reported. Real trails vary: "Via Sangla" can be a 2-, 3- or 4-day trek depending on the trail a professional chooses. Restricting vendors to the template would spread misinformation, so:
+
+- **Templates are optional.** The vendor can start from one of the trek's routes (its days are copied in as a starting point; typing a 15-day itinerary by hand is a chore) **or start from scratch**.
+- **The itinerary is the vendor's own.** They can edit every day, add and remove days (4 template days can become 6), and rewrite them entirely. Nothing compares the package with the route.
+- **Vendors can't create new routes** on the master trek. A trail that differs is described in the package's own itinerary.
+- **The package's duration follows its itinerary** (a 6-day itinerary is a 6-day package).
+
+### Each itinerary item
+
+- **Multi-day treks:** one item per day (Day 01, Day 02…).
+- **Single-day treks:** the trek's duration is in **hours**, and the items are **timed stops** through the day (06:00 start, 09:30 summit, 12:00 lunch…), not "Day 01, Day 02".
+- One photo per item. Distance and altitude are numbers. Start and end location are optional.
+
+## 4. Price and group size
+
+The vendor sets an **estimated price per trekker** and an **approximate group size** for the package. They are not binding: every departure (schedule) has its own price and seats. They **prefill each new departure**, so a vendor can often just pick dates, save and publish.
+
+## 5. Who owns the package
+
+For now every package is the vendor's own. Packages for a team come with team accounts ([`../team/team-accounts.md`](../team/team-accounts.md)).
