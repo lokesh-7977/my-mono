@@ -3,7 +3,8 @@ import { pageQuery } from "../utils/cursor-page.js";
 import { z } from "@hono/zod-openapi";
 import { isWholePaise } from "../utils/money.js";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
-import {Difficulty, PackageStatus} from "@mono/database";
+import { Difficulty, PackageStatus } from "@mono/database";
+import { MediaIdSchema, bothSent } from "./upload.validator.js";
 
 const RupeeAmountSchema = z
   .number()
@@ -67,12 +68,8 @@ export const UpdatePackageBasicsSchema = z.object({
       example: "STATE:5",
     }),
 
-  difficulty: z
-  .nativeEnum(Difficulty)
-  .optional()
-  .openapi({
-    example: "MODERATE",
-  }),
+  // No difficulty: a package always has its master trek's difficulty
+  // (package-create-checklist.md Â§2). A difficulty sent here is ignored.
 
   durationDays: z
     .coerce
@@ -97,11 +94,23 @@ export const UpdatePackageBasicsSchema = z.object({
     .array(z.string().url())
     .optional()
     .openapi({
+      description: "Deprecated: send galleryMediaIds. The full gallery, in order.",
       example: [
         "https://example.com/kedarkantha-1.jpg",
         "https://example.com/kedarkantha-2.jpg",
       ],
     }),
+
+  galleryMediaIds: z
+    .array(MediaIdSchema)
+    .optional()
+    .openapi({
+      description: "The full gallery, in order, as media ids: confirmed PACKAGE_GALLERY uploads of the caller, or TREK_GALLERY/TREK_COVER media of the package's master trek. Use instead of galleryImages.",
+    }),
+}).superRefine((data, ctx) => {
+  if (bothSent(data.galleryImages, data.galleryMediaIds)) {
+    ctx.addIssue({ code: "custom", path: ["galleryMediaIds"], message: "Send galleryMediaIds or galleryImages, not both" });
+  }
 });
 
 
@@ -132,12 +141,19 @@ export const PackageItineraryDaySchema = z.object({
       example: "Trek through dense pine forest to Juda Ka Talab.",
     }),
 
+  // Start, end and duration are optional (package-create-checklist.md Â§6).
   startLocation: z
     .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
     .openapi({ example: "Sankri" }),
 
   endLocation: z
     .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
     .openapi({ example: "Juda Ka Talab" }),
 
   distanceKm: z
@@ -147,22 +163,36 @@ export const PackageItineraryDaySchema = z.object({
 
   duration: z
     .string()
+    .trim()
+    .optional()
+    .transform((value) => value || undefined)
     .openapi({ example: "4 hours" }),
 
   altitude: z
     .number()
     .positive()
-    .openapi({ example: 2780 }),
+    .openapi({ description: "Metres.", example: 2780 }),
 
   imageUrls: z
     .array(z.string().url())
+    .optional()
     .openapi({
+      description: "Deprecated: send imageMediaIds.",
       example: [
         "https://res.cloudinary.com/demo/image/upload/day-1-1.jpg",
       ],
     }),
 
-  
+  imageMediaIds: z
+    .array(MediaIdSchema)
+    .optional()
+    .openapi({
+      description: "Media ids: confirmed ITINERARY_IMAGE uploads of the caller, or photos of the route template's days. Use instead of imageUrls.",
+    }),
+}).superRefine((data, ctx) => {
+  if (bothSent(data.imageUrls, data.imageMediaIds)) {
+    ctx.addIssue({ code: "custom", path: ["imageMediaIds"], message: "Send imageMediaIds or imageUrls, not both" });
+  }
 });
 
 
@@ -179,8 +209,10 @@ export const GetPackageRoutesParamsSchema = z.object({
 export const CreatePackageItinerarySchema = z.object({
   routeId: z
     .string()
-    .min(1, "Route ID is required")
+    .min(1, "Route ID cannot be empty")
+    .optional()
     .openapi({
+      description: "The master trek route the days were prefilled from (a template, optional). Without it the itinerary is the vendor's own from scratch.",
       example: "01a0b464-0c2e-76f7-943b-15c39886dd68",
     }),
 
@@ -244,11 +276,22 @@ export const UpdatePackageItineraryDaySchema = z.object({
     .array(z.string().url())
     .optional()
     .openapi({
+      description: "Deprecated: send imageMediaIds.",
       example: [
         "https://res.cloudinary.com/demo/image/upload/day-2.jpg",
       ],
     }),
 
+  imageMediaIds: z
+    .array(MediaIdSchema)
+    .optional()
+    .openapi({
+      description: "Media ids: confirmed ITINERARY_IMAGE uploads of the caller, or photos of the route template's days.",
+    }),
+}).superRefine((data, ctx) => {
+  if (bothSent(data.imageUrls, data.imageMediaIds)) {
+    ctx.addIssue({ code: "custom", path: ["imageMediaIds"], message: "Send imageMediaIds or imageUrls, not both" });
+  }
 });
 
 
@@ -320,6 +363,17 @@ export const AddPackageItineraryDaySchema =
     example:
       "Participants must be able to jog 5 km in 30 minutes. Previous high-altitude experience is recommended but not mandatory.",
   }),
+
+  // Estimates that prefill new departures (package-create-checklist.md Â§3).
+  defaultPrice: RupeeAmountSchema.nullable().optional().openapi({
+    description: "Base price per trekker in rupees; prefills each new departure's price. null clears it.",
+    example: 16500,
+  }),
+
+  defaultGroupSize: z.number().int().positive().max(500).nullable().optional().openapi({
+    description: "Approximate group size; prefills each new departure's maxParticipants. null clears it.",
+    example: 12,
+  }),
 });
 
 export const CreatePackageScheduleSchema = z.object({
@@ -371,11 +425,13 @@ export const CreatePackageScheduleSchema = z.object({
     example: "INR",
   }),
 
-  minParticipants: z.number().int().positive().openapi({
+  minParticipants: z.number().int().positive().optional().openapi({
+    description: "Defaults to 1.",
     example: 5,
   }),
 
-  maxParticipants: z.number().int().positive().openapi({
+  maxParticipants: z.number().int().positive().optional().openapi({
+    description: "Defaults to the package's defaultGroupSize.",
     example: 12,
   }),
 

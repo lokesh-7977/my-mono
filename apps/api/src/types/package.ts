@@ -107,7 +107,8 @@ export type CreatePackageItineraryInput =
 
   export type CreatePackageItineraryResponse = {
   packageId: string;
-  routeId: string;
+  /** null when the itinerary was built without a route template. */
+  routeId: string | null;
 
   days: {
     id: string;
@@ -197,6 +198,73 @@ export type UpdatePackageInclusionsResponse = {
 
   fitnessAndExperienceRequirement: string | null;
 
+  /** Rupees per trekker; prefills new departures. */
+  defaultPrice: number | null;
+  /** Prefills new departures' maxParticipants. */
+  defaultGroupSize: number | null;
+
+  updatedAt: Date;
+};
+
+/** GET /api/package/{id}: the package as its editors see it (package-create-checklist.md §1). */
+export type PackageOwnerResponse = {
+  id: string;
+  status: PackageStatus;
+  createdByUserId: string;
+  teamId: string | null;
+  /** The route template the itinerary started from; null when built from scratch. */
+  routeId: string | null;
+  route: { id: string; name: string } | null;
+  masterTrekId: string;
+  masterTrek: {
+    id: string;
+    name: string;
+    slug: string;
+    difficulty: Difficulty;
+    durationDays: number;
+    distanceKm: number | null;
+    maxAltitude: number | null;
+    locationId: string;
+    coverImageUrl: string | null;
+  };
+  title: string | null;
+  description: string | null;
+  galleryImages: string[];
+  locationId: string | null;
+  location: { id: string; name: string; type: string } | null;
+  /** Always the master trek's difficulty. */
+  difficulty: Difficulty;
+  distanceKm: number | null;
+  durationDays: number | null;
+  ascentDistanceKm: number | null;
+  ascentTime: string | null;
+  descentDistanceKm: number | null;
+  descentTime: string | null;
+  highlights: string[];
+  inclusions: string[];
+  exclusions: string[];
+  packingList: string[];
+  fitnessAndExperienceRequirement: string | null;
+  defaultPrice: number | null;
+  defaultGroupSize: number | null;
+  itineraryDays: {
+    id: string;
+    dayNumber: number;
+    title: string;
+    description: string | null;
+    startLocation: string | null;
+    endLocation: string | null;
+    distanceKm: number | null;
+    duration: string | null;
+    altitude: number | null;
+    imageUrls: string[];
+  }[];
+  /** Number of departures (any status). */
+  scheduleCount: number;
+  /** What publish still needs; empty when the package can be published. */
+  missingForPublish: string[];
+  publishedAt: Date | null;
+  createdAt: Date;
   updatedAt: Date;
 };
 

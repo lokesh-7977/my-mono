@@ -25,8 +25,12 @@ import {
   findMasterTrekById,
   findMasterTrekItinerary,
   findMasterTrekRoutes,
+  findMasterTrekRouteImageUrls,
   findPackageById,
+  findPackageForOwner,
   findPackageForPublish,
+  findPackageItineraryImageUrls,
+  syncPackageDurationDays,
   findPackageItineraryDay,
   findPackageItineraryDayByNumber,
   findPackageScheduleById,
@@ -49,9 +53,10 @@ import {
   updatePackageSchedule,
   updatePackageScheduleType,
 } from "../repositories/package.repository.js";
-import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
+import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageOwnerResponse, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
-import { assertOwnUploads } from "./media-ownership.service.js";
+import { toRupees } from "../utils/money.js";
+import { resolveImageField } from "./media-ownership.service.js";
 import { assertCanEditPackage } from "./package-access.service.js";
 import {
   ADMIN_MAX_DIFFICULTY,
@@ -62,6 +67,71 @@ import {
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
 import { findTeamMember } from "../repositories/team.repository.js";
+
+/** Gallery photos a package needs before it can be published. */
+export const MIN_GALLERY_IMAGES = 5;
+
+/** Inclusions-step fields publish requires, matching the vendor portal's required fields. */
+const missingForPublish = (pkg: {
+  galleryImages: string[];
+  inclusions: string[];
+  exclusions: string[];
+  packingList: string[];
+  fitnessAndExperienceRequirement: string | null;
+}): string[] => [
+  ...(pkg.galleryImages.length < MIN_GALLERY_IMAGES ? [`at least ${MIN_GALLERY_IMAGES} gallery photos`] : []),
+  ...(pkg.inclusions.length === 0 && pkg.exclusions.length === 0 ? ["inclusions or exclusions"] : []),
+  ...(pkg.packingList.length === 0 ? ["packing list"] : []),
+  ...(!pkg.fitnessAndExperienceRequirement?.trim() ? ["fitness and experience requirement"] : []),
+];
+
+/** Photos an itinerary day may reuse: the package's own and its trek's route templates. */
+const itineraryImagesOnRecord = async (pkg: { id: string; masterTrekId: string }) => [
+  ...(await findPackageItineraryImageUrls(pkg.id)),
+  ...(await findMasterTrekRouteImageUrls(pkg.masterTrekId)),
+];
+
+const resolveItineraryImages = async (
+  userId: string,
+  day: { imageUrls?: string[]; imageMediaIds?: string[] },
+  reusable: string[],
+): Promise<string[]> =>
+  (await resolveImageField(
+    userId,
+    { urls: day.imageUrls, mediaIds: day.imageMediaIds },
+    "ITINERARY_IMAGE",
+    reusable,
+  )) ?? [];
+
+/**
+ * GET /api/package/{id}: a draft (or published package) as its editors see
+ * it, so the vendor portal can resume the wizard (package-create-checklist.md Â§1).
+ */
+export const getPackageForOwnerService = async (
+  userId: string,
+  packageId: string,
+): Promise<PackageOwnerResponse> => {
+  const pkg = await findPackageForOwner(packageId);
+
+  if (!pkg) {
+    throw new CustomError("Package not found", 404);
+  }
+
+  await assertCanEditPackage(userId, pkg, "You are not authorized to access this package");
+
+  const { defaultPricePaise, _count, masterTrek, route, ...rest } = pkg;
+
+  return {
+    ...rest,
+    // Always the trek's difficulty (Â§2).
+    difficulty: masterTrek.difficulty,
+    masterTrek,
+    route,
+    defaultPrice: toRupees(defaultPricePaise),
+    scheduleCount: _count.schedules,
+    missingForPublish: missingForPublish(pkg),
+  };
+};
 
 const TREK_ROLES_ONLY =
   "Trek packages are for Local Trail Guides, Trek Leaders and Mountaineers";
@@ -93,7 +163,7 @@ export const createPackageService = async (
   // INDIVIDUAL PACKAGE
   if (!data.teamId) {
     // Staff build packages on any trek, owned by themselves
-    // (trek-access-checklist.md §2).
+    // (trek-access-checklist.md Â§2).
     if (isAdmin) {
       return createPackage(userId, data, masterTrek);
     }
@@ -111,7 +181,7 @@ export const createPackageService = async (
       );
     }
 
-    // Access follows the approved role, not certificates added later (§1, §4).
+    // Access follows the approved role, not certificates added later (Â§1, Â§4).
     const maxDifficulty = trekMaxDifficulty(vendorProfile.vendorType);
 
     if (!maxDifficulty) {
@@ -153,7 +223,7 @@ export const createPackageService = async (
 
   if (!isAdmin) {
     // A team reaches its best trek-role member's level; experience-role
-    // members don't count (trek-access-checklist.md §1).
+    // members don't count (trek-access-checklist.md Â§1).
     const level = teamMaxDifficulty(
       selectedMembership.team.members.map((member) => member.user.vendorProfile?.vendorType),
     );
@@ -203,18 +273,25 @@ export const updatePackageBasicsService = async (
     }
   }
 
-  if (data.galleryImages?.length) {
+  const { galleryMediaIds, galleryImages, ...basics } = data;
+  let gallery: string[] | undefined;
+
+  if (galleryImages !== undefined || galleryMediaIds !== undefined) {
     // New photos must be the vendor's own confirmed uploads; photos already on
     // the package or on its master trek (staff uploads) may be kept or reused.
     const trek = await findMasterTrekById(existingPackage.masterTrekId);
-    await assertOwnUploads(userId, data.galleryImages, "PACKAGE_GALLERY", [
-      ...existingPackage.galleryImages,
-      ...(trek?.galleryImages ?? []),
-      trek?.coverImageUrl,
-    ]);
+    gallery = await resolveImageField(
+      userId,
+      { urls: galleryImages, mediaIds: galleryMediaIds },
+      "PACKAGE_GALLERY",
+      [...existingPackage.galleryImages, ...(trek?.galleryImages ?? []), trek?.coverImageUrl],
+    );
   }
 
-  return updatePackageBasics(packageId, data);
+  return updatePackageBasics(packageId, {
+    ...basics,
+    ...(gallery !== undefined && { galleryImages: gallery }),
+  });
 };
 
 export const getPackageItineraryService = async (
@@ -295,19 +372,18 @@ export const createPackageItineraryService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
-  const route = await findRouteForMasterTrek(
-    input.routeId,
-    existingPackage.masterTrekId,
-  );
+  // The route is an optional template (package-create-checklist.md Â§5): the
+  // days are the vendor's own and are never compared with it.
+  const route = input.routeId
+    ? await findRouteForMasterTrek(input.routeId, existingPackage.masterTrekId)
+    : null;
 
-  if (!route) {
+  if (input.routeId && !route) {
     throw new CustomError(
       "Invalid route for this package",
       400,
     );
   }
-
-  
 
   const existingDays =
     await countPackageItineraryDays(packageId);
@@ -320,9 +396,10 @@ export const createPackageItineraryService = async (
   }
 
   // Prefill ascent/descent from the route template; keep anything the vendor
-  // already set (package-ascent-descent-stats-checklist.md §4.2).
+  // already set (package-ascent-descent-stats-checklist.md Â§4.2).
   const stats: Record<string, number | string> = {};
   for (const key of ["ascentDistanceKm", "ascentTime", "descentDistanceKm", "descentTime"] as const) {
+    if (!route) break;
     const fromRoute = (route as Record<string, unknown>)[key];
     const current = (existingPackage as Record<string, unknown>)[key];
     if ((current === null || current === undefined) && fromRoute !== null && fromRoute !== undefined) {
@@ -331,11 +408,18 @@ export const createPackageItineraryService = async (
   }
 
 
+  const reusable = await itineraryImagesOnRecord(existingPackage);
+  const days = [];
+
+  for (const day of input.days) {
+    days.push({ ...day, imageUrls: await resolveItineraryImages(userId, day, reusable) });
+  }
+
   const result =
     await createPackageItinerary(
       packageId,
       input.routeId,
-      input.days,
+      days,
       stats,
     );
 
@@ -348,7 +432,7 @@ export const createPackageItineraryService = async (
 
   return {
     packageId: result.id,
-    routeId: result.routeId!,
+    routeId: result.routeId,
     days: result.itineraryDays,
   };
 };
@@ -398,9 +482,13 @@ export const updatePackageItineraryDayService = async (
     }
   }
 
+  const imageUrls = input.imageUrls !== undefined || input.imageMediaIds !== undefined
+    ? await resolveItineraryImages(userId, input, await itineraryImagesOnRecord(existingPackage))
+    : undefined;
+
   return updatePackageItineraryDay(
     dayId,
-    input,
+    { ...input, imageUrls },
   );
 };
 
@@ -434,7 +522,10 @@ export const deletePackageItineraryDayService = async (
     );
   }
 
-  return deletePackageItineraryDay(dayId);
+  const deleted = await deletePackageItineraryDay(dayId);
+  await syncPackageDurationDays(packageId);
+
+  return deleted;
 };
 
 export const addPackageItineraryDayService = async (
@@ -469,10 +560,13 @@ export const addPackageItineraryDayService = async (
   }
 
 
-  return addPackageItineraryDay(
-    packageId,
-    input,
-  );
+  const day = await addPackageItineraryDay(packageId, {
+    ...input,
+    imageUrls: await resolveItineraryImages(userId, input, await itineraryImagesOnRecord(existingPackage)),
+  });
+  await syncPackageDurationDays(packageId);
+
+  return day;
 };
 
 
@@ -495,10 +589,12 @@ export const updatePackageInclusionsService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
-  return updatePackageInclusions(
+  const { defaultPricePaise, ...updated } = await updatePackageInclusions(
     packageId,
     input,
   );
+
+  return { ...updated, defaultPrice: toRupees(defaultPricePaise) };
 };
 
 export const createPackageScheduleService = async (
@@ -514,7 +610,29 @@ export const createPackageScheduleService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
- 
+  // Missing price and seats come from the package's defaults
+  // (package-create-checklist.md Â§3).
+  if (
+    input.price === undefined &&
+    input.adultPrice === undefined &&
+    input.childPrice === undefined &&
+    existingPackage.defaultPricePaise !== null
+  ) {
+    input = { ...input, price: toRupees(existingPackage.defaultPricePaise) };
+  }
+
+  if (input.maxParticipants === undefined) {
+    if (existingPackage.defaultGroupSize === null) {
+      throw new CustomError(
+        "Provide maxParticipants, or set the package's default group size",
+        400,
+      );
+    }
+
+    input = { ...input, maxParticipants: existingPackage.defaultGroupSize };
+  }
+
+  input = { ...input, minParticipants: input.minParticipants ?? 1 };
 
 const hasSinglePrice = input.price !== undefined;
 const hasAdultPrice = input.adultPrice !== undefined;
@@ -548,7 +666,7 @@ if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
     );
   }
 
-  if (input.minParticipants > input.maxParticipants) {
+  if (input.minParticipants! > input.maxParticipants!) {
     throw new CustomError(
       "Minimum participants cannot exceed maximum participants",
       400,
@@ -1128,9 +1246,14 @@ export const publishPackageService = async (
     );
   }
 
-  if (existingPackage.schedules.length === 0) {
+  // No departure is needed: a published package without one can be found
+  // and enquired about, and becomes bookable once a departure opens
+  // (package-create-checklist.md Â§7).
+  const missing = missingForPublish(existingPackage);
+
+  if (missing.length > 0) {
     throw new CustomError(
-      "At least one schedule is required before publishing",
+      `Complete these before publishing: ${missing.join(", ")}`,
       400,
     );
   }
@@ -1717,7 +1840,7 @@ export const getPackageCreationContextsService = async (
       );
     }
 
-    // Experience roles get no individual trek context (trek-access-checklist.md §1).
+    // Experience roles get no individual trek context (trek-access-checklist.md Â§1).
     const maxDifficulty = trekMaxDifficulty(vendor.vendorProfile.vendorType);
 
     if (maxDifficulty) {

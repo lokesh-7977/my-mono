@@ -137,7 +137,7 @@ export const findPackageById = async (
 
 export const updatePackageBasics = async (
   packageId: string,
-  data: UpdatePackageBasicsInput,
+  data: Omit<UpdatePackageBasicsInput, "galleryMediaIds">,
 ) => {
   return prisma.package.update({
     where: {
@@ -241,31 +241,32 @@ export type PackageTrailStats = {
   descentTime?: string | null;
 };
 
+/**
+ * Stores the vendor's own itinerary. `routeId` records the template the days
+ * were prefilled from (optional, package-create-checklist.md §5); the duration
+ * follows the number of days.
+ */
 export const createPackageItinerary = async (
   packageId: string,
-  routeId: string,
-  days: CreatePackageItineraryInput["days"],
+  routeId: string | undefined,
+  days: Array<CreatePackageItineraryInput["days"][number] & { imageUrls: string[] }>,
   stats: PackageTrailStats = {},
 ) => {
   return prisma.$transaction(async (tx) => {
 
     await tx.package.update({
-  where: {
-    id: packageId,
-  },
-
-  data: {
-    route: {
-      connect: {
-        id: routeId,
+      where: {
+        id: packageId,
       },
-    },
-    ...stats,
-  },
-});
+
+      data: {
+        ...(routeId && { route: { connect: { id: routeId } } }),
+        durationDays: days.length,
+        ...stats,
+      },
+    });
 
     for (const day of days) {
-       console.log("3. BEFORE DAY CREATE", day.dayNumber);
       await tx.packageItineraryDay.create({
         data: {
           id: uuidv7(),
@@ -284,7 +285,6 @@ export const createPackageItinerary = async (
 
           imageUrls: day.imageUrls,
         },
-
       });
     }
 
@@ -439,7 +439,7 @@ export const findPackageItineraryDayByNumber = async (
 
 export const addPackageItineraryDay = async (
   packageId: string,
-  input: AddPackageItineraryDayInput,
+  input: AddPackageItineraryDayInput & { imageUrls: string[] },
 ) => {
   return prisma.packageItineraryDay.create({
     data: {
@@ -540,10 +540,18 @@ export const updatePackageInclusions = async (
         packingList: data.packingList,
       }),
 
-     ...(data.fitnessAndExperienceRequirement !== undefined && {
-  fitnessAndExperienceRequirement:
-    data.fitnessAndExperienceRequirement,
-}),
+      ...(data.fitnessAndExperienceRequirement !== undefined && {
+        fitnessAndExperienceRequirement:
+          data.fitnessAndExperienceRequirement,
+      }),
+
+      ...(data.defaultPrice !== undefined && {
+        defaultPricePaise: toPaise(data.defaultPrice),
+      }),
+
+      ...(data.defaultGroupSize !== undefined && {
+        defaultGroupSize: data.defaultGroupSize,
+      }),
     },
 
     select: {
@@ -555,6 +563,9 @@ export const updatePackageInclusions = async (
       packingList: true,
 
       fitnessAndExperienceRequirement: true,
+
+      defaultPricePaise: true,
+      defaultGroupSize: true,
 
       updatedAt: true,
     },
@@ -595,9 +606,9 @@ childPricePaise: toPaise(input.childPrice ?? null),
 
 currency: input.currency ?? "INR",
 
-      minParticipants: input.minParticipants,
-      maxParticipants: input.maxParticipants,
-      availableSeats: input.maxParticipants,
+      minParticipants: input.minParticipants!,
+      maxParticipants: input.maxParticipants!,
+      availableSeats: input.maxParticipants!,
 
       cancellationPolicy: input.cancellationPolicy,
     },
@@ -1717,6 +1728,105 @@ export const findPackageScheduleForCompletion = async (
           teamId: true,
         },
       },
+    },
+  });
+};
+
+
+/** durationDays follows the itinerary's day count (package-create-checklist.md §5). */
+export const syncPackageDurationDays = async (packageId: string) => {
+  const days = await prisma.packageItineraryDay.count({ where: { packageId } });
+
+  return prisma.package.update({
+    where: { id: packageId },
+    data: { durationDays: days > 0 ? days : null },
+    select: { id: true, durationDays: true },
+  });
+};
+
+/** Photos of every route day of a master trek: templates a vendor may reuse. */
+export const findMasterTrekRouteImageUrls = async (masterTrekId: string): Promise<string[]> => {
+  const days = await prisma.trekItineraryDay.findMany({
+    where: { route: { masterTrekId } },
+    select: { imageUrls: true },
+  });
+
+  return days.flatMap((day) => day.imageUrls);
+};
+
+/** Image URLs already on a package's itinerary days. */
+export const findPackageItineraryImageUrls = async (packageId: string): Promise<string[]> => {
+  const days = await prisma.packageItineraryDay.findMany({
+    where: { packageId },
+    select: { imageUrls: true },
+  });
+
+  return days.flatMap((day) => day.imageUrls);
+};
+
+/** A package as its owner (or team, or staff) edits it: package-create-checklist.md §1. */
+export const findPackageForOwner = async (packageId: string) => {
+  return prisma.package.findUnique({
+    where: { id: packageId },
+    select: {
+      id: true,
+      status: true,
+      createdByUserId: true,
+      teamId: true,
+      routeId: true,
+      masterTrekId: true,
+      title: true,
+      description: true,
+      galleryImages: true,
+      locationId: true,
+      location: { select: { id: true, name: true, type: true } },
+      difficulty: true,
+      distanceKm: true,
+      durationDays: true,
+      ascentDistanceKm: true,
+      ascentTime: true,
+      descentDistanceKm: true,
+      descentTime: true,
+      highlights: true,
+      inclusions: true,
+      exclusions: true,
+      packingList: true,
+      fitnessAndExperienceRequirement: true,
+      defaultPricePaise: true,
+      defaultGroupSize: true,
+      publishedAt: true,
+      createdAt: true,
+      updatedAt: true,
+      route: { select: { id: true, name: true } },
+      masterTrek: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          difficulty: true,
+          durationDays: true,
+          distanceKm: true,
+          maxAltitude: true,
+          locationId: true,
+          coverImageUrl: true,
+        },
+      },
+      itineraryDays: {
+        orderBy: { dayNumber: "asc" },
+        select: {
+          id: true,
+          dayNumber: true,
+          title: true,
+          description: true,
+          startLocation: true,
+          endLocation: true,
+          distanceKm: true,
+          duration: true,
+          altitude: true,
+          imageUrls: true,
+        },
+      },
+      _count: { select: { schedules: true } },
     },
   });
 };

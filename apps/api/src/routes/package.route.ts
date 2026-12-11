@@ -5,7 +5,7 @@ import {
   authMiddleware,
   requireRole,
 } from "../middlewares/auth.middleware.js";
-import { createPackageEnquiryController, listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
+import { createPackageEnquiryController, listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageForOwnerController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
 import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 
 
@@ -71,6 +71,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Create package draft",
+    description:
+      "Creates a draft on a master trek, copying its title, description, location, difficulty, duration and distance. Trek roles only, up to their level (Local Trail Guide Easy, Trek Leader Moderate, Mountaineer Pro); with teamId, up to the team's best trek-role member. Experience roles get 403. ADMIN may create on any trek (owned by the admin). Editable afterwards by the creator, every active member of the team, or ADMIN.",
 
     security: [
       {
@@ -162,6 +164,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Update package basics",
+    description:
+      "difficulty is not accepted (a package always has its master trek's). Send the gallery as galleryMediaIds (galleryImages is still accepted): confirmed PACKAGE_GALLERY uploads of the caller, or the master trek's own photos.",
 
     security: [
       {
@@ -446,6 +450,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Create package itinerary",
+    description:
+      "routeId is optional: with it, the route is recorded as the template the days started from and ascent/descent are prefilled from it; without it, the itinerary is built from scratch. The days are the vendor's own and are not compared with the route. durationDays is set to the number of days. startLocation, endLocation and duration are optional. Images: imageMediaIds (or imageUrls) of the caller's ITINERARY_IMAGE uploads or the trek's route photos.",
 
     security: [
       {
@@ -665,6 +671,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Delete package itinerary day",
+    description:
+      "Updates durationDays to the new number of days.",
 
     security: [
       {
@@ -755,6 +763,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Add itinerary day to package",
+    description:
+      "Updates durationDays to the new number of days.",
 
     security: [
       {
@@ -870,6 +880,8 @@ PackageRoutes.openapi(
 
     summary:
       "Update package inclusions and requirements",
+    description:
+      "Also takes defaultPrice (rupees per trekker) and defaultGroupSize, the estimates that prefill each new departure; null clears them.",
 
     security: [
       {
@@ -975,6 +987,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Create package schedule",
+    description:
+      "Price and seats default to the package's defaultPrice (single price) and defaultGroupSize (maxParticipants) when not sent; minParticipants defaults to 1. 400 when neither the request nor the package has a group size.",
 
     security: [
       {
@@ -1808,6 +1822,8 @@ PackageRoutes.openapi(
     tags: ["Package"],
 
     summary: "Publish package",
+    description:
+      "No departure is needed: a published package without one is listed without a price (trekkers can enquire) and becomes bookable once a departure opens. Requires title, location, duration, difficulty, at least one itinerary day, at least 5 gallery photos, inclusions or exclusions, a packing list and the fitness and experience requirement; a 400 lists what is missing (GET /{id} returns it as missingForPublish).",
 
     security: [
       {
@@ -2397,4 +2413,29 @@ PackageRoutes.openapi(
     middleware: [authMiddleware, requireRole("VENDOR", "ADMIN")],
   }),
   setVendorPackageTagsController as any,
+);
+
+
+// Registered last so the static paths above (/public, /search, /my-activities,
+// /creation-contexts, ...) are matched first.
+PackageRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/{id}",
+    tags: ["Package"],
+    summary: "Get a package for its editors (resume a draft)",
+    description:
+      "For the package's editors (the creator of a personal package, every active member of a team package, or ADMIN), in any status: basics, inclusions, default price and group size, itinerary days, the master trek summary, the route template (null when built from scratch), the number of departures and what publish still needs (missingForPublish). difficulty is always the master trek's.",
+    security: [{ bearerAuth: [] }],
+    request: { params: PublicPackageDetailParamSchema },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Package fetched successfully" },
+      401: { content: { "application/json": { schema: ErrorSchema } }, description: "Unauthorized" },
+      403: { content: { "application/json": { schema: ErrorSchema } }, description: "Not an editor of this package" },
+      404: { content: { "application/json": { schema: ErrorSchema } }, description: "Package not found" },
+      500: { content: { "application/json": { schema: ErrorSchema } }, description: "Failed to fetch package" },
+    },
+    middleware: [authMiddleware, requireRole("VENDOR", "ADMIN")],
+  }),
+  getPackageForOwnerController as any,
 );

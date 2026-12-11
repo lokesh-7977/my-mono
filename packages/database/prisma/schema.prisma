@@ -771,6 +771,11 @@ model Package {
   meetingPoint String?
   instructions String?
 
+  // Estimates that prefill every new departure (package-create-checklist.md §3);
+  // each schedule still stores its own price and seats.
+  defaultPricePaise Int? @db.Long
+  defaultGroupSize  Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

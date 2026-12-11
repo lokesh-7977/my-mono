@@ -37,7 +37,12 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(Repo.findRouteForMasterTrek).mockResolvedValue(route as never);
   vi.mocked(Repo.createPackageItinerary).mockResolvedValue({ id: "p1" } as never);
+  vi.mocked(Repo.findPackageItineraryImageUrls).mockResolvedValue([]);
+  vi.mocked(Repo.findMasterTrekRouteImageUrls).mockResolvedValue([]);
 });
+
+/** Days as stored: images resolved (none sent here). */
+const storedDays = input.days.map((day) => ({ ...day, imageUrls: [] }));
 
 describe("prefill from the route when the itinerary is created", () => {
   it("copies the route's ascent and descent onto the package", async () => {
@@ -45,7 +50,7 @@ describe("prefill from the route when the itinerary is created", () => {
 
     await createPackageItineraryService("v1", "p1", input as never).catch(() => undefined);
 
-    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", input.days, {
+    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", storedDays, {
       ascentDistanceKm: 6.5,
       ascentTime: "5 - 6 hours",
       descentDistanceKm: 4,
@@ -58,7 +63,7 @@ describe("prefill from the route when the itinerary is created", () => {
 
     await createPackageItineraryService("v1", "p1", input as never).catch(() => undefined);
 
-    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", input.days, {
+    expect(Repo.createPackageItinerary).toHaveBeenCalledWith("p1", "r1", storedDays, {
       ascentDistanceKm: 6.5,
       descentTime: "3 hours",
     });

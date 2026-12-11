@@ -48,20 +48,25 @@ export const assertOwnUploads = async (
  * Admin access checklist §8 (recommended fix): image fields may be sent as
  * media ids from /api/upload. Each id must be a confirmed (UPLOADED) upload of
  * the caller for the field's purpose; the returned URLs, in the order of
- * `ids`, come from our own Media rows, never from the client.
+ * `ids`, come from our own Media rows, never from the client. Media whose URL
+ * is in `alreadyStored` (already on the record, or staff photos it may reuse,
+ * such as the master trek's gallery) is accepted whoever uploaded it.
  */
 export const resolveOwnMediaUrls = async (
   userId: string,
   ids: string[],
   purpose: MediaPurpose,
+  alreadyStored: Iterable<string | null | undefined> = [],
 ): Promise<string[]> => {
   if (ids.length === 0) {
     return [];
   }
 
+  const reusable = new Set([...alreadyStored].filter(Boolean));
   const media = new Map((await findMediaByIds([...new Set(ids)])).map((row) => [row.id, row]));
   const invalid = ids.filter((id) => {
     const row = media.get(id);
+    if (row && reusable.has(row.url)) return false;
     return !row || row.ownerId !== userId || row.purpose !== purpose || row.status !== "UPLOADED";
   });
 
@@ -86,7 +91,7 @@ export const resolveImageField = async (
   alreadyStored: Iterable<string | null | undefined> = [],
 ): Promise<string[] | undefined> => {
   if (field.mediaIds !== undefined) {
-    return resolveOwnMediaUrls(userId, field.mediaIds, purpose);
+    return resolveOwnMediaUrls(userId, field.mediaIds, purpose, alreadyStored);
   }
 
   if (field.urls !== undefined) {

@@ -9,7 +9,7 @@ import { logger } from "../utils/logger.js";
 import { CustomError } from "../utils/custom-error.js";
 import type { Context } from "hono";
 import type { AddPackageItineraryDayInput, BulkCancelPackageSchedulesInput, CancelPackageScheduleInput, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, UpcomingDeparturesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput, UpdatePackageScheduleTypeInput } from "../types/index.js";
-import { addPackageItineraryDayService, bulkCancelPackageSchedulesService, cancelPackageScheduleService, completePackageScheduleService, createPackageItineraryService, createPackageScheduleService, createPackageService, deactivatePackageService, deletePackageItineraryDayService, getMyActivitiesService, getPackageCreationContextsService, getPackageItineraryService, getPackageRoutesService, getPackagesByLocationService, getPackageSchedulesService, getPublicPackageDetailService, getUpcomingDeparturesService, openPackageScheduleService, publishPackageService, searchPublicPackagesService, updatePackageBasicsService, updatePackageInclusionsService, updatePackageItineraryDayService, updatePackageScheduleService, updatePackageScheduleTypeService } from "../services/package.service.js";
+import { addPackageItineraryDayService, bulkCancelPackageSchedulesService, cancelPackageScheduleService, completePackageScheduleService, createPackageItineraryService, createPackageScheduleService, createPackageService, deactivatePackageService, deletePackageItineraryDayService, getMyActivitiesService, getPackageCreationContextsService, getPackageForOwnerService, getPackageItineraryService, getPackageRoutesService, getPackagesByLocationService, getPackageSchedulesService, getPublicPackageDetailService, getUpcomingDeparturesService, openPackageScheduleService, publishPackageService, searchPublicPackagesService, updatePackageBasicsService, updatePackageInclusionsService, updatePackageItineraryDayService, updatePackageScheduleService, updatePackageScheduleTypeService } from "../services/package.service.js";
 import ApiResponse from "../utils/api-response.js";
 import { GetMyActivitiesQuerySchema, LocationPackagesQuerySchema, SearchPackagesQuerySchema } from "../validators/package.validator.js";
 
@@ -1455,5 +1455,31 @@ export const createPackageEnquiryController = async (
     logger.error({ error, packageId }, "Package enquiry failed");
 
     return ApiResponse.error("Failed to send enquiry", 500).send(c);
+  }
+};
+
+/** GET /api/package/{id}: the package for its editors (package-create-checklist.md §1). */
+export const getPackageForOwnerController = async (
+  c: Context,
+): Promise<Response> => {
+  const userId = c.get("userId");
+  const packageId = c.req.param("id")!;
+
+  try {
+    const result = await getPackageForOwnerService(userId, packageId);
+
+    return ApiResponse.success(
+      "Package fetched successfully",
+      result,
+      200,
+    ).send(c);
+  } catch (error) {
+    if (error instanceof CustomError) {
+      logger.warn({ userId, packageId, error: error.message }, "Fetching package for owner failed");
+      return ApiResponse.error(error.message, error.statusCode).send(c);
+    }
+
+    logger.error({ userId, packageId, error }, "Fetching package for owner failed");
+    return ApiResponse.error("Failed to fetch package", 500).send(c);
   }
 };

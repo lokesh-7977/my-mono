@@ -74,7 +74,11 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
   [
     "#47 itinerary day",
     PackageItineraryDaySchema,
-    req("dayNumber", "title", "description", "startLocation", "endLocation", "distanceKm", "duration", "altitude", "imageUrls"),
+    // Start, end and duration optional; images as imageUrls or imageMediaIds (package-create-checklist.md §6).
+    [
+      ...req("dayNumber", "title", "description", "distanceKm", "altitude"),
+      ...opt("startLocation", "endLocation", "duration", "imageUrls", "imageMediaIds"),
+    ],
   ],
   ["#52 schedule cancel", CancelPackageScheduleSchema, req("reason"), ["cancellationReason"]],
   ["#53 schedule bulk-cancel", BulkCancelPackageSchedulesSchema, req("scheduleIds", "reason"), ["cancellationReason"]],
