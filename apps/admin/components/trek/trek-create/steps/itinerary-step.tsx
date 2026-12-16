@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Route } from "lucide-react";
+import { Loader2, Pencil, Route } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
 import { usePackageDraft, usePackageRoutes, useSaveItinerary } from "@/api/package/package.services";
 import FormFooter from "@/components/shared/form-footer";
@@ -63,15 +63,22 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
 
     return (
         <div className="w-full pb-24">
-            <div className="mb-8">
-                <h1 className="mb-2 font-bricolage-grotesque text-3xl font-bold text-foreground">Itinerary Setup</h1>
-                <p className="text-muted-foreground">
-                    Lay out your trek day by day.{savedRouteName && ` Based on ${savedRouteName}.`}
-                </p>
+            <div className="mb-8 flex items-end justify-between gap-4">
+                <div>
+                    <h1 className="mb-2 font-bricolage-grotesque text-3xl font-bold text-foreground">Itinerary Setup</h1>
+                    <p className="text-muted-foreground">
+                        Lay out your trek day by day.{savedRouteName && ` Based on ${savedRouteName}.`}
+                    </p>
+                </div>
+                {savedItems.length > 0 && (
+                    <Button type="button" variant="outline" onClick={() => setEditorOpen(true)} className="h-10 shrink-0 gap-2 bg-white px-4">
+                        <Pencil className="size-4" /> Edit
+                    </Button>
+                )}
             </div>
             <div className="rounded-2xl border border-border/60 bg-white p-8 shadow-sm">
                 {savedItems.length > 0 ? (
-                    <ItinerarySummary items={savedItems} trekType={savedType} onEdit={() => setEditorOpen(true)} />
+                    <ItinerarySummary items={savedItems} trekType={savedType} />
                 ) : routes.isPending ? (
                     <div className="flex h-40 items-center justify-center gap-2 text-sm text-foreground/60" role="status">
                         <Loader2 className="size-4 animate-spin" /> Loading the trek&apos;s routes…

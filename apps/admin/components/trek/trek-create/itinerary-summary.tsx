@@ -1,22 +1,15 @@
-import { Clock, Flag, MapPin, Mountain, Pencil, Route } from "lucide-react";
-import { Button } from "@repo/ui/components/button";
+import { Clock, Flag, MapPin, Mountain, Route } from "lucide-react";
 import { itemLabel, type ItineraryItem, type TrekType } from "./itinerary.schema";
 
 interface ItinerarySummaryProps {
     items: ItineraryItem[];
     trekType: TrekType;
-    onEdit: () => void;
 }
 
 /** The saved itinerary, day by day (or stop by stop), as trekkers will read it. */
-export default function ItinerarySummary({ items, trekType, onEdit }: ItinerarySummaryProps) {
+export default function ItinerarySummary({ items, trekType }: ItinerarySummaryProps) {
     return (
         <div className="space-y-5">
-            <div className="flex justify-end">
-                <Button type="button" onClick={onEdit} className="h-10 bg-[#F1F5F9] text-sm font-medium text-foreground hover:bg-slate-200">
-                    <Pencil /> Edit
-                </Button>
-            </div>
             {items.map((item, index) => {
                 const chips = [
                     item.altitudeFt && { icon: Mountain, text: `${item.altitudeFt} ft` },
