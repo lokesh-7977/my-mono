@@ -172,7 +172,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                                         aria-label={stat.label}
                                         aria-invalid={isMissing}
                                         className={cn(
-                                            "h-11.5 w-full rounded-xl border bg-slate-50/50 px-4 text-base font-bold text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/20",
+                                            "h-11.5 w-full rounded-xl border bg-surface focus:bg-white px-4 text-base font-bold text-foreground outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20",
                                             isMissing ? "border-danger-red" : "border-slate-200",
                                         )}
                                     />
@@ -199,7 +199,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                                     placeholder={place.placeholder}
                                     maxLength={100}
                                     aria-label={`${place.label} location`}
-                                    className="h-11.5 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-4 text-base text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/20"
+                                    className="h-11.5 w-full rounded-xl border border-slate-200 bg-surface focus:bg-white px-4 text-base text-foreground outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20"
                                 />
                             </div>
                         );
@@ -223,7 +223,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                         value={item.description}
                         onChange={(e) => onUpdate(item.id, { description: e.target.value })}
                         className={cn(
-                            "w-full resize-none rounded-2xl border bg-slate-50/30 px-5 py-3 text-base leading-relaxed text-slate-600 outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/20",
+                            "w-full resize-none rounded-2xl border bg-surface focus:bg-white px-5 py-3 text-base leading-relaxed text-slate-600 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20",
                             missing.includes("description") ? "border-danger-red" : "border-slate-200",
                         )}
                     />

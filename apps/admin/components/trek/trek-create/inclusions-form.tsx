@@ -27,15 +27,11 @@ function InclusionRow({
     onEnter: () => void,
     inputRef: (el: HTMLTextAreaElement | null) => void
 }) {
-    const [isActive, setIsActive] = useState(!item.text);
+    const [isActive, setIsActive] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
     const handleRef = (el: HTMLTextAreaElement | null) => {
-        // Auto-focus on initial mount if the item is empty
-        if (el && !textareaRef.current && !item.text) {
-            el.focus();
-        }
         textareaRef.current = el;
         inputRef(el);
     };
@@ -58,7 +54,7 @@ function InclusionRow({
             onFocus={handleFocus}
             tabIndex={-1}
         >
-            <div className="flex-1 -mb-1.5 relative">
+            <div className="flex-1">
                 <textarea
                     ref={handleRef}
                     rows={1}
@@ -73,7 +69,7 @@ function InclusionRow({
                     }}
                     placeholder="E.g., Accommodation, Transport, Meals..."
                     className={cn(
-                        "w-full border rounded-lg px-4 py-2.5 text-sm text-foreground placeholder:text-slate-400 focus:outline-none resize-none leading-relaxed overflow-hidden field-sizing-content transition-colors",
+                        "block w-full border rounded-lg bg-surface focus:bg-white px-4 py-2.5 text-sm text-foreground placeholder:text-slate-400 focus:outline-none resize-none leading-5.5 overflow-hidden field-sizing-content transition-colors",
                         (item.text || isActive) && item.status === 'yes' ? "border-magic-green" :
                             (item.text || isActive) && item.status === 'no' ? "border-red-400" :
                                 "border-border"
@@ -82,7 +78,7 @@ function InclusionRow({
             </div>
 
 
-            <div className="flex items-center gap-1 shrink-0 border h-9.5 px-1 rounded-full">
+            <div className="flex items-center gap-1 shrink-0 border h-11 px-1 rounded-full">
                 <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
@@ -115,7 +111,8 @@ function InclusionRow({
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={onDelete}
-                className="p-2.5 h-9.5 flex items-center rounded-lg bg-white border border-red-100 text-red-500 hover:bg-red-50 transition-colors shrink-0"
+                aria-label="Remove item"
+                className="size-11 flex items-center justify-center rounded-lg bg-white border border-red-100 text-red-500 hover:bg-red-50 transition-colors shrink-0"
             >
                 <Trash2 className="w-4 h-4" />
             </button>
@@ -137,21 +134,10 @@ function RequirementRow({
     onEnter: () => void,
     inputRef: (el: HTMLTextAreaElement | null) => void
 }) {
-    const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-    const handleRef = (el: HTMLTextAreaElement | null) => {
-        // Auto-focus on initial mount if the item is empty
-        if (el && !textareaRef.current && !text) {
-            el.focus();
-        }
-        textareaRef.current = el;
-        inputRef(el);
-    };
-
     return (
         <div className="flex items-start gap-3">
             <textarea
-                ref={handleRef}
+                ref={inputRef}
                 rows={1}
                 maxLength={ITEM_MAX}
                 value={text}
@@ -163,12 +149,13 @@ function RequirementRow({
                     }
                 }}
                 placeholder="Item name (e.g. Trekking shoes, Water bottle)"
-                className="flex-1 border border-border rounded-lg px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary resize-none leading-relaxed overflow-hidden field-sizing-content transition-colors"
+                className="flex-1 border border-border rounded-lg bg-surface focus:bg-white px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary resize-none leading-5.5 overflow-hidden field-sizing-content transition-colors"
             />
             <button
                 type="button"
                 onClick={onDelete}
-                className="p-2.5 rounded-lg bg-white border border-red-100 text-red-500 hover:bg-red-50 transition-colors shrink-0"
+                aria-label="Remove item"
+                className="size-11 flex items-center justify-center rounded-lg bg-white border border-red-100 text-red-500 hover:bg-red-50 transition-colors shrink-0"
             >
                 <Trash2 className="w-4 h-4" />
             </button>
@@ -199,16 +186,31 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
     const inclusionRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
     const packingRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
 
+    /** The row just added, to focus once it renders. Only that one: focusing any empty row would steal the cursor while typing in another. */
+    const focusRowId = useRef<string | null>(null);
+    const trackInput = (refs: Map<string, HTMLTextAreaElement>, id: string, el: HTMLTextAreaElement | null) => {
+        if (!el) return void refs.delete(id);
+        refs.set(id, el);
+        if (focusRowId.current === id) {
+            focusRowId.current = null;
+            el.focus();
+        }
+    };
+
     /** Add a row, or focus the empty one if there is one already. */
     const addInclusion = () => {
         const empty = inclusions.find((row) => !row.text.trim());
         if (empty) return inclusionRefs.current.get(empty.id)?.focus();
-        inclusionRows.append(newInclusionRow());
+        const row = newInclusionRow();
+        focusRowId.current = row.id;
+        inclusionRows.append(row);
     };
     const addPacking = () => {
         const empty = packing.find((row) => !row.text.trim());
         if (empty) return packingRefs.current.get(empty.id)?.focus();
-        packingRows.append(newPackingRow());
+        const row = newPackingRow();
+        focusRowId.current = row.id;
+        packingRows.append(row);
     };
 
     return (
@@ -255,10 +257,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                                 setValue(`inclusions.${index}`, { ...row, ...updates }, { shouldValidate: errors.inclusions !== undefined });
                             }}
                             onDelete={() => inclusionRows.remove(index)}
-                            inputRef={(el) => {
-                                if (el) inclusionRefs.current.set(field.id, el);
-                                else inclusionRefs.current.delete(field.id);
-                            }}
+                            inputRef={(el) => trackInput(inclusionRefs.current, field.id, el)}
                             onEnter={() => {
                                 const next = inclusions[index + 1];
                                 if (next) inclusionRefs.current.get(next.id)?.focus();
@@ -293,10 +292,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                                 text={packing[index]?.text ?? ""}
                                 onChange={(text) => setValue(`packingList.${index}.text`, text, { shouldValidate: errors.packingList !== undefined })}
                                 onDelete={() => packingRows.remove(index)}
-                                inputRef={(el) => {
-                                    if (el) packingRefs.current.set(field.id, el);
-                                    else packingRefs.current.delete(field.id);
-                                }}
+                                inputRef={(el) => trackInput(packingRefs.current, field.id, el)}
                                 onEnter={() => {
                                     const next = packing[index + 1];
                                     if (next) packingRefs.current.get(next.id)?.focus();
@@ -315,7 +311,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                             label="Physical Fitness & Experience Required"
                             placeholder="Describe the fitness level required. e.g., 'Participants must be able to jog 5km in 30 minutes. Previous high-altitude experience is recommended but not mandatory.'"
                             maxLength={FITNESS_MAX}
-                            inputClassName="h-32 resize-none bg-secondary/10"
+                            inputClassName="h-32 resize-none bg-surface"
                             required
                             {...field}
                         />
