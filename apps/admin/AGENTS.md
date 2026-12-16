@@ -45,6 +45,7 @@ api/                    networking, when added (see below)
 - API calls that need login: get the token with `useAuth().getAccessToken()`, which renews it when it is about to expire.
 - Onboarding documents (Upload Certificate step): every rule (required documents per role, name lists, fixed issuers) lives in `components/onboarding/certificate.config.ts`; the step and schema only read it. When you change a rule, update the tree in `apps/docs/context/onboarding/document-rules.md`.
 - Trek access (Add new package, Select a Trek): which difficulties a vendor may offer is derived from the certificates their role requires; the rule lives in `components/trek/trek-create/trek-access.config.ts`. When you change it, update `apps/docs/context/package/trek-access-rules.md`.
+- Departures (calendar, seats, cancelling): the product rules and their reasons are in `apps/docs/context/package/departure-scheduling.md`. Read it before changing `components/trek/trek-edit/`, and update it when a rule changes.
 - Reference: the onboarding Identity step: `steps/identity-step.tsx` loads and saves (sends only what changed, then calls `onNext`), `identity-form.tsx` is the form, `identity.schema.ts` the schema. The wizard only moves between steps.
 
 ## API layer

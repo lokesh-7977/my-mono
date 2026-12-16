@@ -2,7 +2,7 @@
 
 **What this is:** how a vendor builds a trek package in the vendor portal's (`apps/admin`) "Add new package" wizard (`/treks/new`), and why. Decisions taken on 2026-12-11.
 
-**Related:** [`trek-access-rules.md`](./trek-access-rules.md) (which treks a vendor may pick), [`../team/team-accounts.md`](../team/team-accounts.md) (personal and team packages). Where the API differs: [`../../checklists/package/package-create-checklist.md`](../../checklists/package/package-create-checklist.md).
+**Related:** [`trek-access-rules.md`](./trek-access-rules.md) (which treks a vendor may pick), [`../team/team-accounts.md`](../team/team-accounts.md) (personal and team packages), [`departure-scheduling.md`](./departure-scheduling.md) (dates, seats and cancelling). Where the API differs: [`../../checklists/package/package-create-checklist.md`](../../checklists/package/package-create-checklist.md).
 
 ---
 
