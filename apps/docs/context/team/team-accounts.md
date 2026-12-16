@@ -49,6 +49,9 @@ Only **trek-role** members count toward a team's trek level; experience-role mem
 | Ownership | A package belongs to the account it was created from: the vendor (`teamId` empty) or the team (`teamId` set) |
 | Team packages | **Every active member** may create and edit the team's packages, at the team's level, whatever their own role (decided 2026-12-11). A Local Trail Guide acting as a team with a Mountaineer can create a Pro trek package |
 | Team level | The best trek-role member's level, recalculated when members join or leave |
+| Level drops below a published package | The team **stops taking bookings** for that package, and can't add departures to it, until it qualifies again (decided 2026-12-16). An under-qualified team leading trekkers is a safety risk. Packages it still qualifies for are not affected. The package stays visible, marked "Not taking bookings" |
+| Trekkers already booked when the level drops | The team gets a fixed time, always ending before the departure, to find a qualified member. Otherwise the departure is cancelled with a **full refund** (decided 2026-12-16) |
+| Admin-created package | Belongs to the admin who created it (confirmed 2026-12-16) |
 | Personal level | The vendor's own trek role, regardless of their teams |
 | Switching | The avatar button; the active account is remembered between visits |
 
@@ -63,6 +66,6 @@ Only **trek-role** members count toward a team's trek level; experience-role mem
 ## 5. Open questions
 
 1. ~~Within a team, who may create and edit team packages?~~ Decided: every active member (§3).
-2. When a team's best member leaves and its level drops, what happens to its published packages above the new level (stay live, or be paused for review)?
+2. ~~What happens when a team's level drops?~~ Decided (§3). Still to set: how long the team gets to find a qualified member.
 3. Is a team approved by staff before it can publish packages, or only its members?
 4. On a team package, which guide is shown to trekkers: the team, or the member who leads each departure?

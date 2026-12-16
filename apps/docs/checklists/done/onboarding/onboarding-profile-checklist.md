@@ -64,7 +64,7 @@ The Experience step saves years, treks led and regions with `PATCH /vendor-profi
 
 ## 6. Documents (Upload Certificate step) — blocks saving
 
-The step collects, per document: type, name, issuing authority, year of issue, optional expiry date and one uploaded file. The rules per role (required Identity Proof for everyone; BMC for Trek Leaders; BMC, AMC, Search and Rescue and Wilderness First Aid for Mountaineers) are in [`../../context/onboarding/document-rules.md`](../../context/onboarding/document-rules.md).
+The step collects, per document: type, name, issuing authority, year of issue, optional expiry date and one uploaded file. The rules per role (required Identity Proof for everyone; BMC for Trek Leaders; BMC, AMC, Search and Rescue and Wilderness First Aid for Mountaineers) are in [`../../context/onboarding/document-rules.md`](../../../context/onboarding/document-rules.md).
 
 The step already posts each document to `POST /api/onboarding/certifications` when the vendor continues, but **every request is rejected (400) until `certificateNumber` stops being required**:
 

@@ -1,6 +1,6 @@
 # Create package (vendor wizard) — backend checklist
 
-**Status:** Open. Only decisions are left; the rest shipped on 2026-12-11 (see [`../done/package/package-create-checklist.md`](../done/package/package-create-checklist.md)).
+**Status:** Open. Start with §9 (updating a saved itinerary). Also left: the publish list (§10), API clean-up (§11) and two decisions (§4, §6); the rest shipped on 2026-12-11 (see [`../done/package/package-create-checklist.md`](../done/package/package-create-checklist.md)).
 
 **Audience:** Backend team and product.
 
@@ -15,4 +15,28 @@
 ## 6. Itinerary details
 
 - [ ] Decide whether `distanceKm` and `altitude` stay required on every day (they are today).
-- [ ] Altitude unit: confirm metres (the vendor portal shows feet on trek cards and converts).
+
+## 9. Updating a saved itinerary (high priority)
+
+A vendor must be able to change **everything** about an itinerary after saving it, in one save. Today:
+
+- Single days can be edited, added and removed, but the **type** (multi-day / single-day) and the **route template** can't: both are set only by `POST /{id}/itinerary`, which answers 409 while days exist.
+- The workaround, deleting every day and posting again, risks losing the itinerary, and without a `routeId` the package keeps the old one.
+- The vendor portal sends one request per day, so a failure halfway leaves the itinerary **partly saved**. For timed stops, a request can also be refused for an order that is only wrong until the next request.
+
+- [ ] `PUT /api/package/{id}/itinerary` with `{ routeId?, itineraryType, days }`: replaces the whole itinerary in **one transaction** (all or nothing). Send a day's `id` to keep that day; days left out are removed. Without `routeId`, clear the package's. Same validation, editors and `durationDays` update as `POST`. Returns the saved itinerary.
+- [ ] Works on drafts and on published packages.
+
+**Done when** a vendor can reopen a saved itinerary, switch its route or type, change several days and save once; if anything is invalid, the old itinerary is untouched.
+
+## 10. What is missing to publish
+
+- [ ] `missingForPublish` (`GET /{id}`) reports only the gallery, inclusions, packing list and fitness. `publishPackageService` also refuses a package without a title, location, duration, difficulty or itinerary, so a draft with no itinerary can return an empty list and still get a 400. Build one list with **every** publish rule, and use it for both.
+
+## 11. API clean-up
+
+- [ ] **Remove debug logs that print sensitive data (important).** Use `logger` without personal or payment data where a log is still needed:
+  - `lib/jwt.service.ts` (contents of every access token) and `lib/google.service.ts` (the Google login payload: name, email);
+  - `services/payment.service.ts` ("CREATED ORDER", "FETCHED ORDER": full Razorpay orders). The second `razorpay.orders.fetch` seems to exist only for that log; drop it if so;
+  - `services/team.service.ts` ("TEAM ACCESS CHECK", "TEAM MEMBER FOUND"), `repositories/master-trek.repository.ts` and `lib/razorpay.service.ts`.
+- [ ] Fix wrongly encoded characters in comments ("Â§" instead of "§") in `services/package.service.ts` and `validators/package.validator.ts`. Save both as UTF-8.

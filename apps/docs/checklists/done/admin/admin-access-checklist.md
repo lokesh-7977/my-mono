@@ -64,6 +64,7 @@ cors({ origin: config.WEB_ORIGIN, credentials: true })
 - [x] `GET /api/master-trek/public` (and `/public/slug/{slug}`, `/public/{id}`, featured, popular): return only `ACTIVE` treks.
 - [x] `GET /api/master-trek/vendor`: return only treks a vendor can build a package on (`ACTIVE`), or accept a `status` filter. The admin "Select a Trek" screen shows "Active / Inactive" counts; say which statuses those mean and return the counts (or a `status` filter plus `total`).
 - [x] `GET /api/master-trek` (admin): accept an optional `?status=` filter. Staff still see every status by default.
+- [x] The vendor list does not filter by the vendor's level: the trek picker shows harder treks as **Locked**, so it needs them. `GET /api/package/creation-contexts` stays the place for the level ([trek access rules](../../../context/package/trek-access-rules.md) §4).
 
 ## 5. Logout fails once the access token has expired
 
@@ -133,6 +134,6 @@ Fields affected (`apps/api/src/validators/`):
 
 - [x] **Vendor fields** take media ids next to the URL fields (not both in one request; URLs still accepted during the transition and checked against the caller's uploads): onboarding `avatarMediaId`, experience `imageMediaIds[]`, `certificateMediaId`; package `galleryMediaIds[]` and itinerary day `imageMediaIds[]`; review `imageMediaIds[]` (`POST`/`PATCH`). Each id must be a confirmed (`UPLOADED`) upload of the caller with the field's purpose, or media already on the record (packages also accept their master trek's photos and route day photos). The stored URL comes from the `Media` row.
 - [x] **Staff fields** (master trek and location, ADMIN only) take ids of confirmed uploads by **any admin**: `coverImageMediaId` (`TREK_COVER`/`TREK_GALLERY`), `galleryMediaIds[]` (`TREK_GALLERY`/`TREK_COVER`), route day `imageMediaIds[]` (`TREK_GALLERY`/`ITINERARY_IMAGE`), activity `iconMediaId` (`ICON`), location `heroImageMediaId` (`TREK_COVER`/`TREK_GALLERY`). An id replaces its URL field when both are sent. A new trek needs a cover from `coverImageUrl` or `coverImageMediaId`.
-- [ ] Not done: a relation to `Media` and marking media as attached for a cleanup job (optional in the original checklist). The team logo is left open (purpose decision).
+Left open in [`../../admin/admin-access-checklist.md`](../../admin/admin-access-checklist.md) §8: the team logo (purpose decision), and a relation to `Media` with a cleanup job (optional).
 
 **Frontend:** send the `mediaId` returned by `POST /api/upload` (after `/confirm`) instead of the URL.

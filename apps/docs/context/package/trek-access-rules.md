@@ -49,6 +49,8 @@ A level includes every easier one: a Mountaineer can offer Easy and Moderate tre
 
 A vendor acts either as **themselves** or as **a team** they belong to, and access follows the **active account**: personal uses the vendor's own trek role; a team uses its **best trek-role member's** level (experience-role members don't count). So a Local Trail Guide can't offer a Pro trek personally, but can from a team that employs a Mountaineer. The full model is in [`../team/team-accounts.md`](../team/team-accounts.md).
 
+The level is not only checked when a package is created. If a team's level **drops below** a trek it already published (for example its only Mountaineer leaves), it must stop taking bookings for that package until it qualifies again (decided 2026-12-16; not enforced by the API yet, see [`../../checklists/team/team-accounts-checklist.md`](../../checklists/team/team-accounts-checklist.md) §6).
+
 Teams aren't built in the admin yet: every package is the vendor's own, and the select step uses only the vendor's own role.
 
 ## 4. How the admin applies it
