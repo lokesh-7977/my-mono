@@ -14,6 +14,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormMultiSelect from "@/components/shared/form-multi-select";
 import { FormField } from "@/components/shared/form-field";
+import { toastFormErrors } from "@/lib/toast-form-errors";
 import { PhoneInput } from "@/components/shared/phone-input";
 import { AvatarUpload } from "@/components/shared/avatar-upload";
 import { ADDRESS_MAX, identitySchema, type IdentityValues } from "./identity.schema";
@@ -49,7 +50,7 @@ export default function IdentityForm({ formId, defaultValues, onSubmit }: Identi
     const languageOptions = (languages.data ?? []).map((language) => ({ value: language.code, label: language.name }));
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form id={formId} onSubmit={handleSubmit(onSubmit, toastFormErrors)} noValidate>
             <div className="border-b border-border pb-6">
                 <FormField control={control} name="avatarUrl">
                     {(field) => (

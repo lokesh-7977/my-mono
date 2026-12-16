@@ -9,6 +9,7 @@ import FormInput from "@/components/shared/form-input";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormError from "@/components/shared/form-error";
 import { FormField } from "@/components/shared/form-field";
+import { toastFormErrors } from "@/lib/toast-form-errors";
 import { FITNESS_MAX, ITEM_MAX, inclusionsSchema, newInclusionRow, newPackingRow, type InclusionsValues } from "./inclusions.schema";
 
 type InclusionItem = InclusionsValues["inclusions"][number];
@@ -216,7 +217,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
             onSubmit={handleSubmit((values, event) => {
                 const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter;
                 onSubmit(values, submitter?.getAttribute("data-intent") === "draft" ? "draft" : "continue");
-            })}
+            }, toastFormErrors)}
             noValidate
         >
             <div className="mb-12">

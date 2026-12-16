@@ -6,6 +6,7 @@ import { Check, LockKeyhole } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import TrekkerIcon from "@/components/icons/trekker-icon";
 import { FormField } from "@/components/shared/form-field";
+import { toastFormErrors } from "@/lib/toast-form-errors";
 import { roleSchema, type RoleValues } from "./role.schema";
 import { ROLES } from "./onboarding-roles";
 
@@ -27,7 +28,7 @@ export default function RoleForm({ formId, defaultValues, onSubmit, locked = fal
     });
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate className="w-full">
+        <form id={formId} onSubmit={handleSubmit(onSubmit, toastFormErrors)} noValidate className="w-full">
             <FormField control={control} name="vendorType">
                 {({ value, onChange, error }) => (
                     <>

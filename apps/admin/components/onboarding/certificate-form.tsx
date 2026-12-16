@@ -11,6 +11,7 @@ import FormDateInput from "@/components/shared/form-date-input";
 import FormSelectOrInput from "@/components/shared/form-select-or-input";
 import type { VendorType } from "@/api/onboarding/onboarding.types";
 import { FormField } from "@/components/shared/form-field";
+import { toastFormErrors } from "@/lib/toast-form-errors";
 import { DocumentUpload } from "@/components/shared/document-upload";
 import { certificateSchema, newDocument, type CertificateValues } from "./certificate.schema";
 import {
@@ -65,7 +66,7 @@ export default function CertificateForm({ formId, defaultValues, onSubmit, role 
     };
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form id={formId} onSubmit={handleSubmit(onSubmit, toastFormErrors)} noValidate>
             <div className="space-y-5">
                 {fields.map((field, index) => {
                     const doc = documents[index];

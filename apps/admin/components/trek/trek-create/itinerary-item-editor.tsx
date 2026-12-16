@@ -77,6 +77,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                                 value={item.time}
                                 onChange={(e) => onUpdate(item.id, { time: e.target.value })}
                                 aria-label={`${label} time`}
+                                aria-invalid={missing.includes("time")}
                                 className={cn("border-b-2 bg-transparent text-sm font-bold text-foreground outline-none focus:border-primary", missing.includes("time") ? "border-danger-red" : "border-slate-100")}
                             />
                         </div>
@@ -87,6 +88,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                         onChange={(e) => onUpdate(item.id, { title: e.target.value })}
                         placeholder={trekType === "multi" ? "Enter day title" : "Enter stop title"}
                         aria-label={`${label} title`}
+                        aria-invalid={missing.includes("title")}
                         className={cn(
                             "w-full border-b-2 bg-transparent pb-1 text-2xl font-bold text-foreground outline-none transition-colors placeholder:text-foreground/40 focus:border-primary",
                             missing.includes("title") ? "border-danger-red" : "border-slate-100",
@@ -94,7 +96,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                     />
                 </div>
 
-                <div className={cn("mb-8 flex items-center justify-between rounded-lg border px-4 py-3", missing.includes("photo") && "border-danger-red")}>
+                <div data-field-error={missing.includes("photo") ? true : undefined} className={cn("mb-8 flex items-center justify-between rounded-lg border px-4 py-3", missing.includes("photo") && "border-danger-red")}>
                     <div className="flex items-center gap-2 text-sm font-bold text-foreground">
                         <ImageIcon className="size-5 text-primary" />
                         {trekType === "multi" ? "Day" : "Stop"} Photo
@@ -165,6 +167,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                                             if (value === "" || (/^\d*\.?\d*$/.test(value) && Number(value) <= stat.max)) onUpdate(item.id, { [stat.key]: value });
                                         }}
                                         aria-label={stat.label}
+                                        aria-invalid={isMissing}
                                         className={cn(
                                             "h-11.5 w-full rounded-xl border bg-slate-50/50 px-4 text-base font-bold text-foreground outline-none transition-shadow focus:border-primary focus:ring-2 focus:ring-primary/20",
                                             isMissing ? "border-danger-red" : "border-slate-200",
@@ -211,6 +214,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                     </div>
                     <textarea
                         id={`description-${item.id}`}
+                        aria-invalid={missing.includes("description")}
                         rows={5}
                         maxLength={DESCRIPTION_MAX}
                         value={item.description}

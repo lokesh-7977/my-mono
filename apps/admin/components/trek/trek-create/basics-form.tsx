@@ -10,6 +10,7 @@ import FormLabel from "@/components/shared/form-label";
 import FormError from "@/components/shared/form-error";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { FormField } from "@/components/shared/form-field";
+import { toastFormErrors } from "@/lib/toast-form-errors";
 import { ImageUploadGrid } from "@/components/shared/image-upload-grid";
 import ImagePlusIcon from "@/components/icons/image-plus-icon";
 import { getDifficultySVG } from "@/components/icons/get-difficulty-icon";
@@ -52,7 +53,7 @@ export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty
     }));
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-1.5">
+        <form id={formId} onSubmit={handleSubmit(onSubmit, toastFormErrors)} noValidate className="space-y-1.5">
             <FormField control={control} name="title">
                 {(field) => <FormInput label="Package Name" placeholder="e.g. Hampta Pass Trek with Rishabh" maxLength={TITLE_MAX} required {...field} />}
             </FormField>

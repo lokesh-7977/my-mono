@@ -120,7 +120,7 @@ export function DocumentUpload({ value = null, onChange, purpose, error }: Docum
                     event.target.value = "";
                 }}
             />
-            {message && <p className="text-xs text-danger-red">{message}</p>}
+            {message && <p data-field-error className="text-xs text-danger-red">{message}</p>}
         </div>
     );
 }

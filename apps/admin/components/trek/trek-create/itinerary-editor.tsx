@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import EditorHeader from "@/components/shared/editor-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui/components/select";
 import { useRouteTemplate } from "@/api/package/package.services";
 import type { PackageRoute } from "@/api/package/package.types";
+import { scrollToFirstError, toastValidation } from "@/lib/toast-form-errors";
 import ItinerarySidebar from "./itinerary-sidebar";
 import ItineraryItemEditor from "./itinerary-item-editor";
 import { isItemValid, itemFromDay, itemLabel, missingInItem, newItineraryItem, type ItineraryItem, type TrekType } from "./itinerary.schema";
@@ -47,6 +48,7 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
     // The vendor decides; once routes carry a single/multi-day flag it will set the default (checklist §4).
     const [trekType, setTrekType] = useState<TrekType>("multi");
     const [checked, setChecked] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
 
     // A newly picked route's days arrive: they become the working copy (adjusting state while rendering).
     if (!saved && template.data && template.data.routeId === routeId && loadedRouteId !== routeId) {
@@ -94,20 +96,22 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
     const save = () => {
         setChecked(true);
         if (problem) {
+            toastValidation(problem);
             if (incomplete[0]) setActiveItemId(incomplete[0].id);
+            scrollToFirstError(rootRef.current);
             return;
         }
         onSave(items, routeId);
     };
 
     return (
-        <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-slate-50">
+        <div ref={rootRef} className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-slate-50">
             <EditorHeader
                 title={title}
                 subTitle={`Itinerary • ${items.length} ${trekType === "multi" ? (items.length === 1 ? "day" : "days") : (items.length === 1 ? "stop" : "stops")}`}
                 actions={<>
                     {(error || (checked && problem)) && (
-                        <p role="alert" className="mr-2 max-w-80 truncate text-sm text-danger-red" title={error ?? problem ?? ""}>{error ?? problem}</p>
+                        <p role={error ? "alert" : undefined} className="mr-2 max-w-80 truncate text-sm text-danger-red" title={error ?? problem ?? ""}>{error ?? problem}</p>
                     )}
                     {routes.length > 0 && (
                         <div className="mr-2 flex items-center gap-2 text-sm font-medium text-slate-600" title={saved ? "The route is set once the itinerary is saved; edit the days instead." : undefined}>

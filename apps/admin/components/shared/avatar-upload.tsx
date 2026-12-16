@@ -100,7 +100,7 @@ export function AvatarUpload({ value = "", onChange, title, description, require
           {required && "*"}
         </h5>
         {description && <p className="text-sm text-foreground/50">{description}</p>}
-        <p className={cn("mt-1 text-xs", message ? "text-danger-red" : "text-foreground/40")}>{message ?? "JPG, PNG or WebP, up to 5 MB."}</p>
+        <p data-field-error={message ? true : undefined} className={cn("mt-1 text-xs", message ? "text-danger-red" : "text-foreground/40")}>{message ?? "JPG, PNG or WebP, up to 5 MB."}</p>
       </div>
     </div>
   );

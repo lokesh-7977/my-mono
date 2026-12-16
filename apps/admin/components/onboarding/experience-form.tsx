@@ -13,6 +13,7 @@ import FormMultiSelect from "@/components/shared/form-multi-select";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormLabel from "@/components/shared/form-label";
 import { FormField } from "@/components/shared/form-field";
+import { toastFormErrors } from "@/lib/toast-form-errors";
 import { ImageUploadGrid } from "@/components/shared/image-upload-grid";
 import { useIndianStates } from "@/api/location/location.services";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -44,7 +45,7 @@ export default function ExperienceForm({ formId, defaultValues, onSubmit, role, 
     const regionOptions = (states.data ?? []).map((state) => ({ value: state.name, label: state.name }));
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate>
+        <form id={formId} onSubmit={handleSubmit(onSubmit, toastFormErrors)} noValidate>
             {role && (
                 <div className="relative flex h-auto flex-col rounded-2xl border border-primary/50 bg-primary/10 p-4">
                     <div className="mb-4 flex items-center justify-between">
