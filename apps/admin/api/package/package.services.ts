@@ -49,11 +49,21 @@ export function usePackageDraft(id: string | null) {
   });
 }
 
-/** POST /api/package: a draft on the chosen master trek. Returns its id; usePackageDraft loads it. */
+/**
+ * POST /api/package: a draft on the chosen master trek. Returns its id; usePackageDraft loads it.
+ * The API copies the trek's description into it, but the intro must be the vendor's own, so it is
+ * cleared here until the API stops copying it (package-create-checklist.md §12).
+ */
 export function useCreatePackage() {
   const { getAccessToken } = useAuth();
   return useMutation<{ id: string }, Error, string>({
-    mutationFn: async (masterTrekId) => createPackage(masterTrekId, await getAccessToken()),
+    mutationFn: async (masterTrekId) => {
+      const token = await getAccessToken();
+      const created = await createPackage(masterTrekId, token);
+      // The draft exists by now: failing here would only make the vendor create a second one.
+      await updatePackageBasics(created.id, { description: "" }, token).catch(() => undefined);
+      return created;
+    },
   });
 }
 

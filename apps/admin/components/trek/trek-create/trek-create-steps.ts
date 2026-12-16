@@ -19,7 +19,8 @@ export const STEP_LABELS: Record<Step, string> = {
 /** Where a resumed draft opens: its first unfinished step, or the last one (to publish) when all are done. */
 export function resumeStep(draft: PackageDraft): Step {
   // A new draft has the trek's copied details but no photos, so the gallery tells whether Basics was saved.
-  if (draft.galleryImages.length < GALLERY_MIN) return "BASICS";
+  // Save Draft can also store photos without an intro.
+  if (draft.galleryImages.length < GALLERY_MIN || !draft.description?.trim()) return "BASICS";
   if (draft.itineraryDays.length === 0) return "ITINERARY";
   return "INCLUSIONS";
 }

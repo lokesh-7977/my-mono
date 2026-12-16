@@ -42,8 +42,8 @@ export const defaultPackageTitle = (trek: TrekItems, accountName: string | null)
   (accountName ? `${trek.title} with ${accountName}` : trek.title).slice(0, TITLE_MAX);
 
 /**
- * The form's starting values: what the draft has (POST /package copies the trek's name, description,
- * place and distance into it), else the trek's. A title still equal to the trek's name is the API's
+ * The form's starting values: what the draft has (POST /package copies the trek's name,
+ * place and distance into it; the intro starts empty, for the vendor to write), else the trek's. A title still equal to the trek's name is the API's
  * copy, not the vendor's choice, so it becomes "Trek with Account".
  */
 export function basicsFromDraft(draft: PackageDraft | undefined, trek: TrekItems, accountName: string | null): BasicsValues {
