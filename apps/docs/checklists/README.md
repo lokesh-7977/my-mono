@@ -2,7 +2,7 @@
 
 Backend handover checklists for the public pages, plus the frontend integration tracker.
 
-- [`frontend-integration-checklist.md`](./frontend-integration-checklist.md) — what the web app and the admin portal do with the API, page by page.
+- [`frontend-integration-checklist.md`](./frontend-integration-checklist.md) — what the web app and the vendor portal do with the API, page by page; and **shimmer loading states and page speed** (§9), with a case study of why Next.js pages wait.
 - **Open** (waiting on backend or a decision), by area. Each keeps only what is left; the implemented part is under `done/`:
   - [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) — production admin origin, shared login domain, the team logo's upload purpose, and an optional media cleanup. Media ids for every other image field shipped.
   - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — **urgent: vendors' identity documents are public (§4)**; the certificate number (client decision). The rest shipped.

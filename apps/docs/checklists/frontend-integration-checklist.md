@@ -87,6 +87,69 @@ Seeded by `apps/api/src/scripts/seed-staging.ts` from the legacy export (`apps/d
 
 ## 8. Dev notes
 
-- Pages are cached for 5 minutes (`revalidate = 300`); restart `next dev` to see data changes immediately.
+- `revalidate = 300` is set on the public pages but has no effect yet: every visit loads its data again (section 9).
 - After `prisma generate` / `db push`, rebuild the database package (`pnpm --filter @mono/database build`): the API imports its compiled `dist/`.
 - The web app calls the API on `NEXT_PUBLIC_API_URL` (port 4000). "Request failed" with status 500 and no message means the API is not running.
+
+## 9. Loading states and page speed
+
+**Decision (2026-12-17):** content that is loading shows a **shimmer** in the shape of what is coming, on the website and in the vendor portal. No spinner for loading a page, a list or a form: it doesn't fit the app's look and says nothing about what will appear.
+
+A spinner or a changed label stays right for an **action** the user started and is waiting on: "Saving…" in a button, a photo's upload progress, the next page of a dropdown.
+
+### Case study: why Next.js shows "Rendering…" and the page waits
+
+**What was seen.** A package page open in one tab took over 2 seconds to open in a second tab, with nothing on screen but the "Rendering…" label of Next's development tools. Nothing had changed in between.
+
+**What was measured** (development, database in the cloud, signed out, second and later visits):
+
+| Request | Time |
+|---|---|
+| `/trek/triund-trek/{packageId}`, until the first byte | 2.2 to 3.2 s |
+| `/trek/triund-trek`, until the first byte | 2.9 to 3.3 s |
+| `/trek/triund-trek/packages`, until the first byte | 1.7 to 2.6 s |
+| `/location/dharamshala`, until the first byte | 1.1 to 1.3 s |
+| `/host/{hostId}`, until the first byte | 0.9 s |
+| `/`, until the first byte | 0.7 s |
+| A page that doesn't exist (no data to load) | 0.04 s |
+| API: `GET /package/public/{id}` alone | 1.5 to 1.8 s |
+| API: `GET /master-trek/public/featured` alone | 0.5 s |
+| One tiny database query | about 100 ms |
+
+**Why it happens.** The code was already compiled; the time goes to data. Four causes add up:
+
+1. **The server waits for everything.** A Server Component page is sent once all its `await`s are done, unless part of it is inside `<Suspense>` or the route has a `loading.tsx`. No route has a `loading.tsx`, and the package page has no `<Suspense>`, so even Featured Treks at the bottom holds back the top.
+2. **Nothing is remembered.** `revalidate = 300` on these pages has no effect: the root layout reads the login cookie (`getServerSession`), which makes every page render per request, and our requests go through axios, which Next's data cache doesn't see. A second tab is a new request and loads everything again.
+3. **The queries are slow one after another.** The package endpoint makes many small database queries in sequence, at about 100 ms each.
+4. **Development renders on every visit.** That is what the "Rendering…" label means. It isn't shown in production, but causes 1 to 3 are in our code and remain there.
+
+**Is it normal?** Yes, it is Next's default. It isn't user friendly: for 2 seconds a click seems to do nothing.
+
+**Lesson.** A shimmer makes the wait clear; remembering data removes it. We need both.
+
+### Website — `apps/web`
+
+`Skeleton` (`components/shared/skeleton.tsx`) already has the shimmer and respects reduced motion. Build page skeletons from it.
+
+- [x] Navbar in a shared layout (`app/(main-app)/layout.tsx`) instead of in every page, so it stays in place while the content below loads (2026-12-17). Pages must not render their own.
+- [ ] Shimmer for each route, in the page's own layout so nothing jumps when the content arrives: package page (gallery, title, price box) first, then master trek, its packages list, host, location, team, homepage.
+- [ ] Package page: move Featured Treks into `<Suspense fallback={<FeaturedTreksSkeleton />}>`, as the master trek page does.
+- [ ] **Keep "not found" correct for search engines.** Once a shimmer is sent the status is already 200, so a missing trek, package or host no longer answers 404. Next adds a `noindex` tag, which keeps it out of search results, but some crawlers report a "soft 404". Choose per route: check that it exists before anything streams (the proxy can do this), or accept the tag. Test with a wrong address.
+- [ ] Remember public data (treks, packages, hosts, locations, featured treks, languages) for 5 minutes, shared between visitors. Never anything that depends on who is logged in. Today the same package is also requested twice per page, for the metadata and the page.
+- [ ] Last: let the shimmer show before the login check. `app/layout.tsx` awaits `getServerSession()`, and Next shows no `loading.tsx` until the layout is done. It runs once per full page load (first visit, refresh, new tab), not when clicking between pages, so it matters less than the items above. Move that wait into its own `<Suspense>` around the navbar's account button, without bringing back the flash of "Login" for logged-in users (`apps/web/AGENTS.md`, SSR-resolved auth state).
+- [ ] Booking still checks the live price and seats, as the page can be 5 minutes old.
+
+### Vendor portal — `apps/admin`
+
+- [ ] Move `Skeleton` and the `shimmer` animation to the shared packages (`@repo/ui`, `@repo/tailwind-config`), so both apps use one. Only `apps/web` has them today.
+- [ ] Replace `StepLoading` (`components/shared/step-loading.tsx`, a spinner with a label) with a shimmer shaped like what loads. Keep the label for screen readers (`role="status"`):
+  - onboarding steps: role, identity, experience, certificates; and the review page;
+  - create and edit package: opening the draft, the itinerary step's routes, the itinerary editor's days;
+  - My Activities: cards; a trek's page: summary card, figures ("…" today) and departures table;
+  - departure calendar.
+- [ ] Select a Trek: shimmering rows in the trek list, and a shimmer for the trek's details.
+- [ ] A form's shimmer has the same fields, heights and reserved error rows as the form, so the page doesn't jump. Forms still open filled in: the shimmer stays until the saved values are there.
+
+**Done when** no page or form shows a spinner or an empty screen while its content loads, opening a recently visited page is close to instant, and a wrong address never ends up in search results.
+
+**Backend, to ask for:** run the package endpoint's queries together instead of one after another (cause 3).
