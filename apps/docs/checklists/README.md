@@ -5,7 +5,7 @@ Backend handover checklists for the public pages, plus the frontend integration 
 - [`frontend-integration-checklist.md`](./frontend-integration-checklist.md) — what the web app and the admin portal do with the API, page by page.
 - **Open** (waiting on backend or a decision), by area. Each keeps only what is left; the implemented part is under `done/`:
   - [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) — production admin origin, shared login domain, the team logo's upload purpose, and an optional media cleanup. Media ids for every other image field shipped.
-  - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — the certificate number (client decision). The rest shipped.
+  - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — **urgent: vendors' identity documents are public (§4)**; the certificate number (client decision). The rest shipped.
   - [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md) — the "popular" product decision (2g).
   - [`package/all-packages-listing-checklist.md`](./package/all-packages-listing-checklist.md) — Eco Rating for the all packages page (needs a product definition). The listing itself is done.
   - [`master-trek/master-trek-routes-checklist.md`](./master-trek/master-trek-routes-checklist.md) — filling the route days' start, end, distance, duration and altitude (data task and decisions). Single-day routes shipped.
