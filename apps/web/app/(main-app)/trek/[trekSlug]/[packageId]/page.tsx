@@ -18,6 +18,7 @@ import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { PackageProvider } from "@/components/trek/package-details/package-provider";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
 import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
+import { isQualification } from "@/lib/qualifications";
 
 interface TrekPackagePageProps {
     params: Promise<{ trekSlug: string; packageId: string }>;
@@ -108,7 +109,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                                 <PackageProvider
                                     name={pkg.trekLeader.name}
                                     avatarUrl={pkg.trekLeader.avatarUrl}
-                                    badges={pkg.trekLeader.badges}
+                                    badges={pkg.trekLeader.badges.filter(isQualification)}
                                     experienceYears={pkg.trekLeader.experienceYears}
                                     bio={pkg.trekLeader.bio}
                                     rating={pkg.trekLeader.rating}

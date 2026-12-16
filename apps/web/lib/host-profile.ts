@@ -1,5 +1,6 @@
 import type { VendorPublicProfile, VendorType } from "@/api/vendor/vendor.types";
 import type { PackageCardData } from "@/lib/trek-package-cards";
+import { isQualification } from "@/lib/qualifications";
 
 /** What the host page renders, mapped from the public vendor profile. */
 
@@ -113,7 +114,7 @@ export function toHostProfile(vendor: VendorPublicProfile): HostProfile {
     bio: vendor.bio?.trim() || null,
     languages: vendor.languages,
     profession: vendorType ? VENDOR_TYPE_LABEL[vendorType] : null,
-    certifications: vendor.certifications.map((cert) => ({
+    certifications: vendor.certifications.filter((cert) => isQualification(cert.title)).map((cert) => ({
       title: cert.title,
       detail: certificationDetail(cert),
       icon: certificationIcon(cert.title),
