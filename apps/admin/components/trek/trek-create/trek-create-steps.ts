@@ -1,3 +1,6 @@
+import type { PackageDraft } from "@/api/package/package.types";
+import { GALLERY_MIN } from "./basics.schema";
+
 /** Steps of the create-package wizard, in order. Select Trek creates the draft; the rest save to it. */
 export const STEPS = ["SELECT_TREK", "BASICS", "ITINERARY", "INCLUSIONS", "SUCCESS"] as const;
 export type Step = (typeof STEPS)[number];
@@ -12,3 +15,14 @@ export const STEP_LABELS: Record<Step, string> = {
   INCLUSIONS: "Inclusions",
   SUCCESS: "Success",
 };
+
+/** Where a resumed draft opens: its first unfinished step, or the last one (to publish) when all are done. */
+export function resumeStep(draft: PackageDraft): Step {
+  // A new draft has the trek's copied details but no photos, so the gallery tells whether Basics was saved.
+  if (draft.galleryImages.length < GALLERY_MIN) return "BASICS";
+  if (draft.itineraryDays.length === 0) return "ITINERARY";
+  return "INCLUSIONS";
+}
+
+/** The wizard's address: with a draft, a reload or a shared link reopens it. */
+export const wizardHref = (draftId: string | null) => (draftId ? `/treks/new?draft=${encodeURIComponent(draftId)}` : "/treks/new");

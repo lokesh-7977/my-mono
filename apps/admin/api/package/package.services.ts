@@ -1,12 +1,13 @@
 "use client";
 
-import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth/auth-context";
 import {
   addPackageItineraryDay,
   createPackage,
   createPackageItinerary,
   deletePackageItineraryDay,
+  getPackage,
   getPackageCreationContexts,
   getPackageRoutes,
   getRouteTemplate,
@@ -31,21 +32,24 @@ export function usePackageCreationContexts({ enabled = true } = {}) {
 const draftKey = (id: string) => [packageEndpoints.draft(id).key, id];
 
 /**
- * The draft being built in this visit. The API can't return a draft to its owner yet
- * (package-create-checklist.md §1), so this reads only what create/save responses put in the
- * cache: after a reload it is empty. Swap skipToken for a GET when the endpoint ships.
+ * The draft being built: the one source for every step, loaded once. Saves merge their response
+ * into it, so it is never refetched while the vendor works (a late response would undo a save).
  */
 export function usePackageDraft(id: string | null) {
-  return useQuery<PackageDraft>({ queryKey: draftKey(id ?? ""), queryFn: skipToken, enabled: id !== null });
+  const { getAccessToken } = useAuth();
+  return useQuery<PackageDraft>({
+    queryKey: draftKey(id ?? ""),
+    queryFn: async () => getPackage(id!, await getAccessToken()),
+    enabled: id !== null,
+    staleTime: Infinity,
+  });
 }
 
-/** POST /api/package: a draft on the chosen master trek. Caches it for the next steps. */
+/** POST /api/package: a draft on the chosen master trek. Returns its id; usePackageDraft loads it. */
 export function useCreatePackage() {
   const { getAccessToken } = useAuth();
-  const queryClient = useQueryClient();
-  return useMutation<PackageDraft, Error, string>({
+  return useMutation<{ id: string }, Error, string>({
     mutationFn: async (masterTrekId) => createPackage(masterTrekId, await getAccessToken()),
-    onSuccess: (draft) => queryClient.setQueryData(draftKey(draft.id), draft),
   });
 }
 
@@ -53,9 +57,9 @@ export function useCreatePackage() {
 export function useUpdatePackageBasics(id: string) {
   const { getAccessToken } = useAuth();
   const queryClient = useQueryClient();
-  return useMutation<PackageDraft, Error, UpdatePackageBasicsInput>({
+  return useMutation<Partial<PackageDraft>, Error, UpdatePackageBasicsInput>({
     mutationFn: async (input) => updatePackageBasics(id, input, await getAccessToken()),
-    onSuccess: (draft) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => ({ ...current, ...draft })),
+    onSuccess: (saved) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, ...saved } : current)),
   });
 }
 
@@ -80,16 +84,6 @@ export function useRouteTemplate(id: string, routeId: string | null) {
   });
 }
 
-const itineraryKey = (id: string) => [packageEndpoints.itinerary(id).key, id];
-
-/**
- * The package's saved itinerary in this visit. Like the draft, the API can't return it to its owner
- * yet (package-create-checklist.md §1), so this reads only what saves put in the cache.
- */
-export function usePackageItinerary(id: string) {
-  return useQuery<PackageItinerary>({ queryKey: itineraryKey(id), queryFn: skipToken });
-}
-
 /** One save of the itinerary: the first one creates it from a route; later ones change single days. */
 export type ItinerarySave =
   | { kind: "create"; routeId: string; days: ItineraryDayInput[] }
@@ -105,13 +99,14 @@ export function useSaveItinerary(id: string) {
   const queryClient = useQueryClient();
   return useMutation<void, Error, ItinerarySave>({
     mutationFn: async (save) => {
-      const store = (update: (current: PackageItinerary) => PackageItinerary) => {
-        const next = update(queryClient.getQueryData<PackageItinerary>(itineraryKey(id)) ?? { routeId: null, days: [] });
-        const days = [...next.days].sort((a, b) => a.dayNumber - b.dayNumber);
-        queryClient.setQueryData<PackageItinerary>(itineraryKey(id), { ...next, days });
-        // The API sets the package's duration from its days; keep the cached draft in step.
-        queryClient.setQueryData<PackageDraft>(draftKey(id), (draft) => (draft ? { ...draft, durationDays: days.length || null } : draft));
-      };
+      const store = (update: (current: PackageItinerary) => PackageItinerary) =>
+        queryClient.setQueryData<PackageDraft>(draftKey(id), (draft) => {
+          if (!draft) return draft;
+          const next = update({ routeId: draft.routeId, days: draft.itineraryDays });
+          const days = [...next.days].sort((a, b) => a.dayNumber - b.dayNumber);
+          // The API sets the package's duration from its days; keep the cached draft in step.
+          return { ...draft, routeId: next.routeId, itineraryDays: days, durationDays: days.length || null };
+        });
       const run = async <T,>(label: string, request: (token: string) => Promise<T>) => {
         try {
           return await request(await getAccessToken());

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Loader2, Route } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
-import { usePackageDraft, usePackageItinerary, usePackageRoutes, useSaveItinerary } from "@/api/package/package.services";
+import { usePackageDraft, usePackageRoutes, useSaveItinerary } from "@/api/package/package.services";
 import FormFooter from "@/components/shared/form-footer";
 import ItineraryEditor from "../itinerary-editor";
 import ItinerarySummary from "../itinerary-summary";
@@ -17,19 +17,19 @@ import type { DraftStepProps } from "./step-props";
  */
 export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProps) {
     const draft = usePackageDraft(draftId);
-    const itinerary = usePackageItinerary(draftId);
     const routes = usePackageRoutes(draftId);
     const save = useSaveItinerary(draftId);
 
-    const savedDays = itinerary.data?.days ?? [];
+    const savedDays = draft.data?.itineraryDays ?? [];
+    const savedRouteId = draft.data?.routeId ?? null;
     const savedItems = savedDays.map(itemFromDay);
-    const savedRouteName = routes.data?.find((route) => route.id === itinerary.data?.routeId)?.name ?? null;
+    const savedRouteName = routes.data?.find((route) => route.id === savedRouteId)?.name ?? null;
     // Straight into the editor the first time; afterwards, the summary.
     const [editorOpen, setEditorOpen] = useState(savedDays.length === 0);
     const [stepError, setStepError] = useState<string | null>(null);
 
     const saveItems = async (items: ItineraryItem[], routeId: string | null) => {
-        const plan = planItinerarySave(items, itinerary.data, routeId);
+        const plan = planItinerarySave(items, { routeId: savedRouteId, days: savedDays }, routeId);
         try {
             if (hasItineraryChanges(plan)) await save.mutateAsync(plan!);
             setEditorOpen(false);
@@ -52,7 +52,7 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
             <ItineraryEditor
                 draftId={draftId}
                 routes={routes.data}
-                saved={savedDays.length ? { items: savedItems, routeId: itinerary.data?.routeId ?? null } : null}
+                saved={savedDays.length ? { items: savedItems, routeId: savedRouteId } : null}
                 title={draft.data?.title ?? "Itinerary"}
                 saving={save.isPending}
                 error={save.error?.message ?? null}

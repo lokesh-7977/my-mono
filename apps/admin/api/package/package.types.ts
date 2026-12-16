@@ -1,6 +1,6 @@
 import type { Difficulty } from "../master-trek/master-trek.types";
 
-export type PackageStatus = "DRAFT" | "PUBLISHED" | "INACTIVE" | "ARCHIVED";
+export type PackageStatus = "DRAFT" | "PUBLISHED" | "INACTIVE" | "CANCELLED";
 
 /**
  * GET /api/package/creation-contexts: who the vendor can create a package as (themselves, or
@@ -20,24 +20,40 @@ export interface UpdatePackageBasicsInput {
   galleryImages?: string[];
 }
 
-/** A package as POST /api/package and PATCH /basics return it. */
+/** GET /api/package/{id}: the package as its editors see it. Saves merge their response into the cached copy. */
 export interface PackageDraft {
   id: string;
   masterTrekId: string;
+  masterTrek: {
+    id: string;
+    name: string;
+    difficulty: Difficulty;
+    durationDays: number;
+    distanceKm: number | null;
+    /** Metres. */
+    maxAltitude: number | null;
+    locationId: string;
+    coverImageUrl: string | null;
+  };
   title: string | null;
   description: string | null;
   locationId: string | null;
-  location?: { id: string; name: string; type: string } | null;
+  location: { id: string; name: string; type: string } | null;
   difficulty: Difficulty | null;
   durationDays: number | null;
   distanceKm: number | null;
-  galleryImages?: string[];
-  /** Set by PATCH /inclusions (absent until then in this visit). */
-  inclusions?: string[];
-  exclusions?: string[];
-  packingList?: string[];
-  highlights?: string[];
-  fitnessAndExperienceRequirement?: string | null;
+  galleryImages: string[];
+  inclusions: string[];
+  exclusions: string[];
+  packingList: string[];
+  highlights: string[];
+  fitnessAndExperienceRequirement: string | null;
+  /** Estimates that prefill each departure: rupees per trekker, and trekkers. */
+  defaultPrice: number | null;
+  defaultGroupSize: number | null;
+  /** The route the itinerary started from, if any. */
+  routeId: string | null;
+  itineraryDays: Array<ItineraryDay & { id: string }>;
   status: PackageStatus;
 }
 
@@ -48,6 +64,9 @@ export interface UpdatePackageInclusionsInput {
   packingList?: string[];
   highlights?: string[];
   fitnessAndExperienceRequirement?: string;
+  /** null clears them. */
+  defaultPrice?: number | null;
+  defaultGroupSize?: number | null;
 }
 
 /** One of the master trek's routes (GET /api/package/{id}/routes): a template the vendor can start from. */

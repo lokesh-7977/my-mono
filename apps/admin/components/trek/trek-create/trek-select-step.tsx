@@ -4,6 +4,7 @@ import { useSelectableMasterTreks } from "@/api/master-trek/master-trek.services
 import { useUser } from "@/lib/auth/auth-context";
 import { usePackageCreationContexts } from "@/api/package/package.services";
 import type { Difficulty, VendorMasterTrek } from "@/api/master-trek/master-trek.types";
+import type { PackageDraft } from "@/api/package/package.types";
 import type { VendorType } from "@/api/onboarding/onboarding.types";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import TrekSelectStepContent from "./trek-select-step-content";
@@ -11,6 +12,7 @@ import TrekSelectStepSidebar from "./trek-select-step-sidebar";
 import { ADMIN_MAX_DIFFICULTY, isHarder, maxDifficultyForAny } from "./trek-access.config";
 
 const FEET_PER_METRE = 3.28084;
+const toFeet = (metres: number | null) => (metres !== null ? Math.round(metres * FEET_PER_METRE) : null);
 
 /** A master trek as the select step shows it. */
 export type TrekItems = {
@@ -37,7 +39,7 @@ function toTrekItem(trek: VendorMasterTrek, maxDifficulty: Difficulty | null | u
         bannerImage: trek.coverImageUrl,
         distanceKm: trek.distanceKm,
         durationDays: trek.durationDays,
-        maxAltitudeFt: trek.maxAltitude !== null ? Math.round(trek.maxAltitude * FEET_PER_METRE) : null,
+        maxAltitudeFt: toFeet(trek.maxAltitude),
         region: trek.location?.name ?? "",
         regionId: trek.locationId,
         difficulty: trek.difficulty,
@@ -46,14 +48,33 @@ function toTrekItem(trek: VendorMasterTrek, maxDifficulty: Difficulty | null | u
     };
 }
 
+/** The trek a draft is built on, as the later steps use it. */
+export function trekFromDraft({ masterTrek, location }: PackageDraft): TrekItems {
+    return {
+        id: masterTrek.id,
+        title: masterTrek.name,
+        bannerImage: masterTrek.coverImageUrl,
+        distanceKm: masterTrek.distanceKm,
+        durationDays: masterTrek.durationDays,
+        maxAltitudeFt: toFeet(masterTrek.maxAltitude),
+        region: location?.name ?? "",
+        regionId: masterTrek.locationId,
+        difficulty: masterTrek.difficulty,
+        overview: "",
+        isLocked: false,
+    };
+}
+
 interface TrekSelectStepProps {
+    /** The trek to start on, e.g. the draft's when the vendor comes back to change it. */
+    initialTrekId?: string;
     onConfirm: (trek: TrekItems) => void;
     /** The draft is being created. */
     confirming?: boolean;
     confirmError?: string | null;
 }
 
-export default function TrekSelectStep({ onConfirm, confirming = false, confirmError = null }: TrekSelectStepProps) {
+export default function TrekSelectStep({ initialTrekId, onConfirm, confirming = false, confirmError = null }: TrekSelectStepProps) {
     const [search, setSearch] = useState("");
     // Admins may use every trek; vendors by their trek role (trek-access.config.ts).
     const isAdmin = useUser().role === "ADMIN";
@@ -67,7 +88,7 @@ export default function TrekSelectStep({ onConfirm, confirming = false, confirmE
     const maxDifficulty = isAdmin ? ADMIN_MAX_DIFFICULTY : maxDifficultyForAny(roles);
     const items = (treks.data?.treks ?? []).map((trek) => toTrekItem(trek, checkingAccess ? undefined : maxDifficulty));
 
-    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(initialTrekId ?? null);
     // Until the vendor picks one, the first trek in the list is shown.
     const selectedTrek = items.find((trek) => trek.id === selectedId) ?? items[0] ?? null;
 

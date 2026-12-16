@@ -7,17 +7,22 @@ export async function getPackageCreationContexts(accessToken: string): Promise<P
   return apiRequest<PackageCreationContext[]>({ url: packageEndpoints.creationContexts.endpoint, headers: { Authorization: `Bearer ${accessToken}` } });
 }
 
-/** Create a draft package on a master trek, owned by the vendor (no teamId until team accounts ship). */
-export async function createPackage(masterTrekId: string, accessToken: string): Promise<PackageDraft> {
-  return apiRequest<PackageDraft>({ url: packageEndpoints.create.endpoint, method: "POST", data: { masterTrekId }, headers: { Authorization: `Bearer ${accessToken}` } });
+/** Create a draft package on a master trek, owned by the vendor (no teamId until team accounts ship). Read the rest with getPackage. */
+export async function createPackage(masterTrekId: string, accessToken: string): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>({ url: packageEndpoints.create.endpoint, method: "POST", data: { masterTrekId }, headers: { Authorization: `Bearer ${accessToken}` } });
 }
 
 /** Save the Basics step (owner only). */
-export async function updatePackageBasics(id: string, input: UpdatePackageBasicsInput, accessToken: string): Promise<PackageDraft> {
-  return apiRequest<PackageDraft>({ url: packageEndpoints.basics(id).endpoint, method: "PATCH", data: input, headers: { Authorization: `Bearer ${accessToken}` } });
+export async function updatePackageBasics(id: string, input: UpdatePackageBasicsInput, accessToken: string): Promise<Partial<PackageDraft>> {
+  return apiRequest<Partial<PackageDraft>>({ url: packageEndpoints.basics(id).endpoint, method: "PATCH", data: input, headers: { Authorization: `Bearer ${accessToken}` } });
 }
 
 const auth = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
+
+/** A package in any status, for its editors: every step's saved values and its master trek. */
+export async function getPackage(id: string, accessToken: string): Promise<PackageDraft> {
+  return apiRequest<PackageDraft>({ url: packageEndpoints.draft(id).endpoint, headers: auth(accessToken) });
+}
 
 /** The package's master trek routes (first page, max 20: treks have a handful). */
 export async function getPackageRoutes(id: string, accessToken: string): Promise<PackageRoute[]> {
