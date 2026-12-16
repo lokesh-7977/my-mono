@@ -10,7 +10,13 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@repo/ui/components/dialog";
+import { useCancelDepartures } from "@/api/package/package.services";
+import { plural } from "@/components/activities/activity-facts";
+import { cancelSchema, REASON_MAX } from "@/components/activities/insights/departure.schema";
+import { cancelBlocker } from "@/components/activities/insights/departure-utils";
+import FormTextArea from "@/components/shared/form-textarea";
 import { useSchedule } from "./schedule-context";
+import { STATUS } from "./schedule-utils";
 import { format } from "date-fns";
 import { getDateId } from "@/lib/dates";
 import MultiSelectFilter from "./multi-select-filter";
@@ -19,22 +25,25 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 type BulkCancelModalProps = {
+    packageId: string;
     children?: React.ReactNode;
 };
 
-export default function BulkCancelModal({ children }: BulkCancelModalProps) {
+export default function BulkCancelModal({ packageId, children }: BulkCancelModalProps) {
     const [open, setOpen] = useState(false);
     const [step, setStep] = useState<1 | 2>(1);
     const [reason, setReason] = useState("");
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [monthFilter, setMonthFilter] = useState<string[]>([]);
-    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [reasonError, setReasonError] = useState<string>();
+    const cancel = useCancelDepartures(packageId);
+    const isSubmitting = cancel.isPending;
 
-    const { schedules } = useSchedule();
+    const { schedules, pendingByDeparture } = useSchedule();
 
     const validSchedules = useMemo(() => {
-        return schedules.filter(s => s.status === 'available' || s.status === 'sold_out');
-    }, [schedules]);
+        return schedules.filter(({ departure, status }) => departure && status !== 'cancelled' && !cancelBlocker(departure, pendingByDeparture && (pendingByDeparture[departure.id] ?? 0)));
+    }, [schedules, pendingByDeparture]);
 
     const monthOptions = useMemo(() => {
         return Array.from(new Set(validSchedules.map(s => format(s.date, 'MMM yyyy'))))
@@ -71,10 +80,13 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
     };
 
     const handleOpenChange = (value: boolean) => {
+        if (isSubmitting) return;
         if (!value) {
             setTimeout(() => {
                 setStep(1);
                 setReason("");
+                setReasonError(undefined);
+                cancel.reset();
                 setSelectedIds([]);
                 setMonthFilter([]);
             }, 300); // Wait for transition before resetting
@@ -82,22 +94,17 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
         setOpen(value);
     };
 
-    const handleSubmit = async () => {
-        if (!reason.trim()) {
-            toast.error("Please provide a valid reason.");
-            return;
-        }
-
-        setIsSubmitting(true);
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 800));
-        setIsSubmitting(false);
-
-        toast.success(`Request submitted!`, {
-            description: `Your request to cancel ${selectedIds.length} schedules has been sent for approval.`
+    const handleSubmit = () => {
+        const parsed = cancelSchema.safeParse({ reason });
+        setReasonError(parsed.error?.issues[0]?.message);
+        if (!parsed.success) return;
+        const scheduleIds = validSchedules.filter(s => selectedIds.includes(getDateId(s.date))).map(s => s.departure!.id);
+        cancel.mutate({ scheduleIds, reason: parsed.data.reason }, {
+            onSuccess: () => {
+                toast.success(`${plural(scheduleIds.length, "departure")} cancelled`);
+                handleOpenChange(false);
+            },
         });
-
-        handleOpenChange(false);
     };
 
     const formatDate = (date: Date) => {
@@ -112,12 +119,12 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
             <DialogContent className="transition-all duration-300 sm:max-w-106.25">
                 <DialogHeader>
                     <DialogTitle>
-                        {step === 1 ? "Select Schedules to Cancel" : "Request Bulk Cancellation"}
+                        {step === 1 ? "Select Departures to Cancel" : "Cancel These Departures?"}
                     </DialogTitle>
                     <DialogDescription>
                         {step === 1
-                            ? "Select the saved schedules you want to request cancellation for."
-                            : `Please provide a reason for cancelling the ${selectedIds.length} selected schedules.`
+                            ? "Only departures nobody has booked can be cancelled here."
+                            : `Trekkers will no longer be able to book ${plural(selectedIds.length, "departure")}. This can't be undone.`
                         }
                     </DialogDescription>
                 </DialogHeader>
@@ -149,7 +156,7 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
                         <div className="max-h-64 overflow-y-auto border border-t-0 border-border rounded-b-lg scrollbar-thin">
                             {filteredSchedules.length === 0 ? (
                                 <div className="text-center py-8 text-slate-400 text-sm">
-                                    No saved schedules match the selected filters.
+                                    {monthFilter.length ? "No departures match the selected months." : "There are no departures to cancel."}
                                 </div>
                             ) : (
                                 filteredSchedules.map((schedule) => (
@@ -168,7 +175,7 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
                                             {formatDate(schedule.date)}
                                         </span>
                                         <span className="ml-auto text-xs px-2 py-1 bg-slate-100 rounded-full text-slate-600 font-medium capitalize">
-                                            {schedule.status?.replace("_", " ")}
+                                            {STATUS[schedule.status ?? 'new'].label}
                                         </span>
                                     </div>
                                 ))
@@ -177,13 +184,8 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
                     </div>
                 ) : (
                     <div className="py-4">
-                        <label className="text-sm font-bold text-foreground mb-2 block">Reason</label>
-                        <textarea
-                            className="w-full border border-border rounded-lg p-3 text-sm focus:outline-none focus:border-primary bg-slate-50/30 min-h-25 resize-y"
-                            placeholder="Enter a valid reason..."
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                        />
+                        <FormTextArea label="Reason" value={reason} onChange={setReason} maxLength={REASON_MAX} rows={3} inputClassName="resize-none bg-surface" error={reasonError} required />
+                        {cancel.error && <p role="alert" className="text-sm text-danger-red">{cancel.error.message}</p>}
                     </div>
                 )}
 
@@ -209,12 +211,13 @@ export default function BulkCancelModal({ children }: BulkCancelModalProps) {
                             <Button
                                 onClick={handleSubmit}
                                 disabled={isSubmitting || !reason.trim()}
+                                variant="destructive"
                                 className="min-w-32"
                             >
                                 {isSubmitting ? (
                                     <Loader2 className="w-4 h-4 animate-spin" />
                                 ) : (
-                                    "Submit Request"
+                                    "Cancel Departures"
                                 )}
                             </Button>
                         </>

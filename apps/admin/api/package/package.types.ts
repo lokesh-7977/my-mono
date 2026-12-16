@@ -181,8 +181,16 @@ export interface Departure {
   displayStatus: DepartureState;
 }
 
-/** Body of PATCH /api/package/{id}/schedules/{scheduleId}. */
-export type DeparturePrices = Partial<Pick<Departure, "price" | "adultPrice" | "childPrice">>;
+/** Body of PATCH /api/package/{id}/schedules/{scheduleId}. A new group size moves the seats left by the same amount; it can't go below the booked seats. */
+export type DepartureUpdate = Partial<Pick<Departure, "price" | "adultPrice" | "childPrice" | "maxParticipants">>;
+
+/** Body of POST /api/package/{id}/schedules. */
+export interface NewDeparture {
+  startDate: string;
+  endDate: string;
+  price: number;
+  maxParticipants: number;
+}
 
 /** GET /api/vendor/bookings: totals for the filtered packages, and a page of bookings. */
 export interface PackageBookingsPage {

@@ -13,6 +13,8 @@ export const packageEndpoints = {
   schedules: (id: string) => ({ key: "package-schedules", endpoint: `/package/${encodeURIComponent(id)}/schedules` }),
   schedule: (id: string, scheduleId: string) => ({ key: "package-schedule", endpoint: `/package/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}` }),
   cancelSchedule: (id: string, scheduleId: string) => ({ key: "package-schedule-cancel", endpoint: `/package/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}/cancel` }),
+  openSchedule: (id: string, scheduleId: string) => ({ key: "package-schedule-open", endpoint: `/package/${encodeURIComponent(id)}/schedules/${encodeURIComponent(scheduleId)}/open` }),
+  bulkCancelSchedules: (id: string) => ({ key: "package-schedules-bulk-cancel", endpoint: `/package/${encodeURIComponent(id)}/schedules/bulk-cancel` }),
   bookings: { key: "vendor-bookings", endpoint: "/vendor/bookings" },
   creationContexts: { key: "package-creation-contexts", endpoint: "/package/creation-contexts" },
 } as const;

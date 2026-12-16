@@ -10,28 +10,22 @@ import { useDepartures } from "@/api/package/package.services";
 import type { Departure, DepartureState } from "@/api/package/package.types";
 import { ListPager } from "@/components/shared/list-pager";
 import StepLoading from "@/components/shared/step-loading";
-import { CancelDepartureDialog, EditPriceDialog } from "./departure-dialogs";
-import { bookedSeats, DEPARTURE_STATE, formatPrice, isUpcoming } from "./departure-utils";
+import { CancelDepartureDialog, EditDepartureDialog } from "./departure-dialogs";
+import { bookedSeats, cancelBlocker, DEPARTURE_STATE, formatPrice, isUpcoming } from "./departure-utils";
 
 const PAGE_SIZE = 10;
 const STATES = Object.keys(DEPARTURE_STATE) as DepartureState[];
 const HEADINGS = ["Date", "Trekkers", "Total seats", "Per person", "Status"];
 
-/** Why a departure can't be cancelled here, or null. The API neither refunds nor tells trekkers (my-activities-checklist.md §3). */
-function cancelBlocker(departure: Departure, pending: number | undefined) {
-  if (pending === undefined) return "its bookings aren't loaded";
-  return bookedSeats(departure) > 0 || pending > 0 ? "it has bookings" : null;
-}
-
 interface DepartureRowProps {
   departure: Departure;
   /** Its unpaid bookings; undefined while unknown. */
   pending: number | undefined;
-  onEditPrice: () => void;
+  onEdit: () => void;
   onCancel: () => void;
 }
 
-function DepartureRow({ departure, pending, onEditPrice, onCancel }: DepartureRowProps) {
+function DepartureRow({ departure, pending, onEdit, onCancel }: DepartureRowProps) {
   const { label, className } = DEPARTURE_STATE[departure.displayStatus];
   const date = format(new Date(departure.startDate), "MMM d, yyyy");
   const blocker = cancelBlocker(departure, pending);
@@ -49,7 +43,7 @@ function DepartureRow({ departure, pending, onEditPrice, onCancel }: DepartureRo
       <td className="px-4 py-2">
         {isUpcoming(departure) && (
           <div className="flex justify-end gap-1">
-            <Button type="button" variant="ghost" size="icon" title="Change price" aria-label={`Change the price for ${date}`} onClick={onEditPrice}>
+            <Button type="button" variant="ghost" size="icon" title="Edit" aria-label={`Edit ${date}`} onClick={onEdit}>
               <Pencil className="size-4" />
             </Button>
             {/* The title is on a wrapper: a disabled button doesn't show its own. */}
@@ -76,7 +70,7 @@ export function DeparturesTable({ packageId, pendingByDeparture }: DeparturesTab
   const departures = useDepartures(packageId);
   const [state, setState] = useState<DepartureState | "ALL">("ALL");
   const [page, setPage] = useState(1);
-  const [dialog, setDialog] = useState<{ kind: "price" | "cancel"; departure: Departure } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: "edit" | "cancel"; departure: Departure } | null>(null);
   const closeDialog = () => setDialog(null);
 
   // The API sorts by date: the next ones first, then the rest from the latest back.
@@ -134,7 +128,7 @@ export function DeparturesTable({ packageId, pendingByDeparture }: DeparturesTab
                   key={departure.id}
                   departure={departure}
                   pending={pendingByDeparture && (pendingByDeparture[departure.id] ?? 0)}
-                  onEditPrice={() => setDialog({ kind: "price", departure })}
+                  onEdit={() => setDialog({ kind: "edit", departure })}
                   onCancel={() => setDialog({ kind: "cancel", departure })}
                 />
               ))}
@@ -143,7 +137,7 @@ export function DeparturesTable({ packageId, pendingByDeparture }: DeparturesTab
         </div>
       )}
       <ListPager page={current} pageSize={PAGE_SIZE} shown={rows.length} total={matching.length} onPageChange={setPage} />
-      {dialog?.kind === "price" && <EditPriceDialog packageId={packageId} departure={dialog.departure} onClose={closeDialog} />}
+      {dialog?.kind === "edit" && <EditDepartureDialog packageId={packageId} departure={dialog.departure} onClose={closeDialog} />}
       {dialog?.kind === "cancel" && <CancelDepartureDialog packageId={packageId} departure={dialog.departure} onClose={closeDialog} />}
     </section>
   );

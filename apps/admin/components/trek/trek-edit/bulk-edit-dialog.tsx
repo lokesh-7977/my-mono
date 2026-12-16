@@ -10,13 +10,14 @@ import {
     DialogFooter,
     DialogClose,
 } from "@repo/ui/components/dialog";
-import { type Schedule } from "./schedule-context";
+import { CAN_CHANGE_GROUP_SIZE } from "@/components/activities/insights/departure-utils";
+import { isGroupSizeText, isPriceText, type ScheduleUpdates } from "./schedule-utils";
 
 type BulkEditDialogProps = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     selectedCount: number;
-    onSave: (updates: Partial<Schedule>) => void;
+    onSave: (updates: ScheduleUpdates) => void;
 };
 
 export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSave }: BulkEditDialogProps) {
@@ -24,7 +25,7 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
     const [maxSize, setMaxSize] = useState("");
 
     const handleSave = () => {
-        const updates: Partial<Schedule> = {};
+        const updates: ScheduleUpdates = {};
         if (price) updates.price = price;
         if (maxSize) updates.maxGroupSize = maxSize;
 
@@ -66,7 +67,7 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
                                 className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-primary bg-slate-50/30"
                                 placeholder="Leave blank to keep existing"
                                 value={price}
-                                onChange={(e) => setPrice(e.target.value)}
+                                onChange={(e) => isPriceText(e.target.value) && setPrice(e.target.value)}
                             />
                         </div>
                     </div>
@@ -78,10 +79,11 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
                                 className="w-full border border-border rounded-lg pl-3 pr-8 py-2 text-sm focus:outline-none focus:border-primary bg-slate-50/30"
                                 placeholder="Leave blank to keep existing"
                                 value={maxSize}
-                                onChange={(e) => setMaxSize(e.target.value)}
+                                onChange={(e) => isGroupSizeText(e.target.value) && setMaxSize(e.target.value)}
                             />
                             <Users className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
+                        {!CAN_CHANGE_GROUP_SIZE && <p className="text-xs text-slate-500">Only changes new dates, not saved departures.</p>}
                     </div>
                 </div>
                 <DialogFooter>

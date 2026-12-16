@@ -12,7 +12,8 @@ import type { Departure } from "@/api/package/package.types";
 import { FormField } from "@/components/shared/form-field";
 import FormInput from "@/components/shared/form-input";
 import FormTextArea from "@/components/shared/form-textarea";
-import { cancelSchema, hasSplitPrice, priceSchema, priceValues, REASON_MAX, toPrices, type CancelValues, type PriceValues } from "./departure.schema";
+import { CAN_CHANGE_GROUP_SIZE } from "./departure-utils";
+import { cancelSchema, departureSchema, departureValues, hasSplitPrice, REASON_MAX, toDepartureUpdate, type CancelValues, type DepartureValues } from "./departure.schema";
 
 interface DepartureDialogProps {
   packageId: string;
@@ -60,27 +61,27 @@ function ChangeDialog({ title, description, children, saving, error, submitLabel
   );
 }
 
-/** Change what new bookings pay. */
-export function EditPriceDialog({ packageId, departure, onClose }: DepartureDialogProps) {
+/** Change what new bookings pay, and how many seats are on offer. */
+export function EditDepartureDialog({ packageId, departure, onClose }: DepartureDialogProps) {
   const split = hasSplitPrice(departure);
-  const { control, handleSubmit } = useForm<PriceValues>({ resolver: zodResolver(priceSchema(split)), defaultValues: priceValues(departure), mode: "onTouched" });
+  const { control, handleSubmit } = useForm<DepartureValues>({ resolver: zodResolver(departureSchema(departure)), defaultValues: departureValues(departure), mode: "onTouched" });
   const change = useChangeDeparture(packageId);
 
-  const save = (values: PriceValues) =>
-    change.mutate({ scheduleId: departure.id, prices: toPrices(values, split) }, {
+  const save = (values: DepartureValues) =>
+    change.mutate({ scheduleId: departure.id, update: toDepartureUpdate(values, split) }, {
       onSuccess: () => {
-        toast.success("Price updated");
+        toast.success("Departure updated");
         onClose();
       },
     });
 
   return (
     <ChangeDialog
-      title="Change price"
-      description={`Departure on ${dateOf(departure)}. The new price applies to new bookings only.`}
+      title="Edit departure"
+      description={`Departure on ${dateOf(departure)}. Existing bookings stay as they are.`}
       saving={change.isPending}
       error={change.error?.message}
-      submitLabel="Save price"
+      submitLabel="Save changes"
       closeLabel="Back"
       onSubmit={handleSubmit(save)}
       onClose={onClose}
@@ -91,6 +92,11 @@ export function EditPriceDialog({ packageId, departure, onClose }: DepartureDial
       {split && (
         <FormField control={control} name="childPrice">
           {(field) => <FormInput label="Child price (₹)" type="number" required {...field} />}
+        </FormField>
+      )}
+      {CAN_CHANGE_GROUP_SIZE && (
+        <FormField control={control} name="groupSize">
+          {(field) => <FormInput label="Group size" type="number" required {...field} />}
         </FormField>
       )}
     </ChangeDialog>

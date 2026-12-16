@@ -1,10 +1,10 @@
 import { cn } from "@repo/ui/lib/utils";
-import { STATUS } from "./schedule-context";
+import { STATUS } from "./schedule-utils";
 
 const statusVariants: Record<string, string> = {
     [STATUS.available.value]: "bg-magic-green/10 text-magic-green",
     [STATUS.sold_out.value]: "bg-warn-orange/10 text-warn-orange",
-    [STATUS.cancel_req.value]: "bg-danger-red/10 text-danger-red",
+    [STATUS.closed.value]: "bg-slate-100 text-slate-600",
     [STATUS.cancelled.value]: "bg-slate-100 text-slate-600",
     [STATUS.new.value]: "bg-primary/10 text-primary",
 };

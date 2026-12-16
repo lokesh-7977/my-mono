@@ -2,9 +2,12 @@
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth/auth-context";
+import { runInParallel } from "@/lib/run-in-parallel";
 import {
   addPackageItineraryDay,
   cancelDeparture,
+  cancelDepartures,
+  createDeparture,
   createPackage,
   createPackageItinerary,
   deletePackageItineraryDay,
@@ -15,13 +18,14 @@ import {
   getPackageCreationContexts,
   getPackageRoutes,
   getRouteTemplate,
+  openDeparture,
   publishPackage,
   updateDeparture,
   updatePackageBasics,
   updatePackageInclusions,
   updatePackageItineraryDay,
 } from "./package.api";
-import type { ActivityState, DeparturePrices, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, MyActivity, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { ActivityState, Departure, DepartureUpdate, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, MyActivity, NewDeparture, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 import { packageEndpoints } from "./package.endpoints";
 
 /** Who the vendor can create packages as, and the hardest trek each may offer. Changes rarely: cached for 5 minutes. */
@@ -257,20 +261,81 @@ export function useBookingInsights(id: string) {
   return useQuery({ queryKey: insightsKey(id), queryFn: async () => getBookingInsights(id, await getAccessToken()), staleTime: 0 });
 }
 
-export type DepartureChange = { scheduleId: string } & ({ prices: DeparturePrices } | { cancelReason: string });
+/** Load a package's departures and totals again, after changing them. */
+function useRefreshDepartures(id: string) {
+  const queryClient = useQueryClient();
+  return async () => {
+    await Promise.all([departuresKey(id), insightsKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  };
+}
 
-/** Change a departure's prices, or cancel it. The departures and totals are loaded again afterwards. */
+/** One save of the departure calendar. */
+export interface DeparturesSave {
+  create: NewDeparture[];
+  update: Array<{ departure: Departure; input: DepartureUpdate }>;
+  /** Saved before, but not open for booking. */
+  open: Departure[];
+}
+
+/** Dates saved at the same time. */
+const DATES_AT_ONCE = 5;
+
+/**
+ * Save the calendar: new departures are created and opened for booking. The API takes one departure
+ * per request, and opening is another, so dates are sent a few at a time (my-activities-checklist.md
+ * §5 asks for one request). The departures are loaded again after a failure too, so a retry only
+ * redoes the rest.
+ */
+export function useSaveDepartures(id: string) {
+  const { getAccessToken } = useAuth();
+  const refresh = useRefreshDepartures(id);
+  return useMutation<void, Error, DeparturesSave>({
+    mutationFn: async ({ create, update, open }) => {
+      const run = async <T,>(startDate: string, request: (token: string) => Promise<T>) => {
+        try {
+          return await request(await getAccessToken());
+        } catch (err) {
+          const day = new Date(startDate).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+          throw new Error(`Could not save ${day}: ${err instanceof Error ? err.message : "try again."}`);
+        }
+      };
+      await runInParallel(update, DATES_AT_ONCE, ({ departure, input }) => run(departure.startDate, (token) => updateDeparture(id, departure.id, input, token)));
+      await runInParallel(open, DATES_AT_ONCE, ({ id: scheduleId, startDate }) => run(startDate, (token) => openDeparture(id, scheduleId, token)));
+      if (create.length === 0) return;
+
+      // The API allows several departures on one day. Check what is saved, so a retry after a lost response can't double one.
+      const saved = await getDepartures(id, await getAccessToken());
+      await runInParallel(create, DATES_AT_ONCE, async (input) => {
+        const existing = saved.find((departure) => departure.status !== "CANCELLED" && departure.startDate === input.startDate);
+        if (existing && existing.status !== "DRAFT") return;
+        const { id: scheduleId } = existing ?? (await run(input.startDate, (token) => createDeparture(id, input, token)));
+        await run(input.startDate, (token) => openDeparture(id, scheduleId, token));
+      });
+    },
+    onSettled: refresh,
+  });
+}
+
+/** Cancel several departures nobody has booked. */
+export function useCancelDepartures(id: string) {
+  const { getAccessToken } = useAuth();
+  return useMutation<void, Error, { scheduleIds: string[]; reason: string }>({
+    mutationFn: async ({ scheduleIds, reason }) => cancelDepartures(id, scheduleIds, reason, await getAccessToken()),
+    onSuccess: useRefreshDepartures(id),
+  });
+}
+
+export type DepartureChange = { scheduleId: string } & ({ update: DepartureUpdate } | { cancelReason: string });
+
+/** Change a departure's price or group size, or cancel it. The departures and totals are loaded again afterwards. */
 export function useChangeDeparture(id: string) {
   const { getAccessToken } = useAuth();
-  const queryClient = useQueryClient();
   return useMutation<void, Error, DepartureChange>({
     mutationFn: async (change) => {
       const token = await getAccessToken();
-      if ("prices" in change) return updateDeparture(id, change.scheduleId, change.prices, token);
+      if ("update" in change) return updateDeparture(id, change.scheduleId, change.update, token);
       return cancelDeparture(id, change.scheduleId, change.cancelReason, token);
     },
-    onSuccess: async () => {
-      await Promise.all([departuresKey(id), insightsKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
-    },
+    onSuccess: useRefreshDepartures(id),
   });
 }

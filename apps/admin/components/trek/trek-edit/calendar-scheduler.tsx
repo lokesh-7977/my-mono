@@ -1,9 +1,10 @@
 import { DayPicker, DayButtonProps } from "@daypicker/react";
 import "@daypicker/react/style.css";
 import { cn } from "@repo/ui/lib/utils";
-import { Info, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { useSchedule, type Schedule, STATUS } from "./schedule-context";
+import { useSchedule } from "./schedule-context";
+import { STATUS, type Schedule } from "./schedule-utils";
 import { getDateId } from "@/lib/dates";
 
 export default function CalendarSchedular() {
@@ -94,11 +95,11 @@ export default function CalendarSchedular() {
                 <div className="bg-slate-50 border-t border-border p-4 px-6 flex items-center gap-6 mt-auto">
                     <div className="flex items-center gap-2.5">
                         <div className="w-3.5 h-3.5 rounded-full bg-primary"></div>
-                        <span className="text-sm font-bold text-foreground">Selected Departure</span>
+                        <span className="text-sm font-bold text-foreground">New, not saved</span>
                     </div>
                     <div className="flex items-center gap-2.5">
-                        <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-300"></div>
-                        <span className="text-sm text-magic-green font-medium">Available</span>
+                        <div className="w-3.5 h-3.5 rounded-full border-2 border-magic-green bg-magic-green/15"></div>
+                        <span className="text-sm text-foreground font-medium">Open for booking</span>
                     </div>
                 </div>
             </div>
@@ -112,8 +113,6 @@ type CustomDayButtonProps = DayButtonProps & {
 };
 
 const CustomDayButton = (props: CustomDayButtonProps) => {
-    // console.log(props);
-
     const { day, disabled, modifiers, className, scheduleMap, onEditSchedule, ...buttonProps } = props;
     const { selected: isButtonSelected } = modifiers;
     const schedule = scheduleMap.get(getDateId(day.date));
@@ -124,11 +123,11 @@ const CustomDayButton = (props: CustomDayButtonProps) => {
     let editBtnColor = "";
 
     switch (status) {
-        case STATUS.cancel_req.value:
-            buttonBg = "bg-danger-red/10 border-2 border-danger-red hover:bg-danger-red/10 text-danger-red hover:text-danger-red!";
+        case STATUS.closed.value:
+            buttonBg = "bg-slate-100 border-2 border-slate-300 hover:bg-slate-100 text-slate-600";
             dayColor = "text-foreground";
-            editBtnColor = "text-danger-red";
-            priceColor = "text-danger-red";
+            editBtnColor = "text-slate-500";
+            priceColor = "text-slate-500";
             break;
         case STATUS.cancelled.value:
             buttonBg = "bg-slate-200/80 hover:bg-slate-200/80";
@@ -176,8 +175,9 @@ const CustomDayButton = (props: CustomDayButtonProps) => {
                             <span className="mx-auto text-center px-3 py-0.5 rounded-md border bg-slate-300/80 text-foreground/50">CANCELLED</span>
                         </span>
                         : <span className="text-left w-full">
+                            {schedule.splitPrice && <><span className={cn("text-sm", priceColor)}>{schedule.splitPrice}</span><br /></>}
                             {schedule.price && <><span className={cn("text-sm", priceColor)}>₹ {schedule.price}/-</span><br /></>}
-                            {schedule.maxGroupSize && <span className={cn("text-sm", status ? "text-foreground/50" : "text-white/60")}>{schedule.maxGroupSize} spots</span>}
+                            {schedule.maxGroupSize && <span className={cn("text-sm", status && status !== STATUS.new.value ? "text-foreground/50" : "text-white/60")}>{schedule.maxGroupSize} spots</span>}
                             {!schedule.price && !schedule.maxGroupSize && <span className="text-sm opacity-60">No details</span>}
                         </span>
                     }
@@ -190,7 +190,7 @@ const CustomDayButton = (props: CustomDayButtonProps) => {
                         className="absolute p-1 hover:bg-transparent backdrop-blur-md rounded-md top-2 right-2 cursor-pointer"
                         role="button"
                     >
-                        {status === STATUS.cancel_req.value ? <Info className={cn("size-4", editBtnColor)} /> : <Pencil className={cn("size-4", editBtnColor)} />}
+                        <Pencil className={cn("size-4", editBtnColor)} />
                     </span>}
                 </>
             }

@@ -7,11 +7,13 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMounted } from "@/hooks/use-mounted";
-import { useSchedule, type Schedule } from "./schedule-context";
+import { useSchedule } from "./schedule-context";
+import { isGroupSizeText, isPriceText, STATUS, type Schedule, type ScheduleUpdates } from "./schedule-utils";
 import BulkEditDialog from "./bulk-edit-dialog";
 import ScheduleStatusDropdown from "./schedule-status-dropdown";
 import MultiSelectFilter from "./multi-select-filter";
 import { StatusBadge } from "./status-badge";
+import { bookedSeats, CAN_CHANGE_GROUP_SIZE } from "@/components/activities/insights/departure-utils";
 import { format } from "date-fns";
 import { getDateId } from "@/lib/dates";
 
@@ -26,21 +28,13 @@ export default function AvailabilitySidebar() {
     } = useSchedule();
     const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
-    const handleBulkSave = (updates: Partial<Schedule>) => {
+    const handleBulkSave = (updates: ScheduleUpdates) => {
         updateSchedules(checkedIds, updates);
         setCheckedIds([]);
         setSidebarOpen(false);
     };
 
-    const STATUS_OPTIONS = [
-        { label: "New", value: "new" },
-        { label: "Available", value: "available" },
-        { label: "Sold Out", value: "sold_out" },
-        { label: "Cancelled", value: "cancelled" },
-        { label: "Cancel Requested", value: "cancel_req" },
-    ];
-
-    const getFormattedStatus = (camelStatus: string) => { return STATUS_OPTIONS.find(stsItem => stsItem.value === camelStatus)?.label || "new" }
+    const STATUS_OPTIONS = Object.values(STATUS);
 
     const monthOptions = Array.from(new Set(schedules.map(s => {
         return format(s.date, 'MMM yyyy');
@@ -53,7 +47,7 @@ export default function AvailabilitySidebar() {
         return passStatus && passMonth;
     });
 
-    const selectableSchedules = filteredSchedules.filter(s => s.status !== 'cancelled' && s.status !== 'cancel_req');
+    const selectableSchedules = filteredSchedules.filter(s => s.status !== 'cancelled');
 
     const allSelected = selectableSchedules.length > 0 &&
         selectableSchedules.every(s => checkedIds.includes(getDateId(s.date)));
@@ -172,7 +166,6 @@ export default function AvailabilitySidebar() {
                         onUpdate={(updates) => updateSchedule(getDateId(schedule.date), updates)}
                         onRemove={() => removeSchedule(getDateId(schedule.date))}
                         formatDate={formatDate}
-                        getFormattedStatus={getFormattedStatus}
                     />
                 ))}
             </div>
@@ -203,40 +196,30 @@ type ScheduleCardProps = {
     onToggleCheck: () => void;
     onExpand: () => void;
     onCollapse: () => void;
-    onUpdate: (updates: Partial<Schedule>) => void;
-    onRemove: (status?: string) => void;
+    onUpdate: (updates: ScheduleUpdates) => void;
+    onRemove: () => void;
     formatDate: (date: Date) => string;
-    getFormattedStatus: (status: string) => string;
 };
 
-function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleCheck, onExpand, onCollapse, onUpdate, onRemove, formatDate, getFormattedStatus }: ScheduleCardProps) {
+function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleCheck, onExpand, onCollapse, onUpdate, onRemove, formatDate }: ScheduleCardProps) {
     const priceInputRef = useRef<HTMLInputElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
-    const [dropdownOpen, setDropdownOpen] = useState(false);
     const isCancelled = schedule.status === 'cancelled';
-    const isCancelReq = schedule.status === "cancel_req";
+    const groupSizeLocked = schedule.departure !== undefined && !CAN_CHANGE_GROUP_SIZE;
     // Focus price input when card expands
     useEffect(() => {
         if (isExpanded) {
             // Give DOM time to expand before scrolling/focusing
             setTimeout(() => {
                 cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                if (!isCancelled && !isCancelReq) {
-                    priceInputRef.current?.focus({ preventScroll: true });
-                } else {
-                    setDropdownOpen(true);
-                }
+                priceInputRef.current?.focus({ preventScroll: true });
             }, 50);
         }
-    }, [isExpanded, isCancelled, isCancelReq, focusTrigger]);
+    }, [isExpanded, focusTrigger]);
 
     const onCardClick = (e: React.MouseEvent<HTMLDivElement>) => {
         e.stopPropagation();
         if (isCancelled) return;
-        if (isCancelReq) {
-            setDropdownOpen(true);
-            return;
-        }
         if (isExpanded) {
             onCollapse();
         } else {
@@ -248,7 +231,7 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
         <div
             className={cn(
                 "p-4 rounded-xl transition-colors bg-white",
-                isCancelled || isCancelReq ? "border border-border" :
+                isCancelled ? "border border-border" :
                     isExpanded ? "border border-border shadow-sm" : "border border-border cursor-pointer hover:border-primary group"
             )}
             ref={cardRef}
@@ -259,20 +242,20 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
                     <Checkbox
                         checked={isChecked}
                         onCheckedChange={onToggleCheck}
-                        disabled={isCancelled || isCancelReq}
+                        disabled={isCancelled}
                         className="w-4 h-4 border-gray-400 rounded data-[state=checked]:bg-primary data-[state=checked]:text-white disabled:bg-gray-100"
                         onClick={(e) => e.stopPropagation()}
                     />
                     <div className="flex items-center gap-2">
                         <h3 className={cn(
                             "font-bold text-sm",
-                            isCancelled || isCancelReq ? "text-foreground/60" : "text-foreground")}>
+                            isCancelled ? "text-foreground/60" : "text-foreground")}>
                             {formatDate(schedule.date)}
                         </h3>
                         <div className="flex gap-1">
                             <StatusBadge
                                 status={schedule.status || 'new'}
-                                label={!schedule.status ? 'New' : getFormattedStatus(schedule.status)}
+                                label={STATUS[schedule.status ?? 'new'].label}
                             />
                             {schedule.isEdited && (
                                 <span className="bg-blue-100 text-blue-700 text-micro uppercase font-bold px-1.5 py-0.5 rounded-sm">Edited</span>
@@ -281,44 +264,45 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    {!schedule.status ? (
+                    {!schedule.departure ? (
                         <button
+                            type="button"
+                            aria-label={`Remove ${formatDate(schedule.date)}`}
                             onClick={(e) => {
                                 e.stopPropagation();
-                                onRemove(schedule.status);
+                                onRemove();
                             }}
                             className="w-4 h-4 text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
                         >
                             <X className="w-4 h-4" />
                         </button>
-                    ) : (
-                        <ScheduleStatusDropdown
-                            status={schedule.status}
-                            scheduleId={schedule.id}
-                            dateFormatted={formatDate(schedule.date)}
-                            dropdownOpen={dropdownOpen}
-                            onDropdownOpenChange={setDropdownOpen}
-                        />
+                    ) : !isCancelled && (
+                        <ScheduleStatusDropdown departure={schedule.departure} dateFormatted={formatDate(schedule.date)} />
                     )}
                 </div>
             </div>
 
-            {isExpanded && !isCancelled && !isCancelReq && (
+            {isExpanded && !isCancelled && (
                 <div className="mt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
                     <div>
                         <label className="block text-xs font-bold text-foreground mb-1.5">Price (Per Person)</label>
-                        <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
-                            <input
-                                ref={priceInputRef}
-                                type="text"
-                                className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-primary bg-slate-50/30"
-                                placeholder="00.0"
-                                value={schedule.price}
-                                onChange={(e) => onUpdate({ price: e.target.value })}
-                            />
-                        </div>
-                        <p className="text-caption text-slate-400 mt-1">Includes 5% platform fee automatically.</p>
+                        {schedule.splitPrice ? (
+                            <p className="text-sm text-slate-600">{schedule.splitPrice}. Change adult and child prices on the trek&apos;s page.</p>
+                        ) : (
+                            <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
+                                <input
+                                    ref={priceInputRef}
+                                    type="text"
+                                    inputMode="decimal"
+                                    aria-label={`Price per person on ${formatDate(schedule.date)}`}
+                                    className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-primary bg-surface focus:bg-white"
+                                    placeholder="0"
+                                    value={schedule.price}
+                                    onChange={(e) => isPriceText(e.target.value) && onUpdate({ price: e.target.value })}
+                                />
+                            </div>
+                        )}
                     </div>
 
                     <div>
@@ -328,12 +312,19 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
                                 <div className="relative">
                                     <input
                                         type="text"
-                                        className="w-full border border-border rounded-lg pl-3 pr-8 py-2 text-sm focus:outline-none focus:border-primary bg-slate-50/30"
+                                        inputMode="numeric"
+                                        aria-label={`Group size on ${formatDate(schedule.date)}`}
+                                        disabled={groupSizeLocked}
+                                        title={groupSizeLocked ? "Changing the group size of a saved departure isn't available yet." : undefined}
+                                        className="w-full border border-border rounded-lg pl-3 pr-8 py-2 text-sm focus:outline-none focus:border-primary bg-surface focus:bg-white disabled:cursor-not-allowed disabled:text-slate-500"
                                         value={schedule.maxGroupSize}
-                                        onChange={(e) => onUpdate({ maxGroupSize: e.target.value })}
+                                        onChange={(e) => isGroupSizeText(e.target.value) && onUpdate({ maxGroupSize: e.target.value })}
                                     />
                                     <Users className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                                 </div>
+                                {schedule.departure && !groupSizeLocked && bookedSeats(schedule.departure) > 0 && (
+                                    <p className="text-caption text-slate-500 mt-1">{bookedSeats(schedule.departure)} booked. It can&apos;t go lower than that.</p>
+                                )}
                             </div>
                         </div>
                     </div>

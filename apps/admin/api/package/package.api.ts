@@ -1,6 +1,6 @@
 import { apiRequest, apiRequestPage, type ApiPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { Departure, DeparturePrices, ItineraryDay, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, PackageCreationContext, PackageBookingsPage, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { Departure, DepartureUpdate, ItineraryDay, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, NewDeparture, PackageCreationContext, PackageBookingsPage, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -81,8 +81,22 @@ export async function getDepartures(id: string, accessToken: string): Promise<De
   return departures;
 }
 
-export async function updateDeparture(id: string, scheduleId: string, input: DeparturePrices, accessToken: string): Promise<void> {
+export async function updateDeparture(id: string, scheduleId: string, input: DepartureUpdate, accessToken: string): Promise<void> {
   await apiRequest<unknown>({ url: packageEndpoints.schedule(id, scheduleId).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
+}
+
+/** Create a departure. It can't be booked until openDeparture. */
+export async function createDeparture(id: string, input: NewDeparture, accessToken: string): Promise<{ id: string }> {
+  return apiRequest<{ id: string }>({ url: packageEndpoints.schedules(id).endpoint, method: "POST", data: input, headers: auth(accessToken) });
+}
+
+export async function openDeparture(id: string, scheduleId: string, accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: packageEndpoints.openSchedule(id, scheduleId).endpoint, method: "PATCH", headers: auth(accessToken) });
+}
+
+/** As cancelDeparture, for several: all or none. */
+export async function cancelDepartures(id: string, scheduleIds: string[], reason: string, accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: packageEndpoints.bulkCancelSchedules(id).endpoint, method: "POST", data: { scheduleIds, reason }, headers: auth(accessToken) });
 }
 
 /** Cancels at once. It refunds and tells nobody, so only use it on departures without bookings. */
