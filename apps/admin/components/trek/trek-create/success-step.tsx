@@ -12,19 +12,10 @@ interface SuccessStepProps {
   onAddAnother: () => void;
 }
 
-/**
- * After the last step.
- *
- * TEMPORARY: "Draft Saved" is a stopgap. The intended default is "Trek Created Successfully! Your
- * listing is now live…": a package is published as soon as its mandatory steps are done, even
- * without departures (trekkers can enquire; departures make it bookable). Today the API refuses to
- * publish without a departure, so nothing here is live yet. Once the backend ships
- * apps/docs/checklists/package/package-create-checklist.md §7, the Inclusions step calls
- * POST /{id}/publish and this screen goes back to the "now live" message, with "Add Departures"
- * as the next step to make it bookable.
- */
+/** After the last step: the package is live, or saved as a draft. Departures make a live package bookable. */
 export function SuccessStep({ draftId, trek, onAddAnother }: SuccessStepProps) {
   const draft = usePackageDraft(draftId).data;
+  const published = draft?.status === "PUBLISHED";
   const image = draft?.galleryImages?.[0] ?? trek.bannerImage;
 
   return (
@@ -34,10 +25,11 @@ export function SuccessStep({ draftId, trek, onAddAnother }: SuccessStepProps) {
           <CircleCheck className="size-12.5 text-primary" />
         </span>
 
-        {/* Stopgap until publish without departures ships (see the note above): then "Trek Created Successfully!" / "Your listing is now live". */}
-        <p className="mb-2 text-4xl font-bold">Draft Saved</p>
+        <p className="mb-2 text-center text-4xl font-bold">{published ? "Trek Created Successfully!" : "Draft Saved"}</p>
         <span className="mb-6 max-w-[80%] text-center text-base font-medium text-primary">
-          Your package is saved as a draft. It isn&apos;t live yet, so trekkers can&apos;t see it.
+          {published
+            ? "Your listing is now live and trekkers can send enquiries. Add departures to start taking bookings."
+            : "Your package is saved as a draft. It isn't live yet, so trekkers can't see it."}
         </span>
 
         <div className="mb-6 flex w-full items-center gap-4 rounded-md border bg-white p-3">

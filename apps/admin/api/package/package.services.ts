@@ -11,6 +11,7 @@ import {
   getPackageCreationContexts,
   getPackageRoutes,
   getRouteTemplate,
+  publishPackage,
   updatePackageBasics,
   updatePackageInclusions,
   updatePackageItineraryDay,
@@ -151,5 +152,15 @@ export function useUpdatePackageInclusions(id: string) {
   return useMutation<Partial<PackageDraft>, Error, UpdatePackageInclusionsInput>({
     mutationFn: async (input) => updatePackageInclusions(id, input, await getAccessToken()),
     onSuccess: (saved) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, ...saved } : current)),
+  });
+}
+
+/** POST /api/package/{id}/publish. The cached draft gets its new status. */
+export function usePublishPackage(id: string) {
+  const { getAccessToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation<Pick<PackageDraft, "status">, Error, void>({
+    mutationFn: async () => publishPackage(id, await getAccessToken()),
+    onSuccess: ({ status }) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, status } : current)),
   });
 }

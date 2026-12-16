@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@repo/ui/components/button";
-import { usePackageDraft, useUpdatePackageInclusions } from "@/api/package/package.services";
+import { usePackageDraft, usePublishPackage, useUpdatePackageInclusions } from "@/api/package/package.services";
 import FormFooter from "@/components/shared/form-footer";
 import { sameJson } from "@/lib/same-json";
 import InclusionsForm from "../inclusions-form";
@@ -10,19 +10,27 @@ import type { DraftStepProps } from "./step-props";
 
 /**
  * Inclusions & requirements, the last step: PATCHes /inclusions only when something changed. Save and
- * Continue is the way to publishing (once the API allows publishing without departures,
- * package-create-checklist.md §7, it will call POST /{id}/publish here); Save as Draft stops at a draft.
+ * Publish then makes the package public (no departures needed); Save as Draft stops at a draft. If
+ * publishing fails, the step is already saved, so trying again only publishes.
  */
-export default function InclusionsStep({ formId, draftId, onNext, onBack, onSaveDraft }: DraftStepProps) {
+export default function InclusionsStep({ formId, draftId, onNext, onBack }: DraftStepProps) {
     const draft = usePackageDraft(draftId);
     const save = useUpdatePackageInclusions(draftId);
+    const publish = usePublishPackage(draftId);
+    const pending = save.isPending || publish.isPending;
     const saved = inclusionsFromDraft(draft.data);
 
     const submit = async (values: InclusionsValues, intent: "draft" | "continue") => {
-        const done = intent === "draft" && onSaveDraft ? onSaveDraft : onNext;
         const input = toInclusionsInput(values);
-        if (inclusionsSaved(draft.data) && sameJson(input, toInclusionsInput(saved))) return done();
-        await save.mutateAsync(input).then(done, () => undefined); // error shown from save.error
+        save.reset();
+        publish.reset();
+        try {
+            if (!inclusionsSaved(draft.data) || !sameJson(input, toInclusionsInput(saved))) await save.mutateAsync(input);
+            if (intent === "continue") await publish.mutateAsync();
+            onNext();
+        } catch {
+            // Shown from save.error or publish.error.
+        }
     };
 
     return (
@@ -36,12 +44,11 @@ export default function InclusionsStep({ formId, draftId, onNext, onBack, onSave
                 <FormFooter
                     formId={formId}
                     onBack={onBack}
-                    pending={save.isPending}
-                    error={save.error?.message}
-                    // Publishes once the API allows it without departures (checklist §7); until then it saves a draft.
+                    pending={pending}
+                    error={(save.error ?? publish.error)?.message}
                     submitLabel="Save and Publish"
                     secondaryAction={
-                        <Button type="submit" form={formId} data-intent="draft" variant="outline" disabled={save.isPending} className="h-11 cursor-pointer px-4">
+                        <Button type="submit" form={formId} data-intent="draft" variant="outline" disabled={pending} className="h-11 cursor-pointer px-4">
                             Save as Draft
                         </Button>
                     }

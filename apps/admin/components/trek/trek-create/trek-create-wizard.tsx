@@ -96,8 +96,6 @@ export function TrekCreateWizard({ initialDraftId }: TrekCreateWizardProps) {
               trek={trek}
               onBack={() => goTo("ITINERARY")}
               onNext={() => goTo("SUCCESS")}
-              // Same screen for now: both end as a draft until publishing without departures ships (checklist §7).
-              onSaveDraft={() => goTo("SUCCESS")}
             />
           )}
         </div>

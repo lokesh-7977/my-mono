@@ -8,5 +8,6 @@ export const packageEndpoints = {
   addItineraryDay: (id: string) => ({ key: "package-itinerary-add-day", endpoint: `/package/${encodeURIComponent(id)}/itinerary/day` }),
   inclusions: (id: string) => ({ key: "package-inclusions", endpoint: `/package/${encodeURIComponent(id)}/inclusions` }),
   basics: (id: string) => ({ key: "package-basics", endpoint: `/package/${encodeURIComponent(id)}/basics` }),
+  publish: (id: string) => ({ key: "package-publish", endpoint: `/package/${encodeURIComponent(id)}/publish` }),
   creationContexts: { key: "package-creation-contexts", endpoint: "/package/creation-contexts" },
 } as const;

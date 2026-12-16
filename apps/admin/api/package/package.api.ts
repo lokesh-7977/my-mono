@@ -58,3 +58,8 @@ export async function deletePackageItineraryDay(id: string, dayId: string, acces
 export async function updatePackageInclusions(id: string, input: UpdatePackageInclusionsInput, accessToken: string): Promise<Partial<PackageDraft>> {
   return apiRequest<Partial<PackageDraft>>({ url: packageEndpoints.inclusions(id).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
 }
+
+/** Make the package public. Refused (400) with the list of what is missing when it isn't complete. No departure needed. */
+export async function publishPackage(id: string, accessToken: string): Promise<Pick<PackageDraft, "status">> {
+  return apiRequest<Pick<PackageDraft, "status">>({ url: packageEndpoints.publish(id).endpoint, method: "POST", headers: auth(accessToken) });
+}

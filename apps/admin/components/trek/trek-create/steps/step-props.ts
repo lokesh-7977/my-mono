@@ -8,6 +8,4 @@ export interface DraftStepProps {
     trek: TrekItems;
     onNext: () => void;
     onBack: () => void;
-    /** The last step's "Save as Draft": saved, but stop short of publishing. */
-    onSaveDraft?: () => void;
 }
