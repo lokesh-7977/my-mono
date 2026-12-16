@@ -3,6 +3,7 @@ import { CalendarPlus, CircleCheck, CirclePlus, Clock, LayoutPanelLeft, MapPin, 
 import { Button } from "@repo/ui/components/button";
 import { usePackageDraft } from "@/api/package/package.services";
 import { DIFFICULTY_LABEL } from "./trek-access.config";
+import { departuresHref } from "./trek-create-steps";
 import type { TrekItems } from "./trek-select-step";
 
 interface SuccessStepProps {
@@ -54,7 +55,7 @@ export function SuccessStep({ draftId, trek, onAddAnother }: SuccessStepProps) {
         </div>
 
         <Button asChild className="h-12.5 w-full gap-2 text-base">
-          <Link href={`/treks/${encodeURIComponent(draftId)}/edit`}>
+          <Link href={departuresHref(draftId)}>
             <CalendarPlus className="size-4" />
             Add Departures
           </Link>

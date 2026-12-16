@@ -95,7 +95,7 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
                         </Button>
                     </div>
                 )}
-                <FormFooter onContinue={next} onBack={onBack} error={stepError} />
+                <FormFooter onContinue={next} onBack={onBack} error={stepError} submitLabel={draft.data?.status === "DRAFT" ? undefined : "Done"} />
             </div>
         </div>
     );

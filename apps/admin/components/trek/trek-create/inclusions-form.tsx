@@ -173,7 +173,7 @@ interface InclusionsFormProps {
 
 /** Inclusions & requirements: what the package covers, what trekkers bring, and the fitness needed. */
 export default function InclusionsForm({ formId, defaultValues, onSubmit }: InclusionsFormProps) {
-    const { control, submit, setValue, formState: { errors } } = useDraftForm<InclusionsValues>({
+    const { control, formProps, setValue, formState: { errors } } = useDraftForm<InclusionsValues>({
         resolver: zodResolver(inclusionsSchema),
         draftResolver: zodResolver(inclusionsDraftSchema),
         defaultValues,
@@ -217,7 +217,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
     return (
         <form
             id={formId}
-            onSubmit={submit}
+            {...formProps}
             noValidate
         >
             <div className="mb-12">
@@ -252,7 +252,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                             item={inclusions[index] ?? field}
                             onChange={(updates) => {
                                 const row = inclusions[index] ?? field;
-                                setValue(`inclusions.${index}`, { ...row, ...updates }, { shouldValidate: errors.inclusions !== undefined });
+                                setValue(`inclusions.${index}`, { ...row, ...updates }, { shouldDirty: true, shouldValidate: errors.inclusions !== undefined });
                             }}
                             onDelete={() => inclusionRows.remove(index)}
                             inputRef={(el) => trackInput(inclusionRefs.current, field.id, el)}
@@ -288,7 +288,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                                 key={field.key}
                                 id={field.id}
                                 text={packing[index]?.text ?? ""}
-                                onChange={(text) => setValue(`packingList.${index}.text`, text, { shouldValidate: errors.packingList !== undefined })}
+                                onChange={(text) => setValue(`packingList.${index}.text`, text, { shouldDirty: true, shouldValidate: errors.packingList !== undefined })}
                                 onDelete={() => packingRows.remove(index)}
                                 inputRef={(el) => trackInput(packingRefs.current, field.id, el)}
                                 onEnter={() => {

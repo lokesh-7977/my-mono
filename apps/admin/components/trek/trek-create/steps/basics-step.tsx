@@ -44,7 +44,7 @@ export default function BasicsStep({ formId, draftId, trek, onNext, onBack }: Dr
                 locationLabel={draft.data?.location?.name ?? trek.region}
                 trekLocationId={trek.regionId}
             />
-            <FormFooter formId={formId} onBack={onBack} pending={save.isPending} error={save.error?.message} />
+            <FormFooter formId={formId} onBack={onBack} pending={save.isPending} error={save.error?.message} submitLabel={draft.data?.status === "DRAFT" ? undefined : "Save changes"} />
             </div>
         </div>
     );

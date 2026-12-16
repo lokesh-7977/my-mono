@@ -25,8 +25,10 @@ export function resumeStep(draft: PackageDraft): Step {
   return "INCLUSIONS";
 }
 
-/** A published package's own page. */
+/** A published package's pages: its figures, its details, and its departure calendar. */
 export const activityHref = (packageId: string) => `/treks/${encodeURIComponent(packageId)}`;
+export const editHref = (packageId: string) => `${activityHref(packageId)}/edit`;
+export const departuresHref = (packageId: string) => `${activityHref(packageId)}/departures`;
 
 /** The wizard's address: with a draft, a reload or a shared link reopens it. */
 export const wizardHref = (draftId: string | null) => (draftId ? `/treks/new?draft=${encodeURIComponent(draftId)}` : "/treks/new");

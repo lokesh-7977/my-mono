@@ -3,14 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
-import { CalendarClock, CalendarDays, CalendarPlus, Clock, MapPin, Mountain, Users, Wallet } from "lucide-react";
+import { CalendarClock, CalendarDays, CalendarPlus, Clock, MapPin, Mountain, Pencil, Users, Wallet } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@repo/ui/components/breadcrumb";
 import { Button } from "@repo/ui/components/button";
 import { activityState, useActivityDetails, useBookingInsights, useDepartures } from "@/api/package/package.services";
 import { StatCard } from "@/components/dashboard/stat-card";
 import StepLoading from "@/components/shared/step-loading";
-import { activityHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
+import { departuresHref, editHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
 import { activityFacts, activityImage } from "../activity-facts";
 import { ACTIVITY_STATUS } from "../activity-status";
 import { DeparturesTable } from "./departures-table";
@@ -65,7 +65,10 @@ export function ActivityInsights({ packageId }: { packageId: string }) {
         ) : (
           <div className="flex flex-wrap gap-3">
             <Button asChild variant="outline" className="h-10 gap-2 bg-white px-4">
-              <Link href={`${activityHref(packageId)}/edit`}><CalendarPlus className="size-4" /> Departure calendar</Link>
+              <Link href={departuresHref(packageId)}><CalendarPlus className="size-4" /> Departure calendar</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-10 gap-2 bg-white px-4">
+              <Link href={editHref(packageId)}><Pencil className="size-4" /> Edit Trek</Link>
             </Button>
           </div>
         )}

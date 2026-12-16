@@ -12,13 +12,15 @@ import type { DraftStepProps } from "./step-props";
 /**
  * Inclusions & requirements, the last step: PATCHes /inclusions only when something changed. Save and
  * Publish then makes the package public (no departures needed); Save Draft (top bar) saves and stays. If
- * publishing fails, the step is already saved, so trying again only publishes.
+ * publishing fails, the step is already saved, so trying again only publishes. On a package published
+ * before (PackageEditor), it only saves.
  */
 export default function InclusionsStep({ formId, draftId, onNext, onBack }: DraftStepProps) {
     const draft = usePackageDraft(draftId);
     const save = useUpdatePackageInclusions(draftId);
     const publish = usePublishPackage(draftId);
     const pending = save.isPending || publish.isPending;
+    const isDraft = draft.data?.status === "DRAFT";
     const saved = inclusionsFromDraft(draft.data);
 
     const submit = async (values: InclusionsValues, intent: SubmitIntent) => {
@@ -30,7 +32,7 @@ export default function InclusionsStep({ formId, draftId, onNext, onBack }: Draf
         }
         try {
             if (!inclusionsSaved(draft.data) || !sameJson(input, toInclusionsInput(saved))) await save.mutateAsync(input);
-            await publish.mutateAsync();
+            if (isDraft) await publish.mutateAsync();
             onNext();
         } catch {
             // Shown from save.error or publish.error.
@@ -50,7 +52,7 @@ export default function InclusionsStep({ formId, draftId, onNext, onBack }: Draf
                     onBack={onBack}
                     pending={pending}
                     error={(save.error ?? publish.error)?.message}
-                    submitLabel="Save and Publish"
+                    submitLabel={isDraft ? "Save and Publish" : "Save changes"}
                 />
             </div>
         </div>

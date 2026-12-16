@@ -13,6 +13,9 @@ export function submitAsDraft(formId: string) {
     form.requestSubmit();
 }
 
+/** Whether the step's form has edits that aren't saved. */
+export const hasUnsavedChanges = (formId: string) => document.getElementById(formId)?.dataset.dirty === "true";
+
 interface DraftFormOptions<TValues extends FieldValues> {
     /** Rules to continue. */
     resolver: Resolver<TValues>;
@@ -23,7 +26,7 @@ interface DraftFormOptions<TValues extends FieldValues> {
     onSubmit: (values: TValues, intent: SubmitIntent) => void;
 }
 
-/** useForm for a wizard step that can also be saved unfinished. */
+/** useForm for a wizard step that can also be saved unfinished. Put `formProps` on the <form>. */
 export function useDraftForm<TValues extends FieldValues>({ resolver, draftResolver, defaultValues, onSubmit }: DraftFormOptions<TValues>) {
     /** The intent being submitted, so the resolver knows which rules apply. */
     const intentRef = useRef<SubmitIntent>("continue");
@@ -38,5 +41,5 @@ export function useDraftForm<TValues extends FieldValues>({ resolver, draftResol
         intentRef.current = intent;
         void form.handleSubmit((values) => onSubmit(values, intent), toastFormErrors)(event);
     };
-    return { ...form, submit };
+    return { ...form, formProps: { onSubmit: submit, "data-dirty": form.formState.isDirty } };
 }

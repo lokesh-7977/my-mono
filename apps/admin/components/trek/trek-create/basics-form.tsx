@@ -34,7 +34,7 @@ interface BasicsFormProps {
 }
 
 export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty, locationLabel, trekLocationId }: BasicsFormProps) {
-    const { control, submit } = useDraftForm<BasicsValues>({
+    const { control, formProps } = useDraftForm<BasicsValues>({
         resolver: zodResolver(basicsSchema),
         draftResolver: zodResolver(basicsDraftSchema),
         defaultValues,
@@ -53,7 +53,7 @@ export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty
     }));
 
     return (
-        <form id={formId} onSubmit={submit} noValidate className="space-y-1.5">
+        <form id={formId} {...formProps} noValidate className="space-y-1.5">
             <FormField control={control} name="title">
                 {(field) => <FormInput label="Package Name" placeholder="e.g. Hampta Pass Trek with Rishabh" maxLength={TITLE_MAX} required {...field} />}
             </FormField>
