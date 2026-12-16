@@ -1,5 +1,7 @@
 import type { VendorPublicProfile, VendorType } from "@/api/vendor/vendor.types";
 import type { PackageCardData } from "@/lib/trek-package-cards";
+import type { Language } from "@/api/language/language.types";
+import { languageNames } from "@/lib/language-names";
 import { isQualification } from "@/lib/qualifications";
 
 /** What the host page renders, mapped from the public vendor profile. */
@@ -94,7 +96,8 @@ function packageCard(pkg: VendorPublicProfile["packages"][number]): PackageCardD
   };
 }
 
-export function toHostProfile(vendor: VendorPublicProfile): HostProfile {
+/** `knownLanguages`: the profile holds language codes, and this gives their names. */
+export function toHostProfile(vendor: VendorPublicProfile, knownLanguages: Language[]): HostProfile {
   const name = vendor.name?.trim() || "Scoutripper Host";
   const photos = profilePhotos(vendor);
   const location = [vendor.location.city, vendor.location.state].filter(Boolean).join(", ");
@@ -112,7 +115,7 @@ export function toHostProfile(vendor: VendorPublicProfile): HostProfile {
     experienceYears: vendor.professionalInfo.experienceYears,
     chips: vendor.badges.map((badge, index) => ({ label: badge.name, tone: CHIP_TONES[index % CHIP_TONES.length]! })),
     bio: vendor.bio?.trim() || null,
-    languages: vendor.languages,
+    languages: languageNames(vendor.languages, knownLanguages),
     profession: vendorType ? VENDOR_TYPE_LABEL[vendorType] : null,
     certifications: vendor.certifications.filter((cert) => isQualification(cert.title)).map((cert) => ({
       title: cert.title,

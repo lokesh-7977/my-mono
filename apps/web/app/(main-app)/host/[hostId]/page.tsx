@@ -8,6 +8,7 @@ import { SustainabilityImpact } from "@/components/host/sustainability-impact";
 import Divider from "@repo/ui/components/divider";
 import { FeaturedPackages } from "@/components/trek/trek-details/featured-packages";
 import { SummitMoments } from "@/components/shared/summit-moments";
+import { getLanguages } from "@/api/language/language.api";
 import { getVendorPublicProfile } from "@/api/vendor/vendor.api";
 import { toHostProfile } from "@/lib/host-profile";
 
@@ -19,8 +20,9 @@ interface HostPageProps {
 export const revalidate = 300;
 
 async function loadHost(hostId: string) {
-    const vendor = await getVendorPublicProfile(hostId);
-    return vendor ? toHostProfile(vendor) : null;
+    // Without the language list the page still works: it only leaves "Speaks" out.
+    const [vendor, languages] = await Promise.all([getVendorPublicProfile(hostId), getLanguages().catch(() => [])]);
+    return vendor ? toHostProfile(vendor, languages) : null;
 }
 
 export async function generateMetadata({ params }: HostPageProps): Promise<Metadata> {
