@@ -1,6 +1,6 @@
 # Create package (vendor wizard) — backend checklist
 
-**Status:** Open. Start with §9 (updating a saved itinerary). Also left: the publish list (§10), API clean-up (§11) and two decisions (§4, §6); the rest shipped on 2026-12-11 (see [`../done/package/package-create-checklist.md`](../done/package/package-create-checklist.md)).
+**Status:** Open. Start with §9 (updating a saved itinerary). Also left: the publish list (§10), API clean-up (§11), the intro (§12) and two decisions (§4, §6); the rest shipped on 2026-12-11 (see [`../done/package/package-create-checklist.md`](../done/package/package-create-checklist.md)).
 
 **Audience:** Backend team and product.
 
@@ -40,3 +40,10 @@ A vendor must be able to change **everything** about an itinerary after saving i
   - `services/payment.service.ts` ("CREATED ORDER", "FETCHED ORDER": full Razorpay orders). The second `razorpay.orders.fetch` seems to exist only for that log; drop it if so;
   - `services/team.service.ts` ("TEAM ACCESS CHECK", "TEAM MEMBER FOUND"), `repositories/master-trek.repository.ts` and `lib/razorpay.service.ts`.
 - [ ] Fix wrongly encoded characters in comments ("Â§" instead of "§") in `services/package.service.ts` and `validators/package.validator.ts`. Save both as UTF-8.
+
+## 12. The intro is the vendor's own
+
+Product decision (2026-12-16): the package intro is **not** prefilled from the master trek. Vendors write their own.
+
+- [ ] `POST /api/package` stops copying the trek's `description` into the new draft (`createPackage` in `repositories/package.repository.ts`). Leave it `null`. Name, place, distance, difficulty and duration are still copied. Until then the vendor portal clears it with an extra `PATCH /{id}/basics`, which can then be removed.
+- [ ] Refuse to publish without a description, and include it in the list of what is missing (§10). Today a package with an empty intro can go live.
