@@ -232,7 +232,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                     </FormField>
                 </div>
                 <p className="mb-6 text-xs text-foreground/60">
-                    Estimates to prefill each departure (every departure has its own price and seats). Not saved yet: coming with a server update.
+                    Optional estimates that prefill each new departure. Every departure still has its own price and seats.
                 </p>
 
                 <div className="mb-4 flex items-center justify-between">

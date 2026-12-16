@@ -4,7 +4,7 @@ import type { PackageDraft, UpdatePackageInclusionsInput } from "@/api/package/p
 export const ITEM_MAX = 200;
 export const FITNESS_MAX = 1000;
 
-const text = (message: string) => z.string().trim().max(ITEM_MAX, `Keep it under ${ITEM_MAX} characters`).min(1, message);
+export const GROUP_SIZE_MAX = 500;
 
 /** Inclusions step: what the vendor types. Empty rows are dropped on save, not flagged. */
 export const inclusionsSchema = z.object({
@@ -17,10 +17,16 @@ export const inclusionsSchema = z.object({
     .array(z.object({ id: z.string(), text: z.string() }))
     .refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing to carry")
     .refine((rows) => rows.every((row) => row.text.trim().length <= ITEM_MAX), `Keep each item under ${ITEM_MAX} characters`),
-  fitness: text("Describe the fitness and experience needed").max(FITNESS_MAX, `Keep it under ${FITNESS_MAX} characters`),
-  /** Estimates that will prefill each departure. Not saved yet: the API has no field (package-create-checklist.md §3). */
-  defaultPrice: z.string(),
-  defaultGroupSize: z.string(),
+  fitness: z.string().trim().min(1, "Describe the fitness and experience needed").max(FITNESS_MAX, `Keep it under ${FITNESS_MAX} characters`),
+  /** Optional estimates that prefill each departure, as typed. Price in rupees per trekker. */
+  defaultPrice: z
+    .string()
+    .trim()
+    .refine((value) => !value || (Number(value) > 0 && /^\d+(\.\d{0,2})?$/.test(value)), "Enter a price above 0, with at most 2 decimals"),
+  defaultGroupSize: z
+    .string()
+    .trim()
+    .refine((value) => !value || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= GROUP_SIZE_MAX), `Enter a whole number from 1 to ${GROUP_SIZE_MAX}`),
 });
 
 export type InclusionsValues = z.infer<typeof inclusionsSchema>;
@@ -30,7 +36,9 @@ export type PackingRowValue = InclusionsValues["packingList"][number];
 export const newInclusionRow = (): InclusionRowValue => ({ id: crypto.randomUUID(), text: "", status: "yes" });
 export const newPackingRow = (): PackingRowValue => ({ id: crypto.randomUUID(), text: "" });
 
-/** The form's starting values from the draft (what this visit saved), with one empty row to type into. */
+const numberOrNull = (value: string) => (value.trim() ? Number(value) : null);
+
+/** The form's starting values from the draft, with one empty row to type into. */
 export function inclusionsFromDraft(draft: PackageDraft | undefined): InclusionsValues {
   const rows = [
     ...(draft?.inclusions ?? []).map((item) => ({ id: crypto.randomUUID(), text: item, status: "yes" as const })),
@@ -41,8 +49,8 @@ export function inclusionsFromDraft(draft: PackageDraft | undefined): Inclusions
     inclusions: rows.length ? rows : [newInclusionRow()],
     packingList: packing.length ? packing : [newPackingRow()],
     fitness: draft?.fitnessAndExperienceRequirement ?? "",
-    defaultPrice: "",
-    defaultGroupSize: "",
+    defaultPrice: draft?.defaultPrice != null ? String(draft.defaultPrice) : "",
+    defaultGroupSize: draft?.defaultGroupSize != null ? String(draft.defaultGroupSize) : "",
   };
 }
 
@@ -54,8 +62,10 @@ export function toInclusionsInput(values: InclusionsValues): UpdatePackageInclus
     exclusions: filled(values.inclusions).filter((row) => row.status === "no").map((row) => row.text.trim()),
     packingList: filled(values.packingList).map((row) => row.text.trim()),
     fitnessAndExperienceRequirement: values.fitness.trim(),
+    defaultPrice: numberOrNull(values.defaultPrice),
+    defaultGroupSize: numberOrNull(values.defaultGroupSize),
   };
 }
 
-/** Whether the draft already has this step's lists (set by a save in this visit). */
+/** Whether this step has been saved: its fitness text is required. */
 export const inclusionsSaved = (draft: PackageDraft | undefined) => draft?.fitnessAndExperienceRequirement != null;
