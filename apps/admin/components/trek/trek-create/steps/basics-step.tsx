@@ -19,8 +19,8 @@ export default function BasicsStep({ formId, draftId, trek, onNext, onBack }: Dr
     const basicsSent = (draft.data?.galleryImages?.length ?? 0) > 0;
 
     const submit = async (values: BasicsValues) => {
-        const input = toBasicsInput(values, trek, draft.data);
-        if (basicsSent && sameJson(input, toBasicsInput(saved, trek, draft.data))) return onNext();
+        const input = toBasicsInput(values);
+        if (basicsSent && sameJson(input, toBasicsInput(saved))) return onNext();
         await save.mutateAsync(input).then(onNext, () => undefined); // error shown from save.error
     };
 

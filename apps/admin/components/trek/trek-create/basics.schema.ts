@@ -49,17 +49,16 @@ export function basicsFromDraft(draft: PackageDraft | undefined, trek: TrekItems
 }
 
 /**
- * Form values → PATCH /basics. Difficulty and duration are sent from the trek: publish needs
- * them on the package, and the API doesn't copy them yet (package-create-checklist.md §2).
+ * Form values → PATCH /basics: only what this step edits. Difficulty and duration are left out on
+ * purpose: creating the draft copies both from the trek, and the duration then follows the itinerary,
+ * so sending it here would overwrite it with an old value.
  */
-export function toBasicsInput(values: BasicsValues, trek: TrekItems, draft: PackageDraft | undefined): UpdatePackageBasicsInput {
+export function toBasicsInput(values: BasicsValues): UpdatePackageBasicsInput {
   return {
     title: values.title.trim(),
     description: values.description.trim(),
     locationId: values.locationId,
     distanceKm: Number(values.distanceKm),
     galleryImages: values.galleryImages,
-    difficulty: trek.difficulty,
-    durationDays: draft?.durationDays ?? trek.durationDays,
   };
 }

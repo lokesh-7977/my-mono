@@ -105,11 +105,13 @@ export function useSaveItinerary(id: string) {
   const queryClient = useQueryClient();
   return useMutation<void, Error, ItinerarySave>({
     mutationFn: async (save) => {
-      const store = (update: (current: PackageItinerary) => PackageItinerary) =>
-        queryClient.setQueryData<PackageItinerary>(itineraryKey(id), (current) => {
-          const next = update(current ?? { routeId: null, days: [] });
-          return { ...next, days: [...next.days].sort((a, b) => a.dayNumber - b.dayNumber) };
-        });
+      const store = (update: (current: PackageItinerary) => PackageItinerary) => {
+        const next = update(queryClient.getQueryData<PackageItinerary>(itineraryKey(id)) ?? { routeId: null, days: [] });
+        const days = [...next.days].sort((a, b) => a.dayNumber - b.dayNumber);
+        queryClient.setQueryData<PackageItinerary>(itineraryKey(id), { ...next, days });
+        // The API sets the package's duration from its days; keep the cached draft in step.
+        queryClient.setQueryData<PackageDraft>(draftKey(id), (draft) => (draft ? { ...draft, durationDays: days.length || null } : draft));
+      };
       const run = async <T,>(label: string, request: (token: string) => Promise<T>) => {
         try {
           return await request(await getAccessToken());

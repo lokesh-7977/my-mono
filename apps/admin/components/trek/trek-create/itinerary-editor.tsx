@@ -25,7 +25,8 @@ interface ItineraryEditorProps {
     onBack: () => void;
 }
 
-const defaultRoute = (routes: PackageRoute[]) => routes.find((route) => route.isDefault) ?? routes[0] ?? null;
+/** The editor opens on the first route the API returns; the dropdown switches to another. */
+const defaultRoute = (routes: PackageRoute[]) => routes[0] ?? null;
 
 /** "New route" starts from scratch (no template). It waits on the API (package-create-checklist.md §5). */
 const NEW_ROUTE = "__new__";
@@ -119,7 +120,7 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
                                 <SelectContent position="popper" className="z-60 w-(--radix-select-trigger-width)">
                                     {routes.map((route) => (
                                         <SelectItem key={route.id} value={route.id} className="h-11 px-4">
-                                            {route.name}{route.isDefault ? " (default)" : ""}{route.distanceKm ? ` · ${route.distanceKm} km` : ""}
+                                            {route.name}{route.distanceKm ? ` · ${route.distanceKm} km` : ""}
                                         </SelectItem>
                                     ))}
                                     <SelectItem value={NEW_ROUTE} disabled className="h-11 px-4">New route (coming soon)</SelectItem>

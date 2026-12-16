@@ -15,8 +15,6 @@ export interface UpdatePackageBasicsInput {
   title?: string;
   description?: string;
   locationId?: string;
-  difficulty?: Difficulty;
-  durationDays?: number;
   distanceKm?: number;
   /** Uploaded image URLs (purpose PACKAGE_GALLERY). */
   galleryImages?: string[];
@@ -60,7 +58,6 @@ export interface PackageRoute {
   distanceKm: number | null;
   startPoint: string | null;
   endPoint: string | null;
-  isDefault: boolean;
   isPopular: boolean;
 }
 
