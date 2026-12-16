@@ -23,7 +23,7 @@ interface SummitMomentsProps {
     showViewAll?: boolean;
 }
 
-/** "Summit Moments": one large photo, a 2x2 grid, and the full set in the gallery modal. */
+/** "Summit Moments": one large photo beside a 2x2 grid, all 1:1, and the full set in the gallery modal. With fewer than five photos the large one keeps its size. */
 export function SummitMoments({ title = "Summit Moments", photos = DEFAULT_PHOTOS, className, showViewAll = false }: SummitMomentsProps) {
     const { props: galleryProps, openGallery } = useGalleryModal(photos.map((photo) => photo.src));
     if (!photos.length) return null;
@@ -51,7 +51,7 @@ export function SummitMoments({ title = "Summit Moments", photos = DEFAULT_PHOTO
                 <Tile
                     photo={hero!}
                     onClick={() => openGallery(0)}
-                    className="col-span-2 aspect-4/3 md:aspect-auto md:row-span-2"
+                    className="col-span-2 aspect-square md:row-span-2"
                     priority
                 />
                 {tiles.map((photo, index) => {
