@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
 import { Metadata } from "next";
 import Breadcrumb from "@/components/shared/breadcrumb";
@@ -69,9 +68,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
         : null;
 
     return (
-        <div className="bg-white min-h-screen">
-            <Navbar />
-            <main>
+        <div className="bg-white min-h-screen">            <main>
                 <Breadcrumb
                     items={[
                         { label: "Treks", href: "/treks" },

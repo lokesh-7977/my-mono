@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
 import Breadcrumb from "@/components/shared/breadcrumb";
 import { Skeleton } from "@/components/shared/skeleton";
@@ -61,7 +60,6 @@ export default async function TrekPackagesPage({ params, searchParams }: TrekPac
 
     return (
         <div className="bg-white min-h-screen">
-            <Navbar />
             <main>
                 <Breadcrumb
                     items={[

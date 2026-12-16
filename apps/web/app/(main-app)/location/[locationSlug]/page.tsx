@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Breadcrumb from "@/components/shared/breadcrumb";
-import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
 import { CarouselSection } from "@/components/shared/carousel-section";
 import { TrekCard } from "@/components/shared/trek-card";
@@ -56,9 +55,7 @@ export default async function LocationPage({ params }: LocationPageProps) {
   const crumbs = toLocationCrumbs(page.ancestors.slice(0, -1));
 
   return (
-    <div>
-      <Navbar />
-      <main>
+    <div>      <main>
         <Breadcrumb items={[...crumbs, { label: location.name }]} />
 
         <div className="max-w-360 pt-4 px-4 sm:px-6 lg:px-8 mx-auto">

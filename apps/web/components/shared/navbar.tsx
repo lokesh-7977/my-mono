@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import { MagicMountainIcon } from "../icons";
@@ -19,7 +19,11 @@ const navLinks = [
 ];
 
 export function Navbar() {
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const pathname = usePathname();
+  // The navbar stays mounted between pages, so the menu remembers where it was opened: any other page closes it.
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const isMobileMenuOpen = menuOpenOn === pathname;
+  const closeMobileMenu = () => setMenuOpenOn(null);
   const { user, logout, openLoginModal } = useAuth();
   const router = useRouter();
 
@@ -94,7 +98,7 @@ export function Navbar() {
             Genie
           </button>
           <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            onClick={() => setMenuOpenOn(isMobileMenuOpen ? null : pathname)}
             className="p-1.5 text-zinc-700"
           >
             {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
@@ -111,7 +115,7 @@ export function Navbar() {
                 key={link.name}
                 href={link.href}
                 className="text-base font-medium text-zinc-700 py-2.5 px-3 rounded-lg hover:bg-zinc-50 transition-colors"
-                onClick={() => setIsMobileMenuOpen(false)}
+                onClick={closeMobileMenu}
               >
                 {link.name}
               </Link>
@@ -127,7 +131,7 @@ export function Navbar() {
             {user ? (
               <button
                 onClick={() => {
-                  setIsMobileMenuOpen(false);
+                  closeMobileMenu();
                   handleLogout();
                 }}
                 className="border border-zinc-300 text-zinc-700 text-center rounded-lg py-3 text-base font-semibold"
@@ -137,7 +141,7 @@ export function Navbar() {
             ) : (
               <button
                 onClick={() => {
-                  setIsMobileMenuOpen(false);
+                  closeMobileMenu();
                   openLoginModal();
                 }}
                 className="border border-zinc-300 text-zinc-700 text-center rounded-lg py-3 text-base font-semibold"

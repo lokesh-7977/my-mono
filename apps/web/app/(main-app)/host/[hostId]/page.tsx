@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Footer } from "@/components/shared/footer";
-import { Navbar } from "@/components/shared/navbar";
 import { HostProfileHeader } from "@/components/host/host-profile-header";
 import { CertificationsSection } from "@/components/host/certifications-section";
 import { SustainabilityImpact } from "@/components/host/sustainability-impact";
@@ -41,7 +40,6 @@ export default async function HostPage({ params }: HostPageProps) {
 
     return (
         <div>
-            <Navbar />
             <main>
                 <HostProfileHeader host={host} />
                 <div className="max-w-330 mx-auto">

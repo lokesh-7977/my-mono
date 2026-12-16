@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { Navbar } from "@/components/shared/navbar";
 import { SearchBarMobile } from "@/components/shared/search-bar-mobile";
 import { SearchBar } from "@/components/shared/search-bar";
 import { HeroSection } from "@/components/home/hero-section";
@@ -50,9 +49,7 @@ const slideitems = [
 
 export default function Home() {
   return (
-    <div>
-      <Navbar />
-      <main>
+    <div>      <main>
         <HeroSection slides={slideitems} />
         <SearchBarMobile className="-mt-14.5 hidden max-search:block" />
         <SearchBar className="-mt-9 max-search:hidden" />

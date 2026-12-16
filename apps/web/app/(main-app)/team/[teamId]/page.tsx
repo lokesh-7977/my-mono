@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Navbar } from "@/components/shared/navbar";
 import { Footer } from "@/components/shared/footer";
 import { ProfileCard, ratingStat } from "@/components/shared/profile-card";
 import StickySidebar from "@/components/shared/sticky-sidebar";
@@ -35,7 +34,6 @@ export default async function TeamPage({ params }: TeamPageProps) {
 
     return (
         <div>
-            <Navbar />
             <Divider className="mb-10" />
             <main className="mx-auto">
                 <div className="max-w-330 mx-auto px-4 sm:px-6 lg:px-8">
