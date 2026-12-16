@@ -10,6 +10,8 @@ interface ItinerarySidebarProps {
     onItemAdd: () => void;
     trekType: TrekType;
     onTrekTypeChange: (type: TrekType) => void;
+    /** The itinerary is saved: the type can't change any more. */
+    typeLocked: boolean;
 }
 
 const TREK_TYPES = [
@@ -17,7 +19,7 @@ const TREK_TYPES = [
     { id: "single", label: "Single Day", icon: TreePine },
 ] as const;
 
-export default function ItinerarySidebar({ items, activeItemId, onItemSelect, onItemRemove, onItemAdd, trekType, onTrekTypeChange }: ItinerarySidebarProps) {
+export default function ItinerarySidebar({ items, activeItemId, onItemSelect, onItemRemove, onItemAdd, trekType, onTrekTypeChange, typeLocked }: ItinerarySidebarProps) {
     return (
         <div className="w-92.5 border-r border-slate-200 bg-slate-50/50 flex flex-col h-[calc(100dvh-88.79px)] sticky top-[88.79px]">
             <div className="w-full">
@@ -28,7 +30,7 @@ export default function ItinerarySidebar({ items, activeItemId, onItemSelect, on
 
                 <div className="px-5 pb-5 pt-3">
                     <label className="text-meta font-bold text-slate-600 mb-2.5 block">Select Type of Trek</label>
-                    <div className="flex gap-3">
+                    <div className="flex gap-3" title={typeLocked ? "The type is set once the itinerary is saved." : undefined}>
                         {TREK_TYPES.map((type) => {
                             const Icon = type.icon;
                             return (
@@ -36,10 +38,11 @@ export default function ItinerarySidebar({ items, activeItemId, onItemSelect, on
                                     key={type.id}
                                     type="button"
                                     onClick={() => onTrekTypeChange(type.id)}
+                                    disabled={typeLocked}
                                     aria-pressed={trekType === type.id}
                                     className={cn(
-                                        "flex-1 flex cursor-pointer items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold transition-all",
-                                        trekType === type.id ? "bg-primary text-white shadow-sm" : "bg-[#D5DCE4] text-white hover:bg-slate-300"
+                                        "flex-1 flex cursor-pointer disabled:cursor-not-allowed items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-bold transition-all",
+                                        trekType === type.id ? "bg-primary text-white shadow-sm" : "bg-[#D5DCE4] text-white enabled:hover:bg-slate-300"
                                     )}
                                 >
                                     <Icon className="w-4 h-4" />

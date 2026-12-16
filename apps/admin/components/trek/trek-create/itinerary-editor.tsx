@@ -9,27 +9,27 @@ import type { PackageRoute } from "@/api/package/package.types";
 import { scrollToFirstError, toastValidation } from "@/lib/toast-form-errors";
 import ItinerarySidebar from "./itinerary-sidebar";
 import ItineraryItemEditor from "./itinerary-item-editor";
-import { isItemValid, itemFromDay, itemLabel, missingInItem, newItineraryItem, type ItineraryItem, type TrekType } from "./itinerary.schema";
+import { firstStopOutOfOrder, isItemValid, itemFromDay, itemLabel, missingInItem, newItineraryItem, trekTypeFrom, type ItineraryItem, type TrekType } from "./itinerary.schema";
 
 interface ItineraryEditorProps {
     draftId: string;
     /** The trek's routes, to start from. */
     routes: PackageRoute[];
-    /** The saved itinerary, when there is one: the editor starts from it and the route can't change. */
-    saved: { items: ItineraryItem[]; routeId: string | null } | null;
+    /** The saved itinerary, when there is one: the editor starts from it, and the route and type can't change. */
+    saved: { items: ItineraryItem[]; routeId: string | null; trekType: TrekType } | null;
     /** e.g. the package name. */
     title: string;
     saving: boolean;
     error: string | null;
-    /** Called with complete items and the route they started from. */
-    onSave: (items: ItineraryItem[], routeId: string | null) => void;
+    /** Called with complete items, the route they started from (null: from scratch) and the type. */
+    onSave: (items: ItineraryItem[], routeId: string | null, trekType: TrekType) => void;
     onBack: () => void;
 }
 
-/** The editor opens on the first route the API returns; the dropdown switches to another. */
+/** The editor opens on the first route the API returns, or from scratch if there is none; the dropdown switches. */
 const defaultRoute = (routes: PackageRoute[]) => routes[0] ?? null;
 
-/** "New route" starts from scratch (no template). It waits on the API (package-create-checklist.md §5). */
+/** The dropdown's value for "New route": the vendor's own days, from scratch (routeId null). */
 const NEW_ROUTE = "__new__";
 
 /**
@@ -40,13 +40,13 @@ const NEW_ROUTE = "__new__";
 export default function ItineraryEditor({ draftId, routes, saved, title, saving, error, onSave, onBack }: ItineraryEditorProps) {
     const [routeId, setRouteId] = useState<string | null>(saved ? saved.routeId : defaultRoute(routes)?.id ?? null);
     const template = useRouteTemplate(draftId, saved ? null : routeId);
-    const [items, setItems] = useState<ItineraryItem[]>(saved?.items ?? []);
+    const [items, setItems] = useState<ItineraryItem[]>(() => saved?.items ?? (routeId ? [] : [newItineraryItem()]));
     /** The route whose template the items came from, and whether the vendor has edited them since. */
     const [loadedRouteId, setLoadedRouteId] = useState<string | null>(saved ? routeId : null);
     const [edited, setEdited] = useState(false);
     const [activeItemId, setActiveItemId] = useState("");
-    // The vendor decides; once routes carry a single/multi-day flag it will set the default (checklist §4).
-    const [trekType, setTrekType] = useState<TrekType>("multi");
+    // A route sets the type it comes with; the vendor can change it until the itinerary is saved.
+    const [trekType, setTrekType] = useState<TrekType>(saved?.trekType ?? "multi");
     const [checked, setChecked] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
@@ -54,16 +54,26 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
     if (!saved && template.data && template.data.routeId === routeId && loadedRouteId !== routeId) {
         const fromTemplate = template.data.days.map(itemFromDay);
         setItems(fromTemplate.length ? fromTemplate : [newItineraryItem()]);
+        setTrekType(trekTypeFrom(template.data.itineraryType));
         setLoadedRouteId(routeId);
         setEdited(false);
         setActiveItemId("");
     }
 
-    const changeRoute = (next: string) => {
+    const changeRoute = (value: string) => {
+        const next = value === NEW_ROUTE ? null : value;
         if (next === routeId) return;
         const name = routes.find((route) => route.id === next)?.name ?? "this route";
-        if (edited && !window.confirm(`Replace your days with ${name}'s days? Your changes will be lost.`)) return;
+        const question = next ? `Replace your days with ${name}'s days?` : "Start again with an empty itinerary?";
+        if (edited && !window.confirm(`${question} Your changes will be lost.`)) return;
         setRouteId(next);
+        if (next === null) {
+            setItems([newItineraryItem()]);
+            setLoadedRouteId(null);
+            setEdited(false);
+            setActiveItemId("");
+        }
+        setChecked(false);
     };
 
     // Fall back to the first item when the selected one was removed.
@@ -83,13 +93,13 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
     };
 
     const incomplete = items.filter((item) => !isItemValid(item, trekType));
+    const outOfOrder = trekType === "single" ? firstStopOutOfOrder(items) : undefined;
     const problem = items.length === 0
         ? `Add at least one ${trekType === "multi" ? "day" : "stop"}.`
         : incomplete[0]
             ? `${itemLabel(trekType, items.indexOf(incomplete[0]))} needs: ${missingInItem(incomplete[0], trekType).join(", ")}.`
-            // The API stores days only; single-day itineraries need package-create-checklist.md §4 first.
-            : trekType === "single"
-                ? "Single-day itineraries can't be saved yet: the server stores days only. Switch to Multi Day to save."
+            : outOfOrder
+                ? `${itemLabel(trekType, items.indexOf(outOfOrder))} can't be earlier than the stop before it.`
                 : null;
     const loadingTemplate = !saved && routeId !== null && loadedRouteId !== routeId;
 
@@ -97,11 +107,12 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
         setChecked(true);
         if (problem) {
             toastValidation(problem);
-            if (incomplete[0]) setActiveItemId(incomplete[0].id);
+            const first = incomplete[0] ?? outOfOrder;
+            if (first) setActiveItemId(first.id);
             scrollToFirstError(rootRef.current);
             return;
         }
-        onSave(items, routeId);
+        onSave(items, routeId, trekType);
     };
 
     return (
@@ -117,7 +128,7 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
                         <div className="mr-2 flex items-center gap-2 text-sm font-medium text-slate-600" title={saved ? "The route is set once the itinerary is saved; edit the days instead." : undefined}>
                             Route
                             {/* A toolbar control, not a form field: the Select primitives, without FormSelect's label and error row. */}
-                            <Select value={routeId ?? ""} onValueChange={changeRoute} disabled={saved !== null || saving}>
+                            <Select value={routeId ?? NEW_ROUTE} onValueChange={changeRoute} disabled={saved !== null || saving}>
                                 <SelectTrigger className="h-9! min-w-56 rounded-xl border border-border/60 bg-white px-4 text-sm font-semibold text-foreground outline-none focus:border-primary! focus:ring-1! focus:ring-primary! disabled:opacity-100 disabled:text-foreground/60">
                                     <SelectValue placeholder="Pick a route" />
                                 </SelectTrigger>
@@ -127,7 +138,7 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
                                             {route.name}{route.distanceKm ? ` · ${route.distanceKm} km` : ""}
                                         </SelectItem>
                                     ))}
-                                    <SelectItem value={NEW_ROUTE} disabled className="h-11 px-4">New route (coming soon)</SelectItem>
+                                    <SelectItem value={NEW_ROUTE} className="h-11 px-4">New route</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -159,9 +170,10 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
                         onItemAdd={addItem}
                         trekType={trekType}
                         onTrekTypeChange={setTrekType}
+                        typeLocked={saved !== null || saving}
                     />
                     <div className="flex-1 bg-slate-50 pb-4 pt-2">
-                        <ItineraryItemEditor item={activeItem} itemIndex={activeIndex} trekType={trekType} showMissing={checked} onUpdate={updateItem} onRemove={removeItem} />
+                        <ItineraryItemEditor item={activeItem} itemIndex={activeIndex} trekType={trekType} showMissing={checked} timeOutOfOrder={checked && activeItem !== undefined && activeItem === outOfOrder} onUpdate={updateItem} onRemove={removeItem} />
                     </div>
                 </div>
             )}

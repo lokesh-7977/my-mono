@@ -1,14 +1,15 @@
 import { Clock, Flag, MapPin, Mountain, Pencil, Route } from "lucide-react";
 import { Button } from "@repo/ui/components/button";
-import type { ItineraryItem } from "./itinerary.schema";
+import { itemLabel, type ItineraryItem, type TrekType } from "./itinerary.schema";
 
 interface ItinerarySummaryProps {
     items: ItineraryItem[];
+    trekType: TrekType;
     onEdit: () => void;
 }
 
-/** The saved itinerary, day by day, as trekkers will read it. */
-export default function ItinerarySummary({ items, onEdit }: ItinerarySummaryProps) {
+/** The saved itinerary, day by day (or stop by stop), as trekkers will read it. */
+export default function ItinerarySummary({ items, trekType, onEdit }: ItinerarySummaryProps) {
     return (
         <div className="space-y-5">
             <div className="flex justify-end">
@@ -32,7 +33,7 @@ export default function ItinerarySummary({ items, onEdit }: ItinerarySummaryProp
                                 <img src={item.image.url} alt={item.title} className="size-full object-cover" />
                             )}
                             <div className="absolute left-4 top-4 rounded-full bg-primary px-3 py-1 text-caption font-bold uppercase tracking-wider text-white shadow-sm">
-                                Day {String(index + 1).padStart(2, "0")}
+                                {itemLabel(trekType, index)}{trekType === "single" && item.time ? ` · ${item.time}` : ""}
                             </div>
                         </div>
                         <div className="flex w-full flex-col justify-center">

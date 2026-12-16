@@ -11,6 +11,8 @@ interface ItineraryItemEditorProps {
     trekType: TrekType;
     /** After a Save attempt: mark what this day still needs. */
     showMissing: boolean;
+    /** This stop is set earlier than the one before it. */
+    timeOutOfOrder: boolean;
     onUpdate: (id: string, updates: Partial<ItineraryItem>) => void;
     onRemove: (id: string) => void;
 }
@@ -27,7 +29,7 @@ const PLACES = [
     { key: "endLocation", label: "End", icon: Flag, placeholder: "e.g. Juda Ka Talab" },
 ] as const;
 
-export default function ItineraryItemEditor({ item, itemIndex, trekType, showMissing, onUpdate, onRemove }: ItineraryItemEditorProps) {
+export default function ItineraryItemEditor({ item, itemIndex, trekType, showMissing, timeOutOfOrder, onUpdate, onRemove }: ItineraryItemEditorProps) {
     const photo = useUpload("ITINERARY_IMAGE");
 
     if (!item) {
@@ -41,6 +43,7 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
 
     const missing = showMissing ? missingInItem(item, trekType) : [];
     const label = itemLabel(trekType, itemIndex);
+    const timeInvalid = missing.includes("time") || timeOutOfOrder;
 
     const pickPhoto = async (file: File) => {
         try {
@@ -77,8 +80,8 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                                 value={item.time}
                                 onChange={(e) => onUpdate(item.id, { time: e.target.value })}
                                 aria-label={`${label} time`}
-                                aria-invalid={missing.includes("time")}
-                                className={cn("border-b-2 bg-transparent text-sm font-bold text-foreground outline-none focus:border-primary", missing.includes("time") ? "border-danger-red" : "border-slate-100")}
+                                aria-invalid={timeInvalid}
+                                className={cn("border-b-2 bg-transparent text-sm font-bold text-foreground outline-none focus:border-primary", timeInvalid ? "border-danger-red" : "border-slate-100")}
                             />
                         </div>
                     )}

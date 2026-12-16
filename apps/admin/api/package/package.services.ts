@@ -15,7 +15,7 @@ import {
   updatePackageInclusions,
   updatePackageItineraryDay,
 } from "./package.api";
-import type { ItineraryDayInput, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { ItineraryDayInput, ItineraryType, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 import { packageEndpoints } from "./package.endpoints";
 
 /** Who the vendor can create packages as, and the hardest trek each may offer. Changes rarely: cached for 5 minutes. */
@@ -84,15 +84,16 @@ export function useRouteTemplate(id: string, routeId: string | null) {
   });
 }
 
-/** One save of the itinerary: the first one creates it from a route; later ones change single days. */
+/** One save of the itinerary: the first one creates it (from a route, or from scratch); later ones change single days. */
 export type ItinerarySave =
-  | { kind: "create"; routeId: string; days: ItineraryDayInput[] }
-  | { kind: "update"; remove: string[]; update: Array<{ id: string; input: Partial<ItineraryDayInput> }>; add: ItineraryDayInput[] };
+  | { kind: "create"; routeId: string | null; itineraryType: ItineraryType; days: ItineraryDayInput[] }
+  | { kind: "update"; remove: string[]; update: Array<{ id: string; input: Partial<ItineraryDayInput> }>; add: ItineraryDayInput[]; retime: Array<{ id: string; time: string }> };
 
 /**
  * Save the itinerary. Updates run removals first, then changes in day order, then additions, so a
- * day number is always free when a day moves to it (day numbers are unique per package). The cache
- * keeps what was saved, also after a failure, so a retry only redoes the rest.
+ * day number is always free when a day moves to it (day numbers are unique per package). Stop times go
+ * on their own after the updates, in the order given: the API refuses any step that puts stops out of
+ * time order. The cache keeps what was saved, also after a failure, so a retry only redoes the rest.
  */
 export function useSaveItinerary(id: string) {
   const { getAccessToken } = useAuth();
@@ -102,10 +103,11 @@ export function useSaveItinerary(id: string) {
       const store = (update: (current: PackageItinerary) => PackageItinerary) =>
         queryClient.setQueryData<PackageDraft>(draftKey(id), (draft) => {
           if (!draft) return draft;
-          const next = update({ routeId: draft.routeId, days: draft.itineraryDays });
+          const next = update({ routeId: draft.routeId, itineraryType: draft.itineraryType, days: draft.itineraryDays });
           const days = [...next.days].sort((a, b) => a.dayNumber - b.dayNumber);
           // The API sets the package's duration from its days; keep the cached draft in step.
-          return { ...draft, routeId: next.routeId, itineraryDays: days, durationDays: days.length || null };
+          const durationDays = next.itineraryType === "SINGLE_DAY" ? Math.min(days.length, 1) : days.length;
+          return { ...draft, routeId: next.routeId, itineraryType: next.itineraryType, itineraryDays: days, durationDays: durationDays || null };
         });
       const run = async <T,>(label: string, request: (token: string) => Promise<T>) => {
         try {
@@ -116,8 +118,9 @@ export function useSaveItinerary(id: string) {
       };
 
       if (save.kind === "create") {
-        const created = await run("the itinerary", (token) => createPackageItinerary(id, { routeId: save.routeId, days: save.days }, token));
-        store(() => ({ routeId: created.routeId, days: created.days }));
+        const { itineraryType, days } = save;
+        const created = await run("the itinerary", (token) => createPackageItinerary(id, { routeId: save.routeId ?? undefined, itineraryType, days }, token));
+        store(() => ({ routeId: created.routeId, itineraryType: created.itineraryType, days: created.days }));
         return;
       }
       for (const dayId of save.remove) {
@@ -127,7 +130,11 @@ export function useSaveItinerary(id: string) {
       const updates = [...save.update].sort((a, b) => (a.input.dayNumber ?? 0) - (b.input.dayNumber ?? 0));
       for (const { id: dayId, input } of updates) {
         const day = await run(`day ${input.dayNumber ?? ""}`.trim(), (token) => updatePackageItineraryDay(id, dayId, input, token));
-        store((current) => ({ ...current, days: current.days.map((existing) => (existing.id === dayId ? day : existing)) }));
+        store((current) => ({ ...current, days: current.days.map((existing) => (existing.id === dayId ? { ...existing, ...day } : existing)) }));
+      }
+      for (const { id: dayId, time } of save.retime) {
+        const day = await run("a stop's time", (token) => updatePackageItineraryDay(id, dayId, { time }, token));
+        store((current) => ({ ...current, days: current.days.map((existing) => (existing.id === dayId ? { ...existing, ...day } : existing)) }));
       }
       for (const input of save.add) {
         const day = await run(`day ${input.dayNumber}`, (token) => addPackageItineraryDay(id, input, token));

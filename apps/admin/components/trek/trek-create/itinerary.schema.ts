@@ -1,4 +1,4 @@
-import type { ItineraryDay, ItineraryDayInput, PackageItinerary } from "@/api/package/package.types";
+import type { ItineraryDay, ItineraryDayInput, ItineraryType, PackageItinerary } from "@/api/package/package.types";
 import type { ItinerarySave } from "@/api/package/package.services";
 import { sameJson } from "@/lib/same-json";
 
@@ -7,6 +7,9 @@ export const DESCRIPTION_MAX = 650;
 
 /** Multi-day: one item per day. Single-day: timed stops through the day. */
 export type TrekType = "multi" | "single";
+
+export const trekTypeFrom = (type: ItineraryType | undefined): TrekType => (type === "SINGLE_DAY" ? "single" : "multi");
+const itineraryTypeFrom = (type: TrekType): ItineraryType => (type === "single" ? "SINGLE_DAY" : "MULTI_DAY");
 
 /** "Day 01" or "Stop 01". */
 export const itemLabel = (type: TrekType, index: number) => `${type === "multi" ? "Day" : "Stop"} ${String(index + 1).padStart(2, "0")}`;
@@ -61,6 +64,10 @@ export function missingInItem(item: ItineraryItem, type: TrekType = "multi"): st
 
 export const isItemValid = (item: ItineraryItem, type: TrekType = "multi") => missingInItem(item, type).length === 0;
 
+/** Single-day: the first stop set earlier than the one before it. The API needs the times in order. */
+export const firstStopOutOfOrder = (items: ItineraryItem[]) =>
+    items.find((item, index) => item.time !== "" && items[index - 1] !== undefined && item.time < items[index - 1]!.time);
+
 const fileNameFromUrl = (url: string) => decodeURIComponent(url.split("/").pop() ?? "") || "Photo";
 
 /** "5.5 hours" or "5 - 6 hours" → "5.5" / "5" (the editor takes one number). */
@@ -83,7 +90,7 @@ export function itemFromDay(day: ItineraryDay): ItineraryItem {
         distanceKm: day.distanceKm !== null ? String(day.distanceKm) : "",
         durationHours: hoursFrom(day.duration),
         altitudeFt: day.altitude !== null ? String(Math.round(day.altitude * FEET_PER_METRE)) : "",
-        time: "",
+        time: day.time ?? "",
         image: photo ? { url: photo, name: fileNameFromUrl(photo), size: 0 } : null,
     };
 }
@@ -105,15 +112,25 @@ export function dayInput(item: ItineraryItem, dayNumber: number): ItineraryDayIn
 }
 
 /**
- * The editor's items → what to send. With nothing saved yet: create the itinerary from the route.
- * Afterwards: remove saved days the vendor deleted, update days whose content or position changed,
+ * New stop times in an order that keeps the stops in time order after every request: later times from
+ * the last stop back, then earlier times from the first stop on.
+ */
+function planRetime(changes: Array<{ id: string; from: string; time: string }>) {
+    const later = changes.filter((change) => change.time > change.from).reverse();
+    const earlier = changes.filter((change) => change.time < change.from);
+    return [...later, ...earlier].map(({ id, time }) => ({ id, time }));
+}
+
+/**
+ * The editor's items → what to send. With nothing saved yet: create the itinerary, from the route or
+ * (no route) from scratch. Afterwards the type is fixed: remove saved days the vendor deleted, update days whose content or position changed,
  * add new ones. Day numbers follow the order in the editor.
  */
-export function planItinerarySave(items: ItineraryItem[], saved: PackageItinerary | undefined, routeId: string | null): ItinerarySave | null {
+export function planItinerarySave(items: ItineraryItem[], saved: PackageItinerary, routeId: string | null, type: TrekType): ItinerarySave {
     const days = items.map((item, index) => ({ item, input: dayInput(item, index + 1) }));
-    if (!saved?.days.length) {
-        if (!routeId) return null;
-        return { kind: "create", routeId, days: days.map(({ input }) => input) };
+    const withTime = ({ item, input }: (typeof days)[number]): ItineraryDayInput => (type === "single" ? { ...input, time: item.time } : input);
+    if (!saved.days.length) {
+        return { kind: "create", routeId, itineraryType: itineraryTypeFrom(type), days: days.map(withTime) };
     }
     const kept = new Set(items.map((item) => item.serverId).filter(Boolean));
     const plan = {
@@ -121,17 +138,21 @@ export function planItinerarySave(items: ItineraryItem[], saved: PackageItinerar
         remove: saved.days.filter((day) => !kept.has(day.id)).map((day) => day.id),
         update: [] as Array<{ id: string; input: Partial<ItineraryDayInput> }>,
         add: [] as ItineraryDayInput[],
+        retime: [] as Array<{ id: string; time: string }>,
     };
+    const timeChanges: Array<{ id: string; from: string; time: string }> = [];
     for (const { item, input } of days) {
         if (!item.serverId) {
-            plan.add.push(input);
+            plan.add.push(withTime({ item, input }));
             continue;
         }
         const original = saved.days.find((day) => day.id === item.serverId);
         if (!original || !sameJson(dayInput(itemFromDay(original), original.dayNumber), input)) plan.update.push({ id: item.serverId, input });
+        if (type === "single" && item.time !== (original?.time ?? "")) timeChanges.push({ id: item.serverId, from: original?.time ?? "", time: item.time });
     }
+    plan.retime = planRetime(timeChanges);
     return plan;
 }
 
-export const hasItineraryChanges = (plan: ItinerarySave | null) =>
-    plan !== null && (plan.kind === "create" || plan.remove.length + plan.update.length + plan.add.length > 0);
+export const hasItineraryChanges = (plan: ItinerarySave) =>
+    plan.kind === "create" || plan.remove.length + plan.update.length + plan.add.length + plan.retime.length > 0;

@@ -1,6 +1,6 @@
 import { apiRequest, apiRequestPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { ItineraryDay, ItineraryDayInput, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { ItineraryDay, ItineraryDayInput, ItineraryType, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -35,9 +35,9 @@ export async function getRouteTemplate(id: string, routeId: string, accessToken:
   return apiRequest<RouteTemplate>({ url: packageEndpoints.routeTemplate(id, routeId).endpoint, headers: auth(accessToken) });
 }
 
-/** Create the package's itinerary (once; 409 after) from a route template and the vendor's days. */
-export async function createPackageItinerary(id: string, input: { routeId: string; days: ItineraryDayInput[] }, accessToken: string) {
-  return apiRequest<{ packageId: string; routeId: string; days: Array<ItineraryDay & { id: string }> }>({
+/** Create the package's itinerary (once; 409 after). Without a routeId it is the vendor's own, from scratch. */
+export async function createPackageItinerary(id: string, input: { routeId?: string; itineraryType: ItineraryType; days: ItineraryDayInput[] }, accessToken: string) {
+  return apiRequest<{ packageId: string; routeId: string | null; itineraryType: ItineraryType; days: Array<ItineraryDay & { id: string }> }>({
     url: packageEndpoints.itinerary(id).endpoint, method: "POST", data: input, headers: auth(accessToken),
   });
 }

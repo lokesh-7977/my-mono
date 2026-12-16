@@ -1,5 +1,8 @@
 import type { Difficulty } from "../master-trek/master-trek.types";
 
+/** Numbered days, or timed stops through one day. Fixed once the itinerary is saved. */
+export type ItineraryType = "MULTI_DAY" | "SINGLE_DAY";
+
 export type PackageStatus = "DRAFT" | "PUBLISHED" | "INACTIVE" | "CANCELLED";
 
 /**
@@ -51,8 +54,9 @@ export interface PackageDraft {
   /** Estimates that prefill each departure: rupees per trekker, and trekkers. */
   defaultPrice: number | null;
   defaultGroupSize: number | null;
-  /** The route the itinerary started from, if any. */
+  /** The route the itinerary started from; null when the vendor made their own. */
   routeId: string | null;
+  itineraryType: ItineraryType;
   itineraryDays: Array<ItineraryDay & { id: string }>;
   status: PackageStatus;
 }
@@ -80,9 +84,12 @@ export interface PackageRoute {
   isPopular: boolean;
 }
 
-/** A day as the API sends and takes it. Altitude in metres. */
+/** A day as the API takes it. Altitude in metres. */
 export interface ItineraryDayInput {
+  /** The day, or the stop's order on a single-day trek. */
   dayNumber: number;
+  /** "HH:MM", single-day stops only (required there, refused on multi-day). */
+  time?: string;
   title: string;
   description: string;
   startLocation: string;
@@ -97,6 +104,7 @@ export interface ItineraryDayInput {
 export interface ItineraryDay {
   id?: string;
   dayNumber: number;
+  time?: string | null;
   title: string;
   description: string | null;
   startLocation: string | null;
@@ -111,11 +119,13 @@ export interface ItineraryDay {
 export interface RouteTemplate {
   routeId: string;
   routeName: string;
+  itineraryType: ItineraryType;
   days: ItineraryDay[];
 }
 
 /** The package's saved itinerary: the template it started from (if any) and its days, by day number. */
 export interface PackageItinerary {
   routeId: string | null;
+  itineraryType: ItineraryType;
   days: Array<ItineraryDay & { id: string }>;
 }

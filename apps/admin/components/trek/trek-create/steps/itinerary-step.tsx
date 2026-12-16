@@ -7,12 +7,12 @@ import { usePackageDraft, usePackageRoutes, useSaveItinerary } from "@/api/packa
 import FormFooter from "@/components/shared/form-footer";
 import ItineraryEditor from "../itinerary-editor";
 import ItinerarySummary from "../itinerary-summary";
-import { hasItineraryChanges, itemFromDay, planItinerarySave, type ItineraryItem } from "../itinerary.schema";
+import { hasItineraryChanges, itemFromDay, planItinerarySave, trekTypeFrom, type ItineraryItem, type TrekType } from "../itinerary.schema";
 import type { DraftStepProps } from "./step-props";
 
 /**
  * Itinerary: with nothing saved yet, the editor opens on the trek's default route (a dropdown in it
- * switches routes); saving creates the itinerary. Afterwards the step shows the days, and Edit changes
+ * switches routes or starts from scratch); saving creates the itinerary. Afterwards the step shows the days, and Edit changes
  * single days. Only changes are sent.
  */
 export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProps) {
@@ -22,16 +22,18 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
 
     const savedDays = draft.data?.itineraryDays ?? [];
     const savedRouteId = draft.data?.routeId ?? null;
+    const savedType = trekTypeFrom(draft.data?.itineraryType);
     const savedItems = savedDays.map(itemFromDay);
     const savedRouteName = routes.data?.find((route) => route.id === savedRouteId)?.name ?? null;
     // Straight into the editor the first time; afterwards, the summary.
     const [editorOpen, setEditorOpen] = useState(savedDays.length === 0);
     const [stepError, setStepError] = useState<string | null>(null);
 
-    const saveItems = async (items: ItineraryItem[], routeId: string | null) => {
-        const plan = planItinerarySave(items, { routeId: savedRouteId, days: savedDays }, routeId);
+    const saveItems = async (items: ItineraryItem[], routeId: string | null, trekType: TrekType) => {
+        const saved = { routeId: savedRouteId, itineraryType: draft.data?.itineraryType ?? "MULTI_DAY", days: savedDays };
+        const plan = planItinerarySave(items, saved, routeId, trekType);
         try {
-            if (hasItineraryChanges(plan)) await save.mutateAsync(plan!);
+            if (hasItineraryChanges(plan)) await save.mutateAsync(plan);
             setEditorOpen(false);
             setStepError(null);
         } catch {
@@ -44,19 +46,16 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
         onNext();
     };
 
-    // Starting from scratch waits on the API (package-create-checklist.md §5), so a trek without routes can't get an itinerary yet.
-    const noRoutes = routes.isSuccess && routes.data.length === 0 && savedDays.length === 0;
-
-    if (editorOpen && routes.isSuccess && !noRoutes) {
+    if (editorOpen && routes.isSuccess) {
         return (
             <ItineraryEditor
                 draftId={draftId}
                 routes={routes.data}
-                saved={savedDays.length ? { items: savedItems, routeId: savedRouteId } : null}
+                saved={savedDays.length ? { items: savedItems, routeId: savedRouteId, trekType: savedType } : null}
                 title={draft.data?.title ?? "Itinerary"}
                 saving={save.isPending}
                 error={save.error?.message ?? null}
-                onSave={(items, routeId) => void saveItems(items, routeId)}
+                onSave={(items, routeId, trekType) => void saveItems(items, routeId, trekType)}
                 onBack={() => setEditorOpen(false)}
             />
         );
@@ -72,22 +71,18 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
             </div>
             <div className="rounded-2xl border border-border/60 bg-white p-8 shadow-sm">
                 {savedItems.length > 0 ? (
-                    <ItinerarySummary items={savedItems} onEdit={() => setEditorOpen(true)} />
+                    <ItinerarySummary items={savedItems} trekType={savedType} onEdit={() => setEditorOpen(true)} />
                 ) : routes.isPending ? (
                     <div className="flex h-40 items-center justify-center gap-2 text-sm text-foreground/60" role="status">
                         <Loader2 className="size-4 animate-spin" /> Loading the trek&apos;s routes…
                     </div>
                 ) : routes.isError ? (
                     <p role="alert" className="py-10 text-center text-sm text-danger-red">{routes.error.message}</p>
-                ) : noRoutes ? (
-                    <p className="py-10 text-center text-sm text-foreground/60">
-                        This trek has no route to start from yet, and starting from scratch is coming soon.
-                    </p>
                 ) : (
                     <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-border/60 bg-slate-50/50 px-4 py-16 text-center">
                         <Route className="mb-4 size-8 text-primary/60" />
                         <h3 className="mb-2 text-xl font-bold text-foreground">No itinerary yet</h3>
-                        <p className="mb-6 max-w-80 text-sm text-muted-foreground">Start from one of the trek&apos;s routes and adjust the days to your trail.</p>
+                        <p className="mb-6 max-w-80 text-sm text-muted-foreground">Start from one of the trek&apos;s routes, or plan your own from scratch.</p>
                         <Button type="button" onClick={() => setEditorOpen(true)} className="h-11 rounded-xl px-6 font-bold">
                             Create Itinerary
                         </Button>
