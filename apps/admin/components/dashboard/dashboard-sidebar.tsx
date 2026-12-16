@@ -9,7 +9,7 @@ import { cn } from "@repo/ui/lib/utils";
 
 const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/treks", label: "My Treks", icon: Footprints },
+  { href: "/treks", label: "My Activities", icon: Footprints },
   { href: "/bookings", label: "Bookings", icon: CalendarDays },
   { href: "/finance", label: "Finance", icon: IndianRupee },
   { href: "/profile", label: "Profile", icon: User },

@@ -1,6 +1,6 @@
 import { apiRequest, apiRequestPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { ItineraryDay, ItineraryDayInput, ItineraryType, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { ItineraryDay, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -18,6 +18,11 @@ export async function updatePackageBasics(id: string, input: UpdatePackageBasics
 }
 
 const auth = (accessToken: string) => ({ Authorization: `Bearer ${accessToken}` });
+
+/** The vendor's own packages in every status, a page at a time. */
+export async function getMyActivities(query: MyActivitiesQuery, accessToken: string): Promise<MyActivitiesPage> {
+  return apiRequest<MyActivitiesPage>({ url: packageEndpoints.myActivities.endpoint, params: query, headers: auth(accessToken) });
+}
 
 /** A package in any status, for its editors: every step's saved values and its master trek. */
 export async function getPackage(id: string, accessToken: string): Promise<PackageDraft> {

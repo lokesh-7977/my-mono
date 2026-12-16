@@ -9,5 +9,6 @@ export const packageEndpoints = {
   inclusions: (id: string) => ({ key: "package-inclusions", endpoint: `/package/${encodeURIComponent(id)}/inclusions` }),
   basics: (id: string) => ({ key: "package-basics", endpoint: `/package/${encodeURIComponent(id)}/basics` }),
   publish: (id: string) => ({ key: "package-publish", endpoint: `/package/${encodeURIComponent(id)}/publish` }),
+  myActivities: { key: "package-my-activities", endpoint: "/package/my-activities" },
   creationContexts: { key: "package-creation-contexts", endpoint: "/package/creation-contexts" },
 } as const;

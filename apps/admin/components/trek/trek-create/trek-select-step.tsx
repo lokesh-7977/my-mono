@@ -10,9 +10,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import TrekSelectStepContent from "./trek-select-step-content";
 import TrekSelectStepSidebar from "./trek-select-step-sidebar";
 import { ADMIN_MAX_DIFFICULTY, isHarder, maxDifficultyForAny } from "./trek-access.config";
-
-const FEET_PER_METRE = 3.28084;
-const toFeet = (metres: number | null) => (metres !== null ? Math.round(metres * FEET_PER_METRE) : null);
+import { toFeet } from "@/lib/units";
 
 /** A master trek as the select step shows it. */
 export type TrekItems = {

@@ -44,6 +44,8 @@ export interface PackageDraft {
   location: { id: string; name: string; type: string } | null;
   difficulty: Difficulty | null;
   durationDays: number | null;
+  /** Single-day packages: shown instead of days. */
+  durationHours: number | null;
   distanceKm: number | null;
   galleryImages: string[];
   inclusions: string[];
@@ -59,6 +61,37 @@ export interface PackageDraft {
   itineraryType: ItineraryType;
   itineraryDays: Array<ItineraryDay & { id: string }>;
   status: PackageStatus;
+}
+
+/** Filters of GET /api/package/my-activities: the vendor's own packages (not a team's), newest first. */
+export interface MyActivitiesQuery {
+  /** Matches the package name. */
+  search?: string;
+  status?: PackageStatus;
+  page: number;
+  limit: number;
+}
+
+export interface MyActivity {
+  id: string;
+  title: string | null;
+  status: PackageStatus;
+  durationDays: number | null;
+  /** Single-day packages: shown instead of days. */
+  durationHours: number | null;
+  /** The next open departure, if any. */
+  nextSchedule: { id: string; startDate: string; endDate: string; availableSeats: number } | null;
+}
+
+/**
+ * How a listed package stands for the vendor. ACTIVE: published with an upcoming open departure, so
+ * trekkers can book. INACTIVE: published without one, or taken offline.
+ */
+export type ActivityState = "ACTIVE" | "INACTIVE" | "DRAFT";
+
+export interface MyActivitiesPage {
+  items: MyActivity[];
+  pagination: { page: number; limit: number; total: number; totalPages: number; hasNextPage: boolean };
 }
 
 /** Body of PATCH /api/package/{id}/inclusions (any subset; arrays replace the stored lists). */
