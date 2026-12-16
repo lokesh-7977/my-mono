@@ -4,20 +4,24 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { useAuth } from "@/lib/auth/auth-context";
 import {
   addPackageItineraryDay,
+  cancelDeparture,
   createPackage,
   createPackageItinerary,
   deletePackageItineraryDay,
+  getBookingInsights,
+  getDepartures,
   getMyActivities,
   getPackage,
   getPackageCreationContexts,
   getPackageRoutes,
   getRouteTemplate,
   publishPackage,
+  updateDeparture,
   updatePackageBasics,
   updatePackageInclusions,
   updatePackageItineraryDay,
 } from "./package.api";
-import type { ActivityState, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, MyActivity, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { ActivityState, DeparturePrices, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, MyActivity, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 import { packageEndpoints } from "./package.endpoints";
 
 /** Who the vendor can create packages as, and the hardest trek each may offer. Changes rarely: cached for 5 minutes. */
@@ -237,5 +241,36 @@ export function usePublishPackage(id: string) {
     mutationKey: packageSaveKey,
     mutationFn: async () => publishPackage(id, await getAccessToken()),
     onSuccess: ({ status }) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, status } : current)),
+  });
+}
+
+const departuresKey = (id: string) => [packageEndpoints.schedules(id).key, id];
+const insightsKey = (id: string) => [packageEndpoints.bookings.key, id];
+
+export function useDepartures(id: string) {
+  const { getAccessToken } = useAuth();
+  return useQuery({ queryKey: departuresKey(id), queryFn: async () => getDepartures(id, await getAccessToken()), staleTime: 0 });
+}
+
+export function useBookingInsights(id: string) {
+  const { getAccessToken } = useAuth();
+  return useQuery({ queryKey: insightsKey(id), queryFn: async () => getBookingInsights(id, await getAccessToken()), staleTime: 0 });
+}
+
+export type DepartureChange = { scheduleId: string } & ({ prices: DeparturePrices } | { cancelReason: string });
+
+/** Change a departure's prices, or cancel it. The departures and totals are loaded again afterwards. */
+export function useChangeDeparture(id: string) {
+  const { getAccessToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, DepartureChange>({
+    mutationFn: async (change) => {
+      const token = await getAccessToken();
+      if ("prices" in change) return updateDeparture(id, change.scheduleId, change.prices, token);
+      return cancelDeparture(id, change.scheduleId, change.cancelReason, token);
+    },
+    onSuccess: async () => {
+      await Promise.all([departuresKey(id), insightsKey(id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
   });
 }

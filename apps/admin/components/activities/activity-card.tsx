@@ -5,12 +5,12 @@ import { CalendarDays, MapPin, Mountain } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
 import { activityState, useActivityDetails } from "@/api/package/package.services";
 import type { MyActivity } from "@/api/package/package.types";
-import { wizardHref } from "@/components/trek/trek-create/trek-create-steps";
+import { activityHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
 import { activityFacts, activityImage, plural } from "./activity-facts";
 import { ACTIVITY_STATUS } from "./activity-status";
 
-/** Drafts continue in the wizard; published packages open their departures. */
-const cardHref = ({ id, status }: MyActivity) => (status === "DRAFT" ? wizardHref(id) : `/treks/${encodeURIComponent(id)}/edit`);
+/** Drafts continue in the wizard; published packages open their own page. */
+const cardHref = ({ id, status }: MyActivity) => (status === "DRAFT" ? wizardHref(id) : activityHref(id));
 
 /** The card's bottom right: what is left to do, or the seats. */
 function activityHint({ status, nextSchedule }: MyActivity) {

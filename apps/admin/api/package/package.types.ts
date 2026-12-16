@@ -162,3 +162,32 @@ export interface PackageItinerary {
   itineraryType: ItineraryType;
   days: Array<ItineraryDay & { id: string }>;
 }
+
+/** Where a departure stands, worked out by the API from its dates, status and seats. NEW: not open for booking yet. */
+export type DepartureState = "NEW" | "AVAILABLE" | "SOLD_OUT" | "CLOSED" | "COMPLETED" | "CANCELLED";
+
+/** A departure of a package (GET /api/package/{id}/schedules). Prices in rupees: one price, or adult and child. */
+export interface Departure {
+  id: string;
+  startDate: string;
+  endDate: string;
+  price: number | null;
+  adultPrice: number | null;
+  childPrice: number | null;
+  maxParticipants: number;
+  /** Goes down when a booking is paid; unpaid bookings hold no seats. */
+  availableSeats: number;
+  status: "DRAFT" | "OPEN" | "CLOSED" | "CANCELLED" | "COMPLETED";
+  displayStatus: DepartureState;
+}
+
+/** Body of PATCH /api/package/{id}/schedules/{scheduleId}. */
+export type DeparturePrices = Partial<Pick<Departure, "price" | "adultPrice" | "childPrice">>;
+
+/** GET /api/vendor/bookings: totals for the filtered packages, and a page of bookings. */
+export interface PackageBookingsPage {
+  summary: { totalBookings: number; pendingBookings: number; confirmedRevenue: number; upcomingTreks: number };
+  bookings: Array<{ bookingId: string; schedule: { id: string } }>;
+  nextCursor: string | null;
+  hasNextPage: boolean;
+}

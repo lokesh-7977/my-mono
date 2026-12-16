@@ -1,6 +1,6 @@
-import { apiRequest, apiRequestPage } from "../service/api-handler";
+import { apiRequest, apiRequestPage, type ApiPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { ItineraryDay, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, PackageCreationContext, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { Departure, DeparturePrices, ItineraryDay, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, PackageCreationContext, PackageBookingsPage, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -67,4 +67,42 @@ export async function updatePackageInclusions(id: string, input: UpdatePackageIn
 /** Make the package public. Refused (400) with the list of what is missing when it isn't complete. No departure needed. */
 export async function publishPackage(id: string, accessToken: string): Promise<Pick<PackageDraft, "status">> {
   return apiRequest<Pick<PackageDraft, "status">>({ url: packageEndpoints.publish(id).endpoint, method: "POST", headers: auth(accessToken) });
+}
+
+/** A package's departures in every status, earliest first. */
+export async function getDepartures(id: string, accessToken: string): Promise<Departure[]> {
+  const departures: Departure[] = [];
+  let cursor: string | undefined;
+  do {
+    const page: ApiPage<Departure> = await apiRequestPage<Departure>({ url: packageEndpoints.schedules(id).endpoint, params: { limit: 20, cursor }, headers: auth(accessToken) });
+    departures.push(...page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor);
+  return departures;
+}
+
+export async function updateDeparture(id: string, scheduleId: string, input: DeparturePrices, accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: packageEndpoints.schedule(id, scheduleId).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
+}
+
+/** Cancels at once. It refunds and tells nobody, so only use it on departures without bookings. */
+export async function cancelDeparture(id: string, scheduleId: string, reason: string, accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: packageEndpoints.cancelSchedule(id, scheduleId).endpoint, method: "PATCH", data: { reason }, headers: auth(accessToken) });
+}
+
+/** One package's booking totals, and how many unpaid bookings each departure has. */
+export async function getBookingInsights(id: string, accessToken: string) {
+  const getPage = (params: object) =>
+    apiRequest<PackageBookingsPage>({ url: packageEndpoints.bookings.endpoint, params: { packageId: id, ...params }, headers: auth(accessToken) });
+  const { summary } = await getPage({ limit: 1 });
+  const pendingByDeparture: Record<string, number> = {};
+  let cursor: string | undefined;
+  let more = summary.pendingBookings > 0;
+  while (more) {
+    const page: PackageBookingsPage = await getPage({ status: "PENDING", limit: 20, cursor });
+    for (const { schedule } of page.bookings) pendingByDeparture[schedule.id] = (pendingByDeparture[schedule.id] ?? 0) + 1;
+    cursor = page.nextCursor ?? undefined;
+    more = page.hasNextPage;
+  }
+  return { summary, pendingByDeparture };
 }
