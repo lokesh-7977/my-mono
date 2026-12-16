@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { LockKeyhole } from "lucide-react";
 import FormInput from "@/components/shared/form-input";
@@ -10,7 +9,7 @@ import FormLabel from "@/components/shared/form-label";
 import FormError from "@/components/shared/form-error";
 import { FormCombobox } from "@/components/shared/form-combobox";
 import { FormField } from "@/components/shared/form-field";
-import { toastFormErrors } from "@/lib/toast-form-errors";
+import { useDraftForm, type SubmitIntent } from "./use-draft-form";
 import { ImageUploadGrid } from "@/components/shared/image-upload-grid";
 import ImagePlusIcon from "@/components/icons/image-plus-icon";
 import { getDifficultySVG } from "@/components/icons/get-difficulty-icon";
@@ -18,14 +17,14 @@ import { useLocation, useLocationSearch } from "@/api/location/location.services
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import type { Difficulty } from "@/api/master-trek/master-trek.types";
 import { DIFFICULTY_LABEL } from "./trek-access.config";
-import { GALLERY_MAX, INTRO_MAX, TITLE_MAX, basicsSchema, type BasicsValues } from "./basics.schema";
+import { GALLERY_MAX, INTRO_MAX, TITLE_MAX, basicsDraftSchema, basicsSchema, type BasicsValues } from "./basics.schema";
 
 interface BasicsFormProps {
     /** id of the <form>, so the footer button can submit it. */
     formId: string;
     defaultValues: BasicsValues;
-    /** Called with valid values only. */
-    onSubmit: (values: BasicsValues) => void;
+    /** Called with valid values only; a draft may leave required fields empty. */
+    onSubmit: (values: BasicsValues, intent: SubmitIntent) => void;
     /** The master trek's difficulty: shown, not editable. */
     difficulty: Difficulty;
     /** Name of the place in defaultValues.locationId (the search results may not include it). */
@@ -35,10 +34,11 @@ interface BasicsFormProps {
 }
 
 export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty, locationLabel, trekLocationId }: BasicsFormProps) {
-    const { control, handleSubmit } = useForm<BasicsValues>({
+    const { control, submit } = useDraftForm<BasicsValues>({
         resolver: zodResolver(basicsSchema),
+        draftResolver: zodResolver(basicsDraftSchema),
         defaultValues,
-        mode: "onTouched",
+        onSubmit,
     });
     // Region: any place (state, district or town), searched on the server. Before the vendor types,
     // the places inside the trek's state (or the trek's place itself, if it has no state).
@@ -53,7 +53,7 @@ export default function BasicsForm({ formId, defaultValues, onSubmit, difficulty
     }));
 
     return (
-        <form id={formId} onSubmit={handleSubmit(onSubmit, toastFormErrors)} noValidate className="space-y-1.5">
+        <form id={formId} onSubmit={submit} noValidate className="space-y-1.5">
             <FormField control={control} name="title">
                 {(field) => <FormInput label="Package Name" placeholder="e.g. Hampta Pass Trek with Rishabh" maxLength={TITLE_MAX} required {...field} />}
             </FormField>

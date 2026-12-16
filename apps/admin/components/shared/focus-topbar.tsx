@@ -5,12 +5,16 @@ import { AppTopbar } from "./app-topbar";
 
 interface FocusTopbarProps {
   exitHref?: string;
-  /** Vendor flows that build a draft (create package) show Save Draft and notifications; onboarding does not. */
+  /** Vendor flows show notifications; onboarding does not. */
   vendorTools?: boolean;
+  /** Saves the current step as a draft. Without it there is no Save Draft button. */
+  onSaveDraft?: () => void;
+  /** Saving: disables Save Draft. */
+  saving?: boolean;
 }
 
 /** Top bar for long flows: logo, a way out and the account; no sidebar. */
-export function FocusTopbar({ exitHref = "/", vendorTools = true }: FocusTopbarProps) {
+export function FocusTopbar({ exitHref = "/", vendorTools = true, onSaveDraft, saving }: FocusTopbarProps) {
   return (
     <AppTopbar
       showLogo
@@ -21,8 +25,8 @@ export function FocusTopbar({ exitHref = "/", vendorTools = true }: FocusTopbarP
             <ArrowLeft className="size-4" />
             Exit
           </Link>
-          {vendorTools && (
-            <Button variant="outline" className="h-10 rounded-lg border-primary/20 px-5 font-bold hover:border-primary/40 hover:bg-primary/5">
+          {onSaveDraft && (
+            <Button type="button" variant="outline" onClick={onSaveDraft} disabled={saving} className="h-10 cursor-pointer rounded-lg border-primary/20 px-5 font-bold hover:border-primary/40 hover:bg-primary/5">
               Save Draft
             </Button>
           )}

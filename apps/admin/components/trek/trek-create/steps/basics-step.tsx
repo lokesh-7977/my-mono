@@ -1,11 +1,13 @@
 "use client";
 
+import { toast } from "sonner";
 import { usePackageDraft, useUpdatePackageBasics } from "@/api/package/package.services";
 import FormFooter from "@/components/shared/form-footer";
 import { sameJson } from "@/lib/same-json";
 import { useUser } from "@/lib/auth/auth-context";
 import BasicsForm from "../basics-form";
 import { basicsFromDraft, toBasicsInput, type BasicsValues } from "../basics.schema";
+import type { SubmitIntent } from "../use-draft-form";
 import type { DraftStepProps } from "./step-props";
 
 /** Basics: starts from the draft (or the trek), PATCHes /basics only when something changed. */
@@ -18,8 +20,11 @@ export default function BasicsStep({ formId, draftId, trek, onNext, onBack }: Dr
     // The draft starts with the trek's copied fields but no photos: until the gallery is saved, Basics hasn't been.
     const basicsSent = (draft.data?.galleryImages?.length ?? 0) > 0;
 
-    const submit = async (values: BasicsValues) => {
+    const submit = async (values: BasicsValues, intent: SubmitIntent) => {
         const input = toBasicsInput(values);
+        if (intent === "draft") {
+            return save.mutate(input, { onSuccess: () => toast.success("Draft saved"), onError: (error) => toast.error(error.message) });
+        }
         if (basicsSent && sameJson(input, toBasicsInput(saved))) return onNext();
         await save.mutateAsync(input).then(onNext, () => undefined); // error shown from save.error
     };

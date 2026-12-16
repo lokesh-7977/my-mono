@@ -1,16 +1,17 @@
 "use client";
 
-import { Button } from "@repo/ui/components/button";
+import { toast } from "sonner";
 import { usePackageDraft, usePublishPackage, useUpdatePackageInclusions } from "@/api/package/package.services";
 import FormFooter from "@/components/shared/form-footer";
 import { sameJson } from "@/lib/same-json";
 import InclusionsForm from "../inclusions-form";
 import { inclusionsFromDraft, inclusionsSaved, toInclusionsInput, type InclusionsValues } from "../inclusions.schema";
+import type { SubmitIntent } from "../use-draft-form";
 import type { DraftStepProps } from "./step-props";
 
 /**
  * Inclusions & requirements, the last step: PATCHes /inclusions only when something changed. Save and
- * Publish then makes the package public (no departures needed); Save as Draft stops at a draft. If
+ * Publish then makes the package public (no departures needed); Save Draft (top bar) saves and stays. If
  * publishing fails, the step is already saved, so trying again only publishes.
  */
 export default function InclusionsStep({ formId, draftId, onNext, onBack }: DraftStepProps) {
@@ -20,13 +21,16 @@ export default function InclusionsStep({ formId, draftId, onNext, onBack }: Draf
     const pending = save.isPending || publish.isPending;
     const saved = inclusionsFromDraft(draft.data);
 
-    const submit = async (values: InclusionsValues, intent: "draft" | "continue") => {
+    const submit = async (values: InclusionsValues, intent: SubmitIntent) => {
         const input = toInclusionsInput(values);
         save.reset();
         publish.reset();
+        if (intent === "draft") {
+            return save.mutate(input, { onSuccess: () => toast.success("Draft saved"), onError: (error) => toast.error(error.message) });
+        }
         try {
             if (!inclusionsSaved(draft.data) || !sameJson(input, toInclusionsInput(saved))) await save.mutateAsync(input);
-            if (intent === "continue") await publish.mutateAsync();
+            await publish.mutateAsync();
             onNext();
         } catch {
             // Shown from save.error or publish.error.
@@ -47,11 +51,6 @@ export default function InclusionsStep({ formId, draftId, onNext, onBack }: Draf
                     pending={pending}
                     error={(save.error ?? publish.error)?.message}
                     submitLabel="Save and Publish"
-                    secondaryAction={
-                        <Button type="submit" form={formId} data-intent="draft" variant="outline" disabled={pending} className="h-11 cursor-pointer px-4">
-                            Save as Draft
-                        </Button>
-                    }
                 />
             </div>
         </div>

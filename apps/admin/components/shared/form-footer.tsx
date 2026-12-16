@@ -1,6 +1,5 @@
 import { Button } from "@repo/ui/components/button";
 import { ArrowRight } from "lucide-react";
-import type { ReactNode } from "react";
 
 interface FormFooterProps {
     /** Submit this <form> (a react-hook-form step) instead of calling onContinue. */
@@ -14,13 +13,11 @@ interface FormFooterProps {
     error?: string | null;
     /** Success message, shown above the buttons. */
     notice?: string | null;
-    /** Optional second button, left of Save and Continue (e.g. Save as Draft). Without it the footer is unchanged. */
-    secondaryAction?: ReactNode;
     /** Label of the primary button; defaults to "Save and Continue". */
     submitLabel?: string;
 }
 
-export default function FormFooter({ formId, onContinue, onBack, pending, error, notice, secondaryAction, submitLabel = "Save and Continue" }: FormFooterProps) {
+export default function FormFooter({ formId, onContinue, onBack, pending, error, notice, submitLabel = "Save and Continue" }: FormFooterProps) {
     const primary = (
         <Button
             {...(formId ? { type: "submit" as const, form: formId } : { type: "button" as const, onClick: onContinue })}
@@ -39,12 +36,7 @@ export default function FormFooter({ formId, onContinue, onBack, pending, error,
                 {onBack ? (
                     <Button type="button" variant={"ghost"} onClick={onBack} className="h-11 px-4 cursor-pointer">Back</Button>
                 ) : <span />}
-                {secondaryAction ? (
-                    <div className="flex items-center gap-3">
-                        {secondaryAction}
-                        {primary}
-                    </div>
-                ) : primary}
+                {primary}
             </div>
         </div>
     )

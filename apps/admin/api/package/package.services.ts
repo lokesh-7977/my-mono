@@ -30,6 +30,9 @@ export function usePackageCreationContexts({ enabled = true } = {}) {
   });
 }
 
+/** Marks the saves of a step with a form (and publishing), so the top bar knows one is running. */
+export const packageSaveKey = ["package-save"];
+
 const draftKey = (id: string) => [packageEndpoints.draft(id).key, id];
 
 /**
@@ -59,6 +62,7 @@ export function useUpdatePackageBasics(id: string) {
   const { getAccessToken } = useAuth();
   const queryClient = useQueryClient();
   return useMutation<Partial<PackageDraft>, Error, UpdatePackageBasicsInput>({
+    mutationKey: packageSaveKey,
     mutationFn: async (input) => updatePackageBasics(id, input, await getAccessToken()),
     onSuccess: (saved) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, ...saved } : current)),
   });
@@ -150,6 +154,7 @@ export function useUpdatePackageInclusions(id: string) {
   const { getAccessToken } = useAuth();
   const queryClient = useQueryClient();
   return useMutation<Partial<PackageDraft>, Error, UpdatePackageInclusionsInput>({
+    mutationKey: packageSaveKey,
     mutationFn: async (input) => updatePackageInclusions(id, input, await getAccessToken()),
     onSuccess: (saved) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, ...saved } : current)),
   });
@@ -160,6 +165,7 @@ export function usePublishPackage(id: string) {
   const { getAccessToken } = useAuth();
   const queryClient = useQueryClient();
   return useMutation<Pick<PackageDraft, "status">, Error, void>({
+    mutationKey: packageSaveKey,
     mutationFn: async () => publishPackage(id, await getAccessToken()),
     onSuccess: ({ status }) => queryClient.setQueryData<PackageDraft>(draftKey(id), (current) => (current ? { ...current, status } : current)),
   });

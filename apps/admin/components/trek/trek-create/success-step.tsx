@@ -12,10 +12,9 @@ interface SuccessStepProps {
   onAddAnother: () => void;
 }
 
-/** After the last step: the package is live, or saved as a draft. Departures make a live package bookable. */
+/** After publishing: the package is live. Departures make it bookable. */
 export function SuccessStep({ draftId, trek, onAddAnother }: SuccessStepProps) {
   const draft = usePackageDraft(draftId).data;
-  const published = draft?.status === "PUBLISHED";
   const image = draft?.galleryImages?.[0] ?? trek.bannerImage;
 
   return (
@@ -25,11 +24,9 @@ export function SuccessStep({ draftId, trek, onAddAnother }: SuccessStepProps) {
           <CircleCheck className="size-12.5 text-primary" />
         </span>
 
-        <p className="mb-2 text-center text-4xl font-bold">{published ? "Trek Created Successfully!" : "Draft Saved"}</p>
+        <p className="mb-2 text-center text-4xl font-bold">Trek Created Successfully!</p>
         <span className="mb-6 max-w-[80%] text-center text-base font-medium text-primary">
-          {published
-            ? "Your listing is now live and trekkers can send enquiries. Add departures to start taking bookings."
-            : "Your package is saved as a draft. It isn't live yet, so trekkers can't see it."}
+          Your listing is now live and trekkers can send enquiries. Add departures to start taking bookings.
         </span>
 
         <div className="mb-6 flex w-full items-center gap-4 rounded-md border bg-white p-3">

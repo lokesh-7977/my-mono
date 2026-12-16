@@ -7,23 +7,32 @@ export const INTRO_MAX = 650;
 export const GALLERY_MIN = 5;
 export const GALLERY_MAX = 10;
 
-/** Basics step: what the vendor types. Difficulty isn't here: it is the master trek's and can't change. */
-export const basicsSchema = z.object({
-  title: z.string().trim().min(1, "Give your package a name").max(TITLE_MAX, `Keep it under ${TITLE_MAX} characters`),
+/**
+ * Save Draft: nothing is required, but what is typed must be valid. Difficulty isn't here: it is the
+ * master trek's and can't change.
+ */
+export const basicsDraftSchema = z.object({
+  title: z.string().trim().max(TITLE_MAX, `Keep it under ${TITLE_MAX} characters`),
   /** A place from /api/location: the trek's region by default, or a more specific town. */
-  locationId: z.string().min(1, "Pick the region or town"),
+  locationId: z.string(),
   /** Kilometres, as typed. */
   distanceKm: z
     .string()
     .trim()
-    .min(1, "Enter the distance")
-    .refine((value) => Number(value) > 0 && Number(value) <= 500, "Enter a distance between 0 and 500 km"),
-  description: z.string().trim().min(1, "Describe the trek").max(INTRO_MAX, `Keep it under ${INTRO_MAX} characters`),
+    .refine((value) => !value || (Number(value) > 0 && Number(value) <= 500), "Enter a distance between 0 and 500 km"),
+  description: z.string().trim().max(INTRO_MAX, `Keep it under ${INTRO_MAX} characters`),
   /** Uploaded image URLs (purpose PACKAGE_GALLERY). */
-  galleryImages: z
-    .array(z.string())
-    .min(GALLERY_MIN, `Add at least ${GALLERY_MIN} photos`)
-    .max(GALLERY_MAX, `Add up to ${GALLERY_MAX} photos`),
+  galleryImages: z.array(z.string()).max(GALLERY_MAX, `Add up to ${GALLERY_MAX} photos`),
+});
+
+/** Save and Continue: the same, with everything filled in. */
+const draft = basicsDraftSchema.shape;
+export const basicsSchema = basicsDraftSchema.extend({
+  title: draft.title.min(1, "Give your package a name"),
+  locationId: draft.locationId.min(1, "Pick the region or town"),
+  distanceKm: draft.distanceKm.refine((value) => value !== "", "Enter the distance"),
+  description: draft.description.min(1, "Describe the trek"),
+  galleryImages: draft.galleryImages.min(GALLERY_MIN, `Add at least ${GALLERY_MIN} photos`),
 });
 
 export type BasicsValues = z.infer<typeof basicsSchema>;
@@ -51,14 +60,15 @@ export function basicsFromDraft(draft: PackageDraft | undefined, trek: TrekItems
 /**
  * Form values → PATCH /basics: only what this step edits. Difficulty and duration are left out on
  * purpose: creating the draft copies both from the trek, and the duration then follows the itinerary,
- * so sending it here would overwrite it with an old value.
+ * so sending it here would overwrite it with an old value. The API refuses a blank name, place or
+ * distance, so in an unfinished draft those keep their saved value.
  */
 export function toBasicsInput(values: BasicsValues): UpdatePackageBasicsInput {
   return {
-    title: values.title.trim(),
+    title: values.title.trim() || undefined,
     description: values.description.trim(),
-    locationId: values.locationId,
-    distanceKm: Number(values.distanceKm),
+    locationId: values.locationId || undefined,
+    distanceKm: values.distanceKm ? Number(values.distanceKm) : undefined,
     galleryImages: values.galleryImages,
   };
 }

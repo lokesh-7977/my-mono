@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useIsMutating } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@repo/ui/components/button";
-import { usePackageDraft } from "@/api/package/package.services";
+import { packageSaveKey, usePackageDraft } from "@/api/package/package.services";
 import { FocusTopbar } from "@/components/shared/focus-topbar";
 import StepLoading from "@/components/shared/step-loading";
 import { TrekStepper } from "./trek-stepper";
@@ -13,6 +14,7 @@ import SelectTrekStep from "./steps/select-trek-step";
 import BasicsStep from "./steps/basics-step";
 import ItineraryStep from "./steps/itinerary-step";
 import InclusionsStep from "./steps/inclusions-step";
+import { submitAsDraft } from "./use-draft-form";
 import { SelectedTrekBanner } from "./selected-trek-banner";
 import { STEP_LABELS, STEPS, TAB_STEPS, resumeStep, wizardHref, type Step } from "./trek-create-steps";
 
@@ -53,9 +55,13 @@ export function TrekCreateWizard({ initialDraftId }: TrekCreateWizardProps) {
   // Published since, or cancelled: the wizard only continues drafts.
   const notADraft = step === null && draft.data !== undefined && draft.data.status !== "DRAFT";
 
+  const saving = useIsMutating({ mutationKey: packageSaveKey }) > 0;
+  // The itinerary has its own Save, in its editor; the other screens have nothing to save.
+  const canSaveDraft = trek !== null && (step === "BASICS" || step === "INCLUSIONS");
+
   return (
     <main className="min-h-screen bg-surface/95">
-      <FocusTopbar />
+      <FocusTopbar onSaveDraft={canSaveDraft ? () => submitAsDraft(STEP_FORM_ID) : undefined} saving={saving} />
       {step !== "SELECT_TREK" && (draft.isError || notADraft) && (
         <div role="alert" className="mx-auto flex max-w-xl flex-col items-center gap-4 px-4 pt-32 text-center">
           <h1 className="font-bricolage-grotesque text-2xl font-bold text-foreground">{notADraft ? "This package is no longer a draft" : "We couldn't open this draft"}</h1>
