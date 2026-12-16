@@ -37,7 +37,7 @@ export function SuccessStep({ draftId, trek, onAddAnother }: SuccessStepProps) {
         {/* Stopgap until publish without departures ships (see the note above): then "Trek Created Successfully!" / "Your listing is now live". */}
         <p className="mb-2 text-4xl font-bold">Draft Saved</p>
         <span className="mb-6 max-w-[80%] text-center text-base font-medium text-primary">
-          Your package is saved as a draft. Add departures to publish it and start taking bookings.
+          Your package is saved as a draft. It isn&apos;t live yet, so trekkers can&apos;t see it.
         </span>
 
         <div className="mb-6 flex w-full items-center gap-4 rounded-md border bg-white p-3">

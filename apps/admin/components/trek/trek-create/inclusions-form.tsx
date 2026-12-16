@@ -10,8 +10,9 @@ import FormTextArea from "@/components/shared/form-textarea";
 import FormError from "@/components/shared/form-error";
 import { FormField } from "@/components/shared/form-field";
 import { toastFormErrors } from "@/lib/toast-form-errors";
-import { FITNESS_MAX, ITEM_MAX, inclusionsSchema, newInclusionRow, newPackingRow, type InclusionsValues } from "./inclusions.schema";
+import { FITNESS_MAX, ITEM_MAX, inclusionsDraftSchema, inclusionsSchema, newInclusionRow, newPackingRow, type InclusionsValues } from "./inclusions.schema";
 
+type SubmitIntent = "draft" | "continue";
 type InclusionItem = InclusionsValues["inclusions"][number];
 
 function InclusionRow({
@@ -167,14 +168,16 @@ interface InclusionsFormProps {
     /** id of the <form>, so the footer button can submit it. */
     formId: string;
     defaultValues: InclusionsValues;
-    /** Called with valid values only, and which button submitted: Save as Draft (data-intent="draft") or Save and Continue. */
-    onSubmit: (values: InclusionsValues, intent: "draft" | "continue") => void;
+    /** Called with valid values only, and which button submitted. Save as Draft (data-intent="draft") may leave required fields empty. */
+    onSubmit: (values: InclusionsValues, intent: SubmitIntent) => void;
 }
 
 /** Inclusions & requirements: what the package covers, what trekkers bring, and the fitness needed. */
 export default function InclusionsForm({ formId, defaultValues, onSubmit }: InclusionsFormProps) {
+    /** Which button is submitting, so the resolver knows which rules apply. */
+    const intentRef = useRef<SubmitIntent>("continue");
     const { control, handleSubmit, setValue, formState: { errors } } = useForm<InclusionsValues>({
-        resolver: zodResolver(inclusionsSchema),
+        resolver: (values, context, options) => zodResolver(intentRef.current === "draft" ? inclusionsDraftSchema : inclusionsSchema)(values, context, options),
         defaultValues,
         mode: "onTouched",
     });
@@ -216,10 +219,11 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
     return (
         <form
             id={formId}
-            onSubmit={handleSubmit((values, event) => {
-                const submitter = (event?.nativeEvent as SubmitEvent | undefined)?.submitter;
-                onSubmit(values, submitter?.getAttribute("data-intent") === "draft" ? "draft" : "continue");
-            }, toastFormErrors)}
+            onSubmit={(event) => {
+                const intent = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("data-intent") === "draft" ? "draft" : "continue";
+                intentRef.current = intent;
+                void handleSubmit((values) => onSubmit(values, intent), toastFormErrors)(event);
+            }}
             noValidate
         >
             <div className="mb-12">

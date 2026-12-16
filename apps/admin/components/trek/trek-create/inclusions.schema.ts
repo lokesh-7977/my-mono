@@ -6,18 +6,16 @@ export const FITNESS_MAX = 1000;
 
 export const GROUP_SIZE_MAX = 500;
 
-/** Inclusions step: what the vendor types. Empty rows are dropped on save, not flagged. */
-export const inclusionsSchema = z.object({
+/** Save as Draft: nothing is required, but what is typed must be valid. Empty rows are dropped on save, not flagged. */
+export const inclusionsDraftSchema = z.object({
   /** One list for both: ✓ included, ✗ excluded (the API keeps them as two lists). */
   inclusions: z
     .array(z.object({ id: z.string(), text: z.string(), status: z.enum(["yes", "no"]) }))
-    .refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing that is included or excluded")
     .refine((rows) => rows.every((row) => row.text.trim().length <= ITEM_MAX), `Keep each item under ${ITEM_MAX} characters`),
   packingList: z
     .array(z.object({ id: z.string(), text: z.string() }))
-    .refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing to carry")
     .refine((rows) => rows.every((row) => row.text.trim().length <= ITEM_MAX), `Keep each item under ${ITEM_MAX} characters`),
-  fitness: z.string().trim().min(1, "Describe the fitness and experience needed").max(FITNESS_MAX, `Keep it under ${FITNESS_MAX} characters`),
+  fitness: z.string().trim().max(FITNESS_MAX, `Keep it under ${FITNESS_MAX} characters`),
   /** Optional estimates that prefill each departure, as typed. Price in rupees per trekker. */
   defaultPrice: z
     .string()
@@ -27,6 +25,13 @@ export const inclusionsSchema = z.object({
     .string()
     .trim()
     .refine((value) => !value || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= GROUP_SIZE_MAX), `Enter a whole number from 1 to ${GROUP_SIZE_MAX}`),
+});
+
+/** Save and Publish: the same, plus everything the API requires to publish. */
+export const inclusionsSchema = inclusionsDraftSchema.extend({
+  inclusions: inclusionsDraftSchema.shape.inclusions.refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing that is included or excluded"),
+  packingList: inclusionsDraftSchema.shape.packingList.refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing to carry"),
+  fitness: inclusionsDraftSchema.shape.fitness.min(1, "Describe the fitness and experience needed"),
 });
 
 export type InclusionsValues = z.infer<typeof inclusionsSchema>;
@@ -67,5 +72,5 @@ export function toInclusionsInput(values: InclusionsValues): UpdatePackageInclus
   };
 }
 
-/** Whether this step has been saved: its fitness text is required. */
+/** Whether this step has been saved, finished or not: saving always stores the fitness text, even when blank. */
 export const inclusionsSaved = (draft: PackageDraft | undefined) => draft?.fitnessAndExperienceRequirement != null;
