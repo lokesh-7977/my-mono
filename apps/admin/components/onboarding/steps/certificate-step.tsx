@@ -4,7 +4,7 @@ import { useCertifications, useSaveCertifications, useVendorProfile } from "@/ap
 import type { VendorType } from "@/api/onboarding/onboarding.types";
 import CertificateForm from "../certificate-form";
 import FormFooter from "@/components/shared/form-footer";
-import StepLoading from "./step-loading";
+import StepLoading from "@/components/shared/step-loading";
 import { certificatesFromSaved, diffCertifications, hasChanges, type CertificateValues } from "../certificate.schema";
 import type { StepProps } from "./step-props";
 

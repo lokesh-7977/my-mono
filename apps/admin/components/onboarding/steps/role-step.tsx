@@ -4,7 +4,7 @@ import { useSaveVendorRole, useVendorProfile } from "@/api/onboarding/onboarding
 import { ROLE_EDITABLE_STATUSES } from "@/api/onboarding/onboarding.types";
 import RoleForm from "../role-form";
 import FormFooter from "@/components/shared/form-footer";
-import StepLoading from "./step-loading";
+import StepLoading from "@/components/shared/step-loading";
 import { ROLE_DEFAULTS, type RoleValues } from "../role.schema";
 import type { StepProps } from "./step-props";
 

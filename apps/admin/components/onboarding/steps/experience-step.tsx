@@ -4,7 +4,7 @@ import { useExperiences, useSaveExperience, useUpdateVendorExpertise, useVendorP
 import { sameJson } from "@/lib/same-json";
 import ExperienceForm from "../experience-form";
 import FormFooter from "@/components/shared/form-footer";
-import StepLoading from "./step-loading";
+import StepLoading from "@/components/shared/step-loading";
 import { findRole } from "../onboarding-roles";
 import { experienceFromSaved, toExperienceInput, toExpertiseInput, type ExperienceValues } from "../experience.schema";
 import type { RoleValues } from "../role.schema";
