@@ -3,7 +3,7 @@
 import { CloudUpload, Eye, Flag, Image as ImageIcon, Loader2, MapPin, Mountain, Ruler, Timer, Trash2, TrashIcon } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import { useUpload } from "@/api/upload/upload.services";
-import { DESCRIPTION_MAX, itemLabel, missingInItem, type ItineraryItem, type TrekType } from "./itinerary.schema";
+import { DESCRIPTION_MAX, isDescriptionTooLong, itemLabel, missingInItem, type ItineraryItem, type TrekType } from "./itinerary.schema";
 
 interface ItineraryItemEditorProps {
     item: ItineraryItem | undefined;
@@ -43,6 +43,8 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
 
     const missing = showMissing ? missingInItem(item, trekType) : [];
     const label = itemLabel(trekType, itemIndex);
+    const tooLong = isDescriptionTooLong(item);
+    const descriptionInvalid = missing.includes("description") || tooLong;
     const timeInvalid = missing.includes("time") || timeOutOfOrder;
 
     const pickPhoto = async (file: File) => {
@@ -211,20 +213,20 @@ export default function ItineraryItemEditor({ item, itemIndex, trekType, showMis
                         <label htmlFor={`description-${item.id}`} className="block text-sm font-bold text-foreground">
                             Detailed Description <span className="text-danger-red">*</span>
                         </label>
-                        <span className={cn("text-xs font-medium", item.description.length >= DESCRIPTION_MAX ? "text-red-500" : "text-slate-400")}>
+                        <span className={cn("text-xs font-medium", tooLong ? "text-red-500" : "text-slate-400")}>
                             {item.description.length} / {DESCRIPTION_MAX} characters
                         </span>
                     </div>
                     <textarea
                         id={`description-${item.id}`}
-                        aria-invalid={missing.includes("description")}
+                        aria-invalid={descriptionInvalid}
                         rows={5}
                         maxLength={DESCRIPTION_MAX}
                         value={item.description}
                         onChange={(e) => onUpdate(item.id, { description: e.target.value })}
                         className={cn(
                             "w-full resize-none rounded-2xl border bg-surface focus:bg-white px-5 py-3 text-base leading-relaxed text-slate-600 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20",
-                            missing.includes("description") ? "border-danger-red" : "border-slate-200",
+                            descriptionInvalid ? "border-danger-red" : "border-slate-200",
                         )}
                     />
                 </div>

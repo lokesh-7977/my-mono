@@ -48,6 +48,9 @@ export const newItineraryItem = (): ItineraryItem => ({
     image: null,
 });
 
+/** A route's template text can be longer than the limit; typing can't. */
+export const isDescriptionTooLong = (item: ItineraryItem) => item.description.length > DESCRIPTION_MAX;
+
 const positive = (value: string) => Number(value) > 0;
 
 /** What an item still needs before it can be saved (the API requires distance and altitude on every day today). */
@@ -56,6 +59,7 @@ export function missingInItem(item: ItineraryItem, type: TrekType = "multi"): st
     if (type === "single" && !item.time) missing.push("time");
     if (!item.title.trim()) missing.push("title");
     if (!item.description.trim()) missing.push("description");
+    else if (isDescriptionTooLong(item)) missing.push(`a shorter description (up to ${DESCRIPTION_MAX} characters)`);
     if (!item.image) missing.push("photo");
     if (!positive(item.distanceKm)) missing.push("distance");
     if (!positive(item.altitudeFt)) missing.push("altitude");
