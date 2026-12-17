@@ -1,6 +1,6 @@
 # Create package (vendor wizard) — backend checklist
 
-**Status:** Open. Start with §9 (updating a saved itinerary). Also left: the publish list (§10), API clean-up (§11), the intro (§12) and two decisions (§4, §6); the rest shipped on 2026-12-11 (see [`../done/package/package-create-checklist.md`](../done/package/package-create-checklist.md)).
+**Status:** Open. Start with §9 (updating a saved itinerary) and §13 (who can join, and child prices). Also left: the publish list (§10), API clean-up (§11), the intro (§12) and two decisions (§4, §6); the rest shipped on 2026-12-11 (see [`../done/package/package-create-checklist.md`](../done/package/package-create-checklist.md)).
 
 **Audience:** Backend team and product.
 
@@ -47,3 +47,31 @@ Product decision (2026-12-16): the package intro is **not** prefilled from the m
 
 - [ ] `POST /api/package` stops copying the trek's `description` into the new draft (`createPackage` in `repositories/package.repository.ts`). Leave it `null`. Name, place, distance, difficulty and duration are still copied. Until then the vendor portal clears it with an extra `PATCH /{id}/basics`, which can then be removed.
 - [ ] Refuse to publish without a description, and include it in the list of what is missing (§10). Today a package with an empty intro can go live.
+
+## 13. Who can join, and child prices (high priority)
+
+**Product context:** [`package-creation.md`](../../context/package/package-creation.md) §4.
+
+The Pricing step asks who can join, the child ages and what children pay. The form is built, but the API has no fields for it, so the portal tells vendors those choices aren't saved. The website can't offer children either.
+
+**On the package**
+
+- [ ] `participants`: `ADULTS_ONLY` | `ADULTS_AND_CHILDREN` | `ALL_AGES`, default `ADULTS_ONLY`.
+- [ ] `minChildAge` and `maxChildAge`: whole numbers 1 to 18, both included, minimum not above maximum; or `null`. Both required to publish with `ADULTS_AND_CHILDREN`; stored as `null` with the other two. Anyone older than the maximum is an adult.
+- [ ] `defaultAdultPrice` and `defaultChildPrice` in rupees, next to `defaultPrice`. As on a departure: either `defaultPrice`, or both of the others. **A child price of `0` is allowed and means children are free.** Refuse child prices with `ADULTS_ONLY`.
+- [ ] `PATCH /{id}/inclusions` accepts all five (`null` clears a price or an age) and returns them; `GET /{id}` returns them too. **Use these names:** the portal starts saving them, and drops its notice, as soon as `GET /{id}` returns `participants`.
+- [ ] Existing packages: `ADULTS_ONLY`, except those with a departure that has a child price. List those for staff, as their child ages are unknown.
+
+**On departures**
+
+- [ ] Accept `childPrice: 0` in `POST /{id}/schedules` and `PATCH /{id}/schedules/{scheduleId}`. Prices must be above 0 today. `adultPrice` still must.
+- [ ] `POST /{id}/schedules` without prices starts from the package's adult and child prices when it has them, as it does from `defaultPrice`.
+
+**On the website and bookings**
+
+- [ ] `GET /package/public/{id}` returns `participants`, `minChildAge` and `maxChildAge`.
+- [ ] `POST /api/booking` refuses `childCount` above 0 on an `ADULTS_ONLY` package (400). It accepts any number of children today.
+- [ ] Finding child-friendly treks (a filter and a badge) builds on these fields: [`all-packages-listing-checklist.md`](./all-packages-listing-checklist.md) §2.
+- [ ] Booking each child's age: waits for a product decision. With ages, the API can check the ages itself; without them, the trekker only confirms it.
+
+**Done when** a vendor can set a trek to children from 5 to 12 with their own price, the form shows it again on the next visit, new departures start from both prices, and a child can't be booked on an adults-only trek.
