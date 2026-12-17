@@ -9,7 +9,7 @@ import { inclusionsFromDraft, inclusionsSaved, toInclusionsInput, type Inclusion
 import type { SubmitIntent } from "../use-draft-form";
 import type { DraftStepProps } from "./step-props";
 
-/** Inclusions & requirements: PATCHes /inclusions only when something changed. Save Draft (top bar) saves and stays. */
+/** Highlights & inclusions: PATCHes /inclusions only when something changed. Save Draft (top bar) saves and stays. */
 export default function InclusionsStep({ formId, draftId, onNext, onBack }: DraftStepProps) {
     const draft = usePackageDraft(draftId);
     const save = useUpdatePackageInclusions(draftId);
@@ -27,8 +27,8 @@ export default function InclusionsStep({ formId, draftId, onNext, onBack }: Draf
     return (
         <div className="w-full pb-24">
             <div className="mb-8">
-                <h1 className="mb-2 font-bricolage-grotesque text-3xl font-bold text-foreground">Inclusion &amp; Requirements</h1>
-                <p className="text-muted-foreground">Define what is covered in the package and what trekkers need to prepare.</p>
+                <h1 className="mb-2 font-bricolage-grotesque text-3xl font-bold text-foreground">Highlights &amp; Inclusions</h1>
+                <p className="text-muted-foreground">Show what makes your trek special, what is covered, and what trekkers need to prepare.</p>
             </div>
             <div className="rounded-2xl border border-border/60 bg-white p-8 shadow-sm">
                 <InclusionsForm formId={formId} defaultValues={saved} onSubmit={submit} />

@@ -4,9 +4,17 @@ import { toListItems, toTexts } from "@/components/shared/form-item-list";
 
 export const ITEM_MAX = 200;
 export const FITNESS_MAX = 1000;
+/** The API's limits. */
+export const HIGHLIGHTS_MAX = 6;
+export const HIGHLIGHT_MAX = 160;
 
 /** Save as Draft: nothing is required, but what is typed must be valid. Empty rows are dropped on save, not flagged. */
 export const inclusionsDraftSchema = z.object({
+  /** Optional, also to publish. */
+  highlights: z
+    .array(z.object({ id: z.string(), text: z.string() }))
+    .refine((rows) => rows.every((row) => row.text.trim().length <= HIGHLIGHT_MAX), `Keep each highlight under ${HIGHLIGHT_MAX} characters`)
+    .refine((rows) => toTexts(rows).length <= HIGHLIGHTS_MAX, `Add up to ${HIGHLIGHTS_MAX} highlights`),
   /** One list for both: ✓ included, ✗ excluded (the API keeps them as two lists). */
   inclusions: z
     .array(z.object({ id: z.string(), text: z.string(), status: z.enum(["yes", "no"]) }))
@@ -36,6 +44,7 @@ export function inclusionsFromDraft(draft: PackageDraft | undefined): Inclusions
     ...(draft?.exclusions ?? []).map((item) => ({ id: crypto.randomUUID(), text: item, status: "no" as const })),
   ];
   return {
+    highlights: toListItems(draft?.highlights),
     inclusions: rows.length ? rows : [newInclusionRow()],
     packingList: toListItems(draft?.packingList),
     fitness: draft?.fitnessAndExperienceRequirement ?? "",
@@ -46,6 +55,7 @@ export function inclusionsFromDraft(draft: PackageDraft | undefined): Inclusions
 export function toInclusionsInput(values: InclusionsValues): UpdatePackageInclusionsInput {
   const filled = values.inclusions.filter((row) => row.text.trim());
   return {
+    highlights: toTexts(values.highlights),
     inclusions: filled.filter((row) => row.status === "yes").map((row) => row.text.trim()),
     exclusions: filled.filter((row) => row.status === "no").map((row) => row.text.trim()),
     packingList: toTexts(values.packingList),

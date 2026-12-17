@@ -10,7 +10,7 @@ import FormTextArea from "@/components/shared/form-textarea";
 import FormError from "@/components/shared/form-error";
 import { FormField } from "@/components/shared/form-field";
 import { useDraftForm, type SubmitIntent } from "./use-draft-form";
-import { FITNESS_MAX, ITEM_MAX, inclusionsDraftSchema, inclusionsSchema, newInclusionRow, type InclusionsValues } from "./inclusions.schema";
+import { FITNESS_MAX, HIGHLIGHT_MAX, HIGHLIGHTS_MAX, ITEM_MAX, inclusionsDraftSchema, inclusionsSchema, newInclusionRow, type InclusionsValues } from "./inclusions.schema";
 
 type InclusionItem = InclusionsValues["inclusions"][number];
 
@@ -128,7 +128,7 @@ interface InclusionsFormProps {
     onSubmit: (values: InclusionsValues, intent: SubmitIntent) => void;
 }
 
-/** Inclusions & requirements: what the package covers, what trekkers bring, and the fitness needed. */
+/** Highlights & inclusions: what makes the package special, what it covers, what trekkers bring, and the fitness needed. */
 export default function InclusionsForm({ formId, defaultValues, onSubmit }: InclusionsFormProps) {
     const { control, formProps, setValue, formState: { errors } } = useDraftForm<InclusionsValues>({
         resolver: zodResolver(inclusionsSchema),
@@ -170,6 +170,22 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
             <div className="mb-12">
                 <h2 className="mb-2 font-bricolage-grotesque text-subheading font-bold text-foreground">Package Details</h2>
                 <div className="mb-6 w-full border-b border-border/40" />
+
+                <div className="mb-8">
+                    <FormField control={control} name="highlights">
+                        {(field) => (
+                            <FormItemList
+                                label="Highlights"
+                                description="The best moments of your trek, shown on its page."
+                                placeholder="E.g., Sunrise over the Dhauladhar range"
+                                addLabel="Add a highlight"
+                                maxLength={HIGHLIGHT_MAX}
+                                maxItems={HIGHLIGHTS_MAX}
+                                {...field}
+                            />
+                        )}
+                    </FormField>
+                </div>
 
                 <div className="mb-4 flex items-center justify-between">
                     <div className="flex items-center gap-2">
