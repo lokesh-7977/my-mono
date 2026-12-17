@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Footer } from "@/components/shared/footer";
@@ -18,11 +19,12 @@ interface HostPageProps {
 // Packages, prices and certifications change as the host edits them.
 export const revalidate = 300;
 
-async function loadHost(hostId: string) {
+/** cache(): the page and its metadata share one set of requests. */
+const loadHost = cache(async (hostId: string) => {
     // Without the language list the page still works: it only leaves "Speaks" out.
     const [vendor, languages] = await Promise.all([getVendorPublicProfile(hostId), getLanguages().catch(() => [])]);
     return vendor ? toHostProfile(vendor, languages) : null;
-}
+});
 
 export async function generateMetadata({ params }: HostPageProps): Promise<Metadata> {
     const host = await loadHost((await params).hostId);

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { apiRequest, ApiError } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
 import type { PackageDetail } from "./package.types";
@@ -8,8 +9,9 @@ export { ApiError };
  * Fetches a single published package by id for public display.
  * Safe to call from a Server Component during SSR — returns null instead of
  * throwing on a 404 so the page can call notFound() itself.
+ * cache(): the page and its metadata share one request.
  */
-export async function getPackageById(id: string): Promise<PackageDetail | null> {
+export const getPackageById = cache(async (id: string): Promise<PackageDetail | null> => {
   try {
     return await apiRequest<PackageDetail>({
       url: packageEndpoints.byId(id).endpoint,
@@ -21,7 +23,7 @@ export async function getPackageById(id: string): Promise<PackageDetail | null> 
 
     throw error;
   }
-}
+});
 
 /** Login is optional: with an access token the enquiry is linked to the user. */
 export async function submitPackageEnquiry(

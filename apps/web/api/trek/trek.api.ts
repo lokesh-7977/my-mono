@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { apiRequest, ApiError } from "../service/api-handler";
 import { trekEndpoints } from "./trek.endpoints";
 import type { Trek, TrekWeather } from "./trek.types";
@@ -8,8 +9,9 @@ export { ApiError };
  * Fetches a single master trek by slug for public display.
  * Safe to call from a Server Component during SSR — returns null instead of
  * throwing on a 404 so the page can call notFound() itself.
+ * cache(): the page and its metadata share one request.
  */
-export async function getTrekBySlug(slug: string): Promise<Trek | null> {
+export const getTrekBySlug = cache(async (slug: string): Promise<Trek | null> => {
   try {
     return await apiRequest<Trek>({
       url: trekEndpoints.bySlug(slug).endpoint,
@@ -21,7 +23,7 @@ export async function getTrekBySlug(slug: string): Promise<Trek | null> {
 
     throw error;
   }
-}
+});
 
 export async function getTrekWeather(slug: string) {
  return apiRequest<TrekWeather>({ url: trekEndpoints.weather(slug).endpoint });

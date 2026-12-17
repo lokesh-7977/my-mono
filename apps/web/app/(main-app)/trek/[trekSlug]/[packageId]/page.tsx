@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Footer } from "@/components/shared/footer";
 import { Metadata } from "next";
@@ -16,7 +17,7 @@ import { getPackageById } from "@/api/package/package.api";
 import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { PackageProvider } from "@/components/trek/package-details/package-provider";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
-import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
+import { FeaturedTreks, FeaturedTreksSkeleton } from "@/components/trek/trek-details/featured-treks";
 import { childPolicyOf } from "@/lib/child-policy";
 import { isQualification } from "@/lib/qualifications";
 
@@ -69,7 +70,8 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
         : null;
 
     return (
-        <div className="bg-white min-h-screen">            <main>
+        <div className="bg-white min-h-screen">
+            <main>
                 <Breadcrumb
                     items={[
                         { label: "Treks", href: "/treks" },
@@ -138,7 +140,9 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                 />
                 <Divider />
                 <NearbyPlaces places={toNearbyPlaces(pkg.nearbyLocations)} />
-                <FeaturedTreks />
+                <Suspense fallback={<FeaturedTreksSkeleton />}>
+                    <FeaturedTreks />
+                </Suspense>
             </main>
             <Footer />
         </div>
