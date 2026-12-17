@@ -60,7 +60,7 @@ A master trek's routes are a **rough estimate**, averaged from what many profess
 
 - It tells trekkers whether a trek is **child friendly**: the website offers children only where the vendor allows them.
 - A **child** is anyone within those ages, both included; anyone older is an adult. With "all ages", a child is up to 18. The default is adults only, so no trek is open to children by accident.
-- Children always come with an adult: a booking needs at least one. So the form doesn't ask.
+- Children always come with an adult: a booking needs at least one. So the form doesn't ask. The trekker confirms, when adding the first child, that they are the children's legal guardian, will be with them, and that they meet the ages.
 - The **prices and the group size are estimates** that **prefill each new departure**. Every departure still has its own, so a vendor can often just pick dates, save and publish. They can stay empty, unless children pay differently.
 
 The API stores only one price and the group size today; the rest waits for [`package-create-checklist.md`](../../checklists/package/package-create-checklist.md) §13.

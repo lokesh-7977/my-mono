@@ -71,6 +71,8 @@ The Pricing step asks who can join, the child ages and what children pay. The fo
 
 - [ ] `GET /package/public/{id}` returns `participants`, `minChildAge` and `maxChildAge`.
 - [ ] `POST /api/booking` refuses `childCount` above 0 on an `ADULTS_ONLY` package (400). It accepts any number of children today.
+- [ ] `POST /api/booking` takes `guardianConfirmed: true`, required when `childCount` is above 0 (400 without it), and stores it with the time. The booking popup already asks: "I'm the legal guardian of all the children on this booking and will be with them throughout the trek. They meet the vendor's age requirements." Show it to the vendor on the booking.
+- Until `participants` is returned, the website offers children when any open departure has a child price (`apps/web/lib/child-policy.ts`), and shows no ages.
 - [ ] Finding child-friendly treks (a filter and a badge) builds on these fields: [`all-packages-listing-checklist.md`](./all-packages-listing-checklist.md) §2.
 - [ ] Booking each child's age: waits for a product decision. With ages, the API can check the ages itself; without them, the trekker only confirms it.
 
