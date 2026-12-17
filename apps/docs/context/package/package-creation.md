@@ -46,11 +46,24 @@ A master trek's routes are a **rough estimate**, averaged from what many profess
 - **Single-day treks:** the trek's duration is in **hours**, and the items are **timed stops** through the day (06:00 start, 09:30 summit, 12:00 lunch…), not "Day 01, Day 02".
 - One photo per item. Distance and altitude are numbers. Start and end location are optional.
 
-## 4. Highlights, price and group size
+## 4. Highlights, who can join, and prices
 
 **Highlights** (in the Inclusions step) are optional: up to 6 short lines (160 characters each) on what makes this package special. They show on the package's page, and the section is hidden when there are none. They are the vendor's own, separate from the master trek's highlights.
 
-**Pricing** is the last step (added 2026-12-17), and nothing in it is required to publish. The vendor sets an **estimated price per trekker** and an **approximate group size** for the package. They are not binding: every departure (schedule) has its own price and seats. They **prefill each new departure**, so a vendor can often just pick dates, save and publish.
+**Pricing** is the last step (decided 2026-12-17). It has three parts:
+
+| Part | Choices |
+|---|---|
+| **Guest eligibility** | Adults only, adults and children, or all ages |
+| **Child requirements** | The minimum and maximum child age, asked for "adults and children" only. They start at 5 and 18. |
+| **Pricing** | The same price for everyone, different prices for adults and children, or children join for free. Adults only has one price. |
+
+- It tells trekkers whether a trek is **child friendly**: the website offers children only where the vendor allows them.
+- A **child** is anyone within those ages, both included; anyone older is an adult. With "all ages", a child is up to 18. The default is adults only, so no trek is open to children by accident.
+- Children always come with an adult: a booking needs at least one. So the form doesn't ask.
+- The **prices and the group size are estimates** that **prefill each new departure**. Every departure still has its own, so a vendor can often just pick dates, save and publish. They can stay empty, unless children pay differently.
+
+The API stores only one price and the group size today; the rest waits for [`package-create-checklist.md`](../../checklists/package/package-create-checklist.md) §13.
 
 ## 5. Who owns the package
 

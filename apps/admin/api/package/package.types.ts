@@ -13,6 +13,9 @@ export type PackageCreationContext =
   | { type: "INDIVIDUAL"; teamId: null; name: string | null; logoUrl: string | null; vendorType: string; maxDifficulty: Difficulty }
   | { type: "TEAM"; teamId: string; name: string; logoUrl: string | null; highestVendorType: string; maxDifficulty: Difficulty };
 
+/** Who can join a package. ADULTS_AND_CHILDREN has a minimum and maximum child age. */
+export type Participants = "ADULTS_ONLY" | "ADULTS_AND_CHILDREN" | "ALL_AGES";
+
 /** Body of PATCH /api/package/{id}/basics (any subset). */
 export interface UpdatePackageBasicsInput {
   title?: string;
@@ -56,6 +59,14 @@ export interface PackageDraft {
   /** Estimates that prefill each departure: rupees per trekker, and trekkers. */
   defaultPrice: number | null;
   defaultGroupSize: number | null;
+  /** The next five aren't in the API yet (package-create-checklist.md §13), so they are missing for now. */
+  participants?: Participants;
+  /** Years, both included. */
+  minChildAge?: number | null;
+  maxChildAge?: number | null;
+  /** Instead of defaultPrice when children pay differently; a child price of 0 is free. */
+  defaultAdultPrice?: number | null;
+  defaultChildPrice?: number | null;
   /** The route the itinerary started from; null when the vendor made their own. */
   routeId: string | null;
   itineraryType: ItineraryType;
@@ -104,6 +115,13 @@ export interface UpdatePackageInclusionsInput {
   /** null clears them. */
   defaultPrice?: number | null;
   defaultGroupSize?: number | null;
+  /** Not in the API yet (package-create-checklist.md §13). */
+  participants?: Participants;
+  /** Years, both included. */
+  minChildAge?: number | null;
+  maxChildAge?: number | null;
+  defaultAdultPrice?: number | null;
+  defaultChildPrice?: number | null;
 }
 
 /** One of the master trek's routes (GET /api/package/{id}/routes): a template the vendor can start from. */
