@@ -9,6 +9,7 @@ import AvailabilitySidebar from "./availability-sidebar";
 import CalendarSchedular from "./calendar-scheduler";
 import { EditHeader } from "./edit-header";
 import { ScheduleProvider } from "./schedule-context";
+import { childPricingOf } from "./schedule-utils";
 
 const asText = (value: number | null) => (value !== null ? String(value) : "");
 
@@ -33,7 +34,8 @@ export default function ScheduleEditor({ packageId }: { packageId: string }) {
 
     return (
         <ScheduleProvider
-            basePrice={asText(pkg.data.defaultPrice)}
+            basePrice={asText(pkg.data.defaultAdultPrice ?? pkg.data.defaultPrice)}
+            childPricing={childPricingOf(pkg.data, departures.data)}
             baseMaxGroupSize={asText(pkg.data.defaultGroupSize)}
             departures={departures.data}
             pendingByDeparture={insights.data?.pendingByDeparture}

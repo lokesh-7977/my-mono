@@ -49,6 +49,13 @@ Vendors plan in bulk: 30 dates for a season, then 20 more. Working one date at a
 
 - One price per person, or separate adult and child prices. If a departure has both, bookings are charged the single price. Saving a price clears the other kind.
 - A new price applies to **new bookings only**.
+- **Child prices on the calendar** (2026-12-17) follow the package's Pricing step ([`package-creation.md`](./package-creation.md) §4):
+  - **How children pay is decided once, for the trek.** The calendar shows amounts, it doesn't ask again.
+  - Different prices: every new date shows an adult and a child price, filled in from the trek.
+  - Children join for free: the adult price, with a note.
+  - Adults only, or one price for everyone: one price, nothing about children.
+  - A **"Children pay the same price"** box, unticked by default, makes a single date an exception with one price. Dates saved with one price show it ticked.
+  - **For now** the API doesn't store the Pricing step's choices ([`package-create-checklist.md`](../../checklists/package/package-create-checklist.md) §13), so the saved dates tell: once any of them has a child price, new dates start with the latest one and the box unticked. Before that, new dates have one price and the box ticked; unticking it adds a child price. A free child (0) needs that update too. The calendar follows the Pricing step by itself once the API returns `participants` (`childPricingOf` in `schedule-utils.ts`).
 - Trekkers pay exactly the price entered. No platform fee is added today.
 
 ## 5. Seats and bookings

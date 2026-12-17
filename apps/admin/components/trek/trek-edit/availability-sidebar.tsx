@@ -24,7 +24,7 @@ export default function AvailabilitySidebar() {
     const {
         schedules, expandedId, setExpandedId, updateSchedule, removeSchedule,
         sidebarOpen, setSidebarOpen, checkedIds, setCheckedIds, toggleChecked, removeSchedules, updateSchedules,
-        statusFilter, setStatusFilter, monthFilter, setMonthFilter, focusTrigger
+        statusFilter, setStatusFilter, monthFilter, setMonthFilter, focusTrigger, childPricing
     } = useSchedule();
     const [bulkEditOpen, setBulkEditOpen] = useState(false);
 
@@ -146,6 +146,7 @@ export default function AvailabilitySidebar() {
                 onOpenChange={setBulkEditOpen}
                 selectedCount={checkedIds.length}
                 onSave={handleBulkSave}
+                withChildPrice={childPricing.offered && childPricing.baseChildPrice !== "0"}
             />
             <div className="flex-1 overflow-y-auto p-5 pt-0 space-y-3">
                 {filteredSchedules.length === 0 && (
@@ -188,6 +189,36 @@ export default function AvailabilitySidebar() {
     ) : content;
 }
 
+interface PriceBoxProps {
+    ref?: React.Ref<HTMLInputElement>;
+    label: string;
+    /** The date, for screen readers. */
+    describedAs: string;
+    value: string;
+    onChange: (value: string) => void;
+}
+
+function PriceBox({ ref, label, describedAs, value, onChange }: PriceBoxProps) {
+    return (
+        <div>
+            <span className="block text-xs font-bold text-foreground mb-1.5">{label}</span>
+            <div className="relative">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
+                <input
+                    ref={ref}
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`${label} on ${describedAs}`}
+                    className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-primary bg-surface focus:bg-white"
+                    placeholder="0"
+                    value={value}
+                    onChange={(e) => isPriceText(e.target.value) && onChange(e.target.value)}
+                />
+            </div>
+        </div>
+    );
+}
+
 type ScheduleCardProps = {
     schedule: Schedule;
     isExpanded: boolean;
@@ -204,6 +235,8 @@ type ScheduleCardProps = {
 function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleCheck, onExpand, onCollapse, onUpdate, onRemove, formatDate }: ScheduleCardProps) {
     const priceInputRef = useRef<HTMLInputElement>(null);
     const cardRef = useRef<HTMLDivElement>(null);
+    const { childPricing } = useSchedule();
+    const childrenFree = childPricing.baseChildPrice === "0" && schedule.childPrice === "0";
     const isCancelled = schedule.status === 'cancelled';
     const groupSizeLocked = schedule.departure !== undefined && !CAN_CHANGE_GROUP_SIZE;
     // Focus price input when card expands
@@ -285,23 +318,30 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
             {isExpanded && !isCancelled && (
                 <div className="mt-4 space-y-4" onClick={(e) => e.stopPropagation()}>
                     <div>
-                        <label className="block text-xs font-bold text-foreground mb-1.5">Price (Per Person)</label>
-                        {schedule.splitPrice ? (
-                            <p className="text-sm text-slate-600">{schedule.splitPrice}. Change adult and child prices on the trek&apos;s page.</p>
+                        <PriceBox
+                            ref={priceInputRef}
+                            label={schedule.split ? "Adult Price" : "Price (Per Person)"}
+                            describedAs={formatDate(schedule.date)}
+                            value={schedule.price}
+                            onChange={(price) => onUpdate({ price })}
+                        />
+                        {schedule.split && (childrenFree ? (
+                            <p className="mt-3 text-xs font-medium text-slate-600">Children join for free.</p>
                         ) : (
-                            <div className="relative">
-                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
-                                <input
-                                    ref={priceInputRef}
-                                    type="text"
-                                    inputMode="decimal"
-                                    aria-label={`Price per person on ${formatDate(schedule.date)}`}
-                                    className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-primary bg-surface focus:bg-white"
-                                    placeholder="0"
-                                    value={schedule.price}
-                                    onChange={(e) => isPriceText(e.target.value) && onUpdate({ price: e.target.value })}
-                                />
+                            <div className="mt-3">
+                                <PriceBox label="Child Price" describedAs={formatDate(schedule.date)} value={schedule.childPrice} onChange={(childPrice) => onUpdate({ childPrice })} />
                             </div>
+                        ))}
+                        {/* How children pay is the trek's choice (Pricing step); this makes one date an exception. */}
+                        {(childPricing.offered || schedule.split) && (
+                            <label className="mt-3 flex w-fit cursor-pointer items-center gap-2 text-xs font-medium text-slate-600">
+                                <Checkbox
+                                    checked={!schedule.split}
+                                    onCheckedChange={(same) => onUpdate({ split: same !== true, childPrice: schedule.childPrice || childPricing.baseChildPrice })}
+                                    className="w-4 h-4 border-gray-400 rounded data-[state=checked]:bg-primary data-[state=checked]:text-white"
+                                />
+                                Children pay the same price
+                            </label>
                         )}
                     </div>
 

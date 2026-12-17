@@ -175,8 +175,8 @@ const CustomDayButton = (props: CustomDayButtonProps) => {
                             <span className="mx-auto text-center px-3 py-0.5 rounded-md border bg-slate-300/80 text-foreground/50">CANCELLED</span>
                         </span>
                         : <span className="text-left w-full">
-                            {schedule.splitPrice && <><span className={cn("text-sm", priceColor)}>{schedule.splitPrice}</span><br /></>}
                             {schedule.price && <><span className={cn("text-sm", priceColor)}>₹ {schedule.price}/-</span><br /></>}
+                            {schedule.split && schedule.childPrice && <><span className={cn("text-xs", priceColor)}>Child: {Number(schedule.childPrice) > 0 ? `₹ ${schedule.childPrice}/-` : "free"}</span><br /></>}
                             {schedule.maxGroupSize && <span className={cn("text-sm", status && status !== STATUS.new.value ? "text-foreground/50" : "text-white/60")}>{schedule.maxGroupSize} spots</span>}
                             {!schedule.price && !schedule.maxGroupSize && <span className="text-sm opacity-60">No details</span>}
                         </span>

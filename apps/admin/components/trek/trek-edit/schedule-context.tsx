@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { toast } from "sonner";
 import type { Departure } from "@/api/package/package.types";
 import { getDateFromToday, getDateId } from "@/lib/dates";
-import { applyEdit, scheduleFromDeparture, type Schedule, type ScheduleUpdates } from "./schedule-utils";
+import { applyEdit, scheduleFromDeparture, type ChildPricing, type Schedule, type ScheduleUpdates } from "./schedule-utils";
 
 type ScheduleContextType = {
     selectedDays: Date[];
@@ -30,6 +30,7 @@ type ScheduleContextType = {
     cancelDeparture: (departure: Departure) => void;
     /** Unpaid bookings per departure id; undefined while unknown, which blocks cancelling. */
     pendingByDeparture: Record<string, number> | undefined;
+    childPricing: ChildPricing;
     tomorrow: Date;
     yearFromTomorrow: Date;
 };
@@ -47,6 +48,7 @@ type ScheduleProviderProps = {
     /** The package's estimates, to prefill new dates. */
     basePrice: string;
     baseMaxGroupSize: string;
+    childPricing: ChildPricing;
     /** Saved departures, from the API. */
     departures: Departure[];
     pendingByDeparture: Record<string, number> | undefined;
@@ -58,7 +60,7 @@ type ScheduleProviderProps = {
  * prices and group sizes). Only the unsaved part is state, so a save or a cancellation shows as soon as the departures
  * are loaded again: a new date gives way to the saved one, and a value equal to the saved one is no edit.
  */
-export function ScheduleProvider({ children, basePrice, baseMaxGroupSize, departures, pendingByDeparture, onCancelDeparture }: ScheduleProviderProps) {
+export function ScheduleProvider({ children, basePrice, baseMaxGroupSize, childPricing, departures, pendingByDeparture, onCancelDeparture }: ScheduleProviderProps) {
     const tomorrow = useMemo(() => getDateFromToday(1), []);
     const yearFromTomorrow = useMemo(() => getDateFromToday(365), []);
 
@@ -99,20 +101,22 @@ export function ScheduleProvider({ children, basePrice, baseMaxGroupSize, depart
         setAdded((prev) => {
             const kept = prev.filter((schedule) => picked.has(getDateId(schedule.date)));
             const known = new Set([...saved.keys(), ...kept.map((schedule) => getDateId(schedule.date))]);
-            const fresh = [...picked].filter(([id]) => !known.has(id)).map(([, date]) => ({ date, price: basePrice, maxGroupSize: baseMaxGroupSize }));
+            const fresh = [...picked].filter(([id]) => !known.has(id)).map(([, date]) => ({
+                date,
+                price: basePrice,
+                split: childPricing.byDefault,
+                childPrice: childPricing.baseChildPrice,
+                maxGroupSize: baseMaxGroupSize,
+            }));
             return [...kept, ...fresh];
         });
         setExpandedId("");
     };
 
-    const updateSchedules = (dateIds: string[], { price, maxGroupSize }: ScheduleUpdates) => {
+    const updateSchedules = (dateIds: string[], updates: ScheduleUpdates) => {
         const ids = new Set(dateIds);
-        setAdded((prev) => prev.map((schedule) => (ids.has(getDateId(schedule.date)) ? { ...schedule, price: price ?? schedule.price, maxGroupSize: maxGroupSize ?? schedule.maxGroupSize } : schedule)));
-        setEdits((prev) => {
-            const next = { ...prev };
-            for (const id of dateIds.filter((dateId) => saved.has(dateId))) next[id] = { price: price ?? prev[id]?.price, maxGroupSize: maxGroupSize ?? prev[id]?.maxGroupSize };
-            return next;
-        });
+        setAdded((prev) => prev.map((schedule) => (ids.has(getDateId(schedule.date)) ? { ...schedule, ...updates } : schedule)));
+        setEdits((prev) => ({ ...prev, ...Object.fromEntries(dateIds.filter((id) => saved.has(id)).map((id) => [id, { ...prev[id], ...updates }])) }));
     };
 
     const removeSchedules = (dateIds: string[]) => {
@@ -148,6 +152,7 @@ export function ScheduleProvider({ children, basePrice, baseMaxGroupSize, depart
             toggleChecked,
             cancelDeparture: onCancelDeparture,
             pendingByDeparture,
+            childPricing,
             tomorrow,
             yearFromTomorrow,
         }}>

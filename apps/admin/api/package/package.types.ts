@@ -202,11 +202,13 @@ export interface Departure {
 /** Body of PATCH /api/package/{id}/schedules/{scheduleId}. A new group size moves the seats left by the same amount; it can't go below the booked seats. */
 export type DepartureUpdate = Partial<Pick<Departure, "price" | "adultPrice" | "childPrice" | "maxParticipants">>;
 
-/** Body of POST /api/package/{id}/schedules. */
+/** Body of POST /api/package/{id}/schedules: one price, or an adult and a child price. */
 export interface NewDeparture {
   startDate: string;
   endDate: string;
-  price: number;
+  price?: number;
+  adultPrice?: number;
+  childPrice?: number;
   maxParticipants: number;
 }
 

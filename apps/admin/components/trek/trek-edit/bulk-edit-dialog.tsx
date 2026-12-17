@@ -18,15 +18,20 @@ type BulkEditDialogProps = {
     onOpenChange: (open: boolean) => void;
     selectedCount: number;
     onSave: (updates: ScheduleUpdates) => void;
+    /** Also offer a child price. */
+    withChildPrice: boolean;
 };
 
-export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSave }: BulkEditDialogProps) {
+export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSave, withChildPrice }: BulkEditDialogProps) {
     const [price, setPrice] = useState("");
+    const [childPrice, setChildPrice] = useState("");
     const [maxSize, setMaxSize] = useState("");
 
     const handleSave = () => {
         const updates: ScheduleUpdates = {};
         if (price) updates.price = price;
+        // A child price also turns the choice on for dates that had one price.
+        if (childPrice) Object.assign(updates, { split: true, childPrice });
         if (maxSize) updates.maxGroupSize = maxSize;
 
         if (Object.keys(updates).length > 0) {
@@ -35,6 +40,7 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
 
         // Reset state and close
         setPrice("");
+        setChildPrice("");
         setMaxSize("");
         onOpenChange(false);
     };
@@ -43,6 +49,7 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
         if (!isOpen) {
             // Reset state when closing via cancel/overlay click
             setPrice("");
+            setChildPrice("");
             setMaxSize("");
         }
         onOpenChange(isOpen);
@@ -59,7 +66,7 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
                     <div className="grid gap-2">
-                        <label className="text-sm font-bold text-foreground">Price (Per Person)</label>
+                        <label className="text-sm font-bold text-foreground">{withChildPrice ? "Price (Per Person, or Per Adult)" : "Price (Per Person)"}</label>
                         <div className="relative">
                             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
                             <input
@@ -71,6 +78,24 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
                             />
                         </div>
                     </div>
+                    {withChildPrice && (
+                        <div className="grid gap-2">
+                            <label htmlFor="bulk-child-price" className="text-sm font-bold text-foreground">Child Price</label>
+                            <div className="relative">
+                                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
+                                <input
+                                    id="bulk-child-price"
+                                    type="text"
+                                    inputMode="decimal"
+                                    className="w-full border border-border rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:border-primary bg-slate-50/30"
+                                    placeholder="Leave blank to keep existing"
+                                    value={childPrice}
+                                    onChange={(e) => isPriceText(e.target.value) && setChildPrice(e.target.value)}
+                                />
+                            </div>
+                            <p className="text-xs text-slate-500">Only if children pay a different price on these dates.</p>
+                        </div>
+                    )}
                     <div className="grid gap-2">
                         <label className="text-sm font-bold text-foreground">Group Size (Max. Participants)</label>
                         <div className="relative">
