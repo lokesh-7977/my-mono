@@ -25,6 +25,8 @@ export interface CalendarSchedule {
     price: string;
     /** Fits under a day: "₹999", "₹1.21L"; null when the price is on request. */
     shortPrice: string | null;
+    /** Has seats for everyone going. */
+    bookable: boolean;
     limited: boolean;
     status: string;
 }
@@ -52,18 +54,19 @@ function ScheduleDayButton({ className, ...props }: ComponentProps<typeof DayBut
         <DayButton
             {...props}
             // The exact price, as the one shown may be shortened.
-            title={schedule?.price}
+            title={schedule && (schedule.bookable ? schedule.price : schedule.status)}
             aria-label={schedule ? [schedule.date, schedule.price, schedule.status].join(", ") : props["aria-label"]}
             className={cn(
                 className,
                 "relative flex h-13! w-full! flex-col items-center justify-center gap-0.5 rounded-lg! border! text-sm font-semibold transition-colors",
                 !schedule && "border-transparent! font-normal text-zinc-400!",
-                schedule && !selected && "cursor-pointer border-zinc-200! text-slate-800! hover:border-primary! hover:bg-primary/5!",
-                schedule && selected && "cursor-pointer border-primary! bg-primary! text-white!",
+                schedule && !schedule.bookable && "border-zinc-100! bg-zinc-50! text-zinc-400!",
+                schedule?.bookable && !selected && "cursor-pointer border-zinc-200! text-slate-800! hover:border-primary! hover:bg-primary/5!",
+                schedule?.bookable && selected && "cursor-pointer border-primary! bg-primary! text-white!",
             )}
         >
             <span className="leading-none">{props.day.date.getDate()}</span>
-            {schedule?.shortPrice && <span className={cn("text-[9px] font-bold leading-none tracking-tight sm:text-micro", selected ? "text-white" : "text-[#f97316]")}>{schedule.shortPrice}</span>}
+            {schedule?.shortPrice && <span className={cn("text-[9px] font-bold leading-none tracking-tight sm:text-micro", !schedule.bookable ? "text-zinc-400" : selected ? "text-white" : "text-[#f97316]")}>{schedule.shortPrice}</span>}
             {schedule?.limited && <span aria-hidden className={cn("absolute right-1 top-1 size-1.5 rounded-full", selected ? "bg-white" : "bg-red-400")} />}
         </DayButton>
     );
@@ -79,8 +82,11 @@ export function ScheduleCalendarDialog({ schedules, selectedId, onSelect, openOn
     const [open, setOpen] = useState(false);
     const [monthCount, setMonthCount] = useState(MONTHS_PER_PAGE);
     const scrollRef = useRef<HTMLDivElement>(null);
-    // The earliest departure wins if a day has several; the list shows them all.
-    const byDay = useMemo(() => new Map([...schedules].reverse().map((schedule) => [dayKey(schedule.day), schedule])), [schedules]);
+    // If a day has several departures, the earliest one with enough seats wins; the list shows them all.
+    const byDay = useMemo(
+        () => new Map([...schedules].reverse().sort((a, b) => Number(a.bookable) - Number(b.bookable)).map((schedule) => [dayKey(schedule.day), schedule])),
+        [schedules],
+    );
 
     const firstDay = schedules[0]!.day;
     const totalMonths = monthsBetween(firstDay, schedules.at(-1)!.day) + 1;
@@ -135,11 +141,11 @@ export function ScheduleCalendarDialog({ schedules, selectedId, onSelect, openOn
                             selected={schedules.find((schedule) => schedule.id === selectedId)?.day}
                             onSelect={(_, day) => {
                                 const schedule = byDay.get(dayKey(day));
-                                if (!schedule) return;
+                                if (!schedule?.bookable) return;
                                 onSelect(schedule.id);
                                 setOpen(false);
                             }}
-                            disabled={(day) => !byDay.has(dayKey(day))}
+                            disabled={(day) => !byDay.get(dayKey(day))?.bookable}
                             month={firstDay}
                             numberOfMonths={Math.min(monthCount, totalMonths)}
                             hideNavigation

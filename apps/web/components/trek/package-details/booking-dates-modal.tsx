@@ -9,10 +9,11 @@ import {
     DialogDescription
 } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
-import { Check, Edit2, ArrowRight } from "lucide-react";
+import { Check, ArrowRight } from "lucide-react";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { cn } from "@repo/ui/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
+import { Counter } from "@/components/shared/counter";
 import { formatPrice, formatShortPrice } from "@/lib/format-price";
 import type { PackageSchedule } from "@/api/package/package.types";
 import { SCHEDULE_POPUP_WIDTH, ScheduleCalendarDialog, type CalendarSchedule } from "./schedule-calendar-dialog";
@@ -20,9 +21,16 @@ import { SCHEDULE_POPUP_WIDTH, ScheduleCalendarDialog, type CalendarSchedule } f
 const TIME_ZONE = "Asia/Kolkata";
 const LIMITED_SEATS_THRESHOLD = 5;
 
+/** Who is going; bookings need both numbers. Children are to be added in a popup of their own, so it is 0 until then. */
+interface Trekkers {
+    adults: number;
+    children: number;
+}
+
 interface ScheduleOption extends CalendarSchedule {
     monthYear: string;
-    amount: number | null;
+    /** For everyone going; null when the price is on request. */
+    total: number | null;
     currency: string;
     type: string;
     statusColor: string;
@@ -59,23 +67,38 @@ function formatMonthYear(iso: string): string {
     }).format(new Date(iso));
 }
 
-function toOption(schedule: PackageSchedule): ScheduleOption {
-    const amount = schedule.adultPrice ?? schedule.price;
-    const limited = schedule.availableSeats <= LIMITED_SEATS_THRESHOLD;
+/** Priced as bookings are: the single price for everyone if there is one, else adult and child prices. */
+function priceOf({ price, adultPrice, childPrice, currency }: PackageSchedule, { adults, children }: Trekkers) {
+    if (price !== null) return { perPerson: price, total: price * (adults + children), text: `${formatPrice(price, currency)}/- person` };
+    if (adultPrice === null || childPrice === null) return { perPerson: null, total: null, text: "Price on request" };
+    return {
+        perPerson: adultPrice,
+        total: adultPrice * adults + childPrice * children,
+        text: `${formatPrice(adultPrice, currency)}/- adult • ${formatPrice(childPrice, currency)}/- child`,
+    };
+}
+
+/** A departure with too few seats for the group stays in the list, but can't be picked. */
+function statusOf(seats: number, trekkers: number) {
+    if (seats < trekkers) return { bookable: false, limited: false, status: `Only ${seats} ${seats === 1 ? "seat" : "seats"} left`, statusColor: "text-zinc-400" };
+    if (seats <= LIMITED_SEATS_THRESHOLD) return { bookable: true, limited: true, status: "Limited seats left", statusColor: "text-red-400" };
+    return { bookable: true, limited: false, status: "Available", statusColor: "text-emerald-500" };
+}
+
+function toOption(schedule: PackageSchedule, trekkers: Trekkers): ScheduleOption {
+    const { perPerson, total, text } = priceOf(schedule, trekkers);
 
     return {
         id: schedule.id,
         monthYear: formatMonthYear(schedule.startDate),
         day: calendarDay(schedule.startDate),
         date: formatDate(schedule.startDate),
-        shortPrice: amount !== null ? formatShortPrice(amount, schedule.currency) : null,
-        limited,
-        amount,
+        shortPrice: perPerson !== null ? formatShortPrice(perPerson, schedule.currency) : null,
+        total,
         currency: schedule.currency,
-        price: amount !== null ? `${formatPrice(amount, schedule.currency)}/- person` : "Price on request",
+        price: text,
         type: "Group Pricing",
-        status: limited ? "Limited seats left" : "Available",
-        statusColor: limited ? "text-red-400" : "text-emerald-500",
+        ...statusOf(schedule.availableSeats, trekkers.adults + trekkers.children),
     };
 }
 
@@ -100,12 +123,18 @@ interface BookingDatesModalProps {
 
 export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
     const [isOpen, setIsOpen] = useState(false);
+    const [trekkers, setTrekkers] = useState<Trekkers>({ adults: 1, children: 0 });
+    const trekkerCount = trekkers.adults + trekkers.children;
+    // No departure can take more than this.
+    const maxTrekkers = Math.max(...schedules.map((schedule) => schedule.availableSeats));
     const options = useMemo(
-        () => [...schedules].sort((a, b) => a.startDate.localeCompare(b.startDate)).map(toOption),
-        [schedules],
+        () => [...schedules].sort((a, b) => a.startDate.localeCompare(b.startDate)).map((schedule) => toOption(schedule, trekkers)),
+        [schedules, trekkers],
     );
     const [selectedId, setSelectedId] = useState<string | null>(options[0]?.id ?? null);
-    const selected = options.find((option) => option.id === selectedId) ?? null;
+    const picked = options.find((option) => option.id === selectedId) ?? null;
+    // The picked date comes back if the group gets small enough for it again.
+    const selected = picked?.bookable ? picked : null;
     const [isScrolled, setIsScrolled] = useState(false);
     const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -167,19 +196,14 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
 
                 {/* Fixed Trekkers Info */}
                 <div className="px-5 py-3 border-b border-zinc-200 shrink-0">
-                    <div className="flex justify-between items-start">
+                    <Counter label="Adults" min={1} max={maxTrekkers - trekkers.children} value={trekkers.adults} onChange={(adults) => setTrekkers({ ...trekkers, adults })}>
                         <div className="flex flex-col gap-0.5">
                             <span className="text-xs font-medium text-foreground/50">No. of Trekkers</span>
-                            <div className="text-base font-bold text-foreground">
-                                1 Adult <span className="mx-1 text-foreground/50">•</span> 0 Children
-                            </div>
+                            <span className="text-base font-bold text-foreground">{trekkers.adults} {trekkers.adults === 1 ? "Adult" : "Adults"}</span>
                         </div>
-                        <button className="p-1.5 rounded-md hover:bg-zinc-100 transition-colors text-slate-600">
-                            <Edit2 className="size-4" />
-                        </button>
-                    </div>
-                    <p className="text-xs text-primary italic font-medium mt-1">
-                        Price & availability may change based on your update.
+                    </Counter>
+                    <p className="text-xs text-primary italic font-medium mt-1" aria-live="polite">
+                        {trekkerCount >= maxTrekkers ? `${maxTrekkers} is the most any date can take.` : "Price & availability may change based on your update."}
                     </p>
                 </div>
 
@@ -202,7 +226,7 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
                     </span>
                     <ScheduleCalendarDialog
                         schedules={options}
-                        selectedId={selectedId}
+                        selectedId={selected?.id ?? null}
                         onSelect={selectFromCalendar}
                         // The selected date, unless the list was scrolled to another month.
                         openOnId={selected?.monthYear === visibleMonth ? selected.id : (grouped.find((group) => group.monthYear === visibleMonth)?.items[0]?.id ?? null)}
@@ -217,13 +241,14 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
 
                                 {/* Schedule Cards */}
                                 {group.items.map((schedule) => {
-                                    const isSelected = selectedId === schedule.id;
+                                    const isSelected = selected?.id === schedule.id;
 
                                     return (
                                         <div key={schedule.id} data-schedule={schedule.id} className="flex flex-col gap-2">
                                             <div
-                                                onClick={() => setSelectedId(schedule.id)}
-                                                className={`p-4 rounded-xl border flex items-center gap-4 cursor-pointer transition-all duration-200
+                                                onClick={() => schedule.bookable && setSelectedId(schedule.id)}
+                                                aria-disabled={!schedule.bookable}
+                                                className={`p-4 rounded-xl border flex items-center gap-4 transition-all duration-200 ${schedule.bookable ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}
                                                     ${isSelected
                                                         ? 'border-primary bg-primary/5 shadow-[0_0_0_1px_rgba(45,212,191,0.2)]'
                                                         : 'border-zinc-200 hover:border-zinc-300 bg-white'
@@ -276,13 +301,19 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
 
                 {/* Sticky Footer */}
                 <div className="p-4 bg-white border-t border-zinc-100 flex items-center justify-between shrink-0 shadow-[0_-10px_20px_rgba(0,0,0,0.15)]">
-                    <div className="flex items-baseline gap-1.5">
-                        <span className="text-[22px] font-bold text-slate-800">
-                            {selected?.amount != null ? formatPrice(selected.amount, selected.currency) : "—"}
-                        </span>
-                        <span className="text-meta font-medium text-zinc-400">for 1 person</span>
-                    </div>
-                    <Button className="h-10 px-6 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 flex items-center gap-1.5 shadow-sm shadow-primary/20">
+                    {selected ? (
+                        <div className="flex items-baseline gap-1.5">
+                            <span className="text-subheading font-bold text-slate-800">
+                                {selected.total !== null ? formatPrice(selected.total, selected.currency) : "Price on request"}
+                            </span>
+                            <span className="text-meta font-medium text-zinc-400">for {trekkerCount} {trekkerCount === 1 ? "person" : "people"}</span>
+                        </div>
+                    ) : (
+                        <p role="status" className="pr-4 text-meta font-medium text-zinc-500">
+                            {picked ? `${picked.status} on ${picked.date}. Pick another date.` : "Pick a date"}
+                        </p>
+                    )}
+                    <Button disabled={!selected} className="h-10 shrink-0 px-6 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 flex items-center gap-1.5 shadow-sm shadow-primary/20">
                         Next
                         <ArrowRight className="size-4" strokeWidth={2.5} />
                     </Button>
