@@ -18,6 +18,7 @@ import { formatPrice, formatShortPrice } from "@/lib/format-price";
 import type { PackageSchedule } from "@/api/package/package.types";
 import type { ChildPolicy } from "@/lib/child-policy";
 import { EditTrekkersDialog, type Trekkers } from "./edit-trekkers-dialog";
+import { PriceBreakdown, type PriceLine } from "./price-breakdown";
 import { SCHEDULE_POPUP_WIDTH, ScheduleCalendarDialog, type CalendarSchedule } from "./schedule-calendar-dialog";
 
 const TIME_ZONE = "Asia/Kolkata";
@@ -27,6 +28,8 @@ interface ScheduleOption extends CalendarSchedule {
     monthYear: string;
     /** For everyone going; null when the price is on request. */
     total: number | null;
+    /** What the total is made of; empty when the price is on request. */
+    lines: PriceLine[];
     currency: string;
     type: string;
     statusColor: string;
@@ -65,12 +68,19 @@ function formatMonthYear(iso: string): string {
 
 /** Priced as bookings are: the single price for everyone if there is one, else adult and child prices. */
 function priceOf({ price, adultPrice, childPrice, currency }: PackageSchedule, { adults, children }: Trekkers) {
-    if (price !== null) return { perPerson: price, total: price * (adults + children), text: `${formatPrice(price, currency)}/- person` };
-    if (adultPrice === null || childPrice === null) return { perPerson: null, total: null, text: "Price on request" };
+    // With one price, children pay it too.
+    const adultEach = price ?? adultPrice;
+    const childEach = price ?? childPrice;
+    if (adultEach === null || childEach === null) return { perPerson: null, total: null, lines: [], text: "Price on request" };
+    const lines: PriceLine[] = [
+        { count: adults, who: adults === 1 ? "adult" : "adults", each: adultEach },
+        { count: children, who: children === 1 ? "child" : "children", each: childEach },
+    ].filter((line) => line.count > 0);
     return {
-        perPerson: adultPrice,
-        total: adultPrice * adults + childPrice * children,
-        text: `${formatPrice(adultPrice, currency)}/- adult • ${formatPrice(childPrice, currency)}/- child`,
+        perPerson: adultEach,
+        total: lines.reduce((sum, line) => sum + line.count * line.each, 0),
+        lines,
+        text: price !== null ? `${formatPrice(price, currency)}/- person` : `${formatPrice(adultEach, currency)}/- adult • ${formatPrice(childEach, currency)}/- child`,
     };
 }
 
@@ -82,7 +92,7 @@ function statusOf(seats: number, trekkers: number) {
 }
 
 function toOption(schedule: PackageSchedule, trekkers: Trekkers): ScheduleOption {
-    const { perPerson, total, text } = priceOf(schedule, trekkers);
+    const { perPerson, total, lines, text } = priceOf(schedule, trekkers);
 
     return {
         id: schedule.id,
@@ -91,6 +101,7 @@ function toOption(schedule: PackageSchedule, trekkers: Trekkers): ScheduleOption
         date: formatDate(schedule.startDate),
         shortPrice: perPerson !== null ? formatShortPrice(perPerson, schedule.currency) : null,
         total,
+        lines,
         currency: schedule.currency,
         price: text,
         type: "Group Pricing",
@@ -323,7 +334,11 @@ export function BookingDatesModal({ schedules, childPolicy }: BookingDatesModalP
                     {selected ? (
                         <div className="flex items-baseline gap-1.5">
                             <span className="text-subheading font-bold text-slate-800">
-                                {selected.total !== null ? formatPrice(selected.total, selected.currency) : "Price on request"}
+                                {selected.total !== null ? (
+                                    <PriceBreakdown lines={selected.lines} total={selected.total} currency={selected.currency}>{formatPrice(selected.total, selected.currency)}</PriceBreakdown>
+                                ) : (
+                                    "Price on request"
+                                )}
                             </span>
                             <span className="text-meta font-medium text-zinc-400">for {trekkerCount} {trekkerCount === 1 ? "person" : "people"}</span>
                         </div>
