@@ -238,7 +238,7 @@ export function BookingDatesModal({ schedules, childPolicy }: BookingDatesModalP
                 </div>
 
                 <div className={cn(
-                    "sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-zinc-200 shrink-0 transition-shadow duration-300",
+                    "sticky top-0 z-10 flex items-center justify-between px-5 py-2 border-b border-zinc-200 shrink-0 transition-shadow duration-300",
                     isScrolled && "shadow-[0_10px_10px_rgba(0,0,0,0.1)]"
                 )}>
                     <span className="text-sm font-bold text-slate-700 overflow-hidden relative inline-flex h-5 items-center">

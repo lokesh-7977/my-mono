@@ -56,7 +56,7 @@ export default function BookingWidget({ packageId, startingPrice, currency, sche
                     </div>
                 </div>
 
-                <p className="text-xs text-[#D96E70] font-semibold text-center">
+                <p className="text-xs text-red-400 font-semibold text-center">
                     No hidden fees. Free cancellation up to 30 days prior.
                 </p>
             </div>
