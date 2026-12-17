@@ -10,6 +10,7 @@ import { FocusTopbar } from "@/components/shared/focus-topbar";
 import StepLoading from "@/components/shared/step-loading";
 import { SelectedTrekBanner } from "./selected-trek-banner";
 import BasicsStep from "./steps/basics-step";
+import PricingStep from "./steps/pricing-step";
 import InclusionsStep from "./steps/inclusions-step";
 import ItineraryStep from "./steps/itinerary-step";
 import { activityHref, STEP_LABELS, TAB_STEPS, wizardHref, type Step } from "./trek-create-steps";
@@ -71,6 +72,7 @@ export function PackageEditor({ packageId }: { packageId: string }) {
           {/* Its editor saves by itself, so its button only leaves. */}
           {step === "ITINERARY" && <ItineraryStep {...stepProps} trek={trek} onNext={goBack} />}
           {step === "INCLUSIONS" && <InclusionsStep {...stepProps} trek={trek} onNext={saved} />}
+          {step === "PRICING" && <PricingStep {...stepProps} trek={trek} onNext={saved} />}
         </div>
       )}
     </main>

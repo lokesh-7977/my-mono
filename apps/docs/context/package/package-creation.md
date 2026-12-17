@@ -9,10 +9,10 @@
 ## 1. The flow
 
 ```
-Select Trek ──► Basics ──► Itinerary ──► Inclusions ──► Published ··► Departures (any time later)
-   │                                                        │                 │
-   │                                                        │                 └─ makes it bookable
-   │                                                        └─ live: trekkers can find it and enquire
+Select Trek ─► Basics ─► Itinerary ─► Inclusions ─► Pricing ─► Published ··► Departures (any time later)
+   │                                                             │             │
+   │                                                             │             └─ makes it bookable
+   │                                                             └─ live: trekkers can find it and enquire
    └─ creates the draft package (POST /api/package), owned by the vendor (teams later)
 ```
 
@@ -46,9 +46,11 @@ A master trek's routes are a **rough estimate**, averaged from what many profess
 - **Single-day treks:** the trek's duration is in **hours**, and the items are **timed stops** through the day (06:00 start, 09:30 summit, 12:00 lunch…), not "Day 01, Day 02".
 - One photo per item. Distance and altitude are numbers. Start and end location are optional.
 
-## 4. Price and group size
+## 4. Highlights, price and group size
 
-The vendor sets an **estimated price per trekker** and an **approximate group size** for the package. They are not binding: every departure (schedule) has its own price and seats. They **prefill each new departure**, so a vendor can often just pick dates, save and publish.
+**Highlights** (in the Inclusions step) are optional: up to 6 short lines (160 characters each) on what makes this package special. They show on the package's page, and the section is hidden when there are none. They are the vendor's own, separate from the master trek's highlights.
+
+**Pricing** is the last step (added 2026-12-17), and nothing in it is required to publish. The vendor sets an **estimated price per trekker** and an **approximate group size** for the package. They are not binding: every departure (schedule) has its own price and seats. They **prefill each new departure**, so a vendor can often just pick dates, save and publish.
 
 ## 5. Who owns the package
 

@@ -17,7 +17,7 @@ export const TrekStepper = ({ tabs, activeTab, onTabChange, aside }: TrekStepper
           key={tab}
           onClick={() => onTabChange(tab)}
           className={cn(
-            "pb-4 text-sm font-bold transition-all relative whitespace-nowrap",
+            "pb-4 text-sm font-bold transition-all relative whitespace-nowrap shrink-0",
             activeTab === tab
               ? "text-foreground"
               : "text-muted-foreground hover:text-foreground/80"
@@ -29,7 +29,7 @@ export const TrekStepper = ({ tabs, activeTab, onTabChange, aside }: TrekStepper
           )}
         </button>
       ))}
-      {aside && <div className="ml-auto shrink-0 pb-4">{aside}</div>}
+      {aside && <div className="ml-auto min-w-52 pb-4">{aside}</div>}
     </div>
   );
 };

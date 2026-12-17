@@ -14,6 +14,7 @@ import SelectTrekStep from "./steps/select-trek-step";
 import BasicsStep from "./steps/basics-step";
 import ItineraryStep from "./steps/itinerary-step";
 import InclusionsStep from "./steps/inclusions-step";
+import PricingStep from "./steps/pricing-step";
 import { submitAsDraft } from "./use-draft-form";
 import { SelectedTrekBanner } from "./selected-trek-banner";
 import { STEP_LABELS, STEPS, TAB_STEPS, resumeStep, wizardHref, type Step } from "./trek-create-steps";
@@ -57,7 +58,7 @@ export function TrekCreateWizard({ initialDraftId }: TrekCreateWizardProps) {
 
   const saving = useIsMutating({ mutationKey: packageSaveKey }) > 0;
   // The itinerary has its own Save, in its editor; the other screens have nothing to save.
-  const canSaveDraft = trek !== null && (step === "BASICS" || step === "INCLUSIONS");
+  const canSaveDraft = trek !== null && (step === "BASICS" || step === "INCLUSIONS" || step === "PRICING");
 
   return (
     <main className="min-h-screen bg-surface/95">
@@ -96,13 +97,10 @@ export function TrekCreateWizard({ initialDraftId }: TrekCreateWizardProps) {
             <ItineraryStep formId={STEP_FORM_ID} draftId={draftId} trek={trek} onBack={() => goTo("BASICS")} onNext={() => goTo("INCLUSIONS")} />
           )}
           {step === "INCLUSIONS" && (
-            <InclusionsStep
-              formId={STEP_FORM_ID}
-              draftId={draftId}
-              trek={trek}
-              onBack={() => goTo("ITINERARY")}
-              onNext={() => goTo("SUCCESS")}
-            />
+            <InclusionsStep formId={STEP_FORM_ID} draftId={draftId} trek={trek} onBack={() => goTo("ITINERARY")} onNext={() => goTo("PRICING")} />
+          )}
+          {step === "PRICING" && (
+            <PricingStep formId={STEP_FORM_ID} draftId={draftId} trek={trek} onBack={() => goTo("INCLUSIONS")} onNext={() => goTo("SUCCESS")} />
           )}
         </div>
       )}

@@ -5,7 +5,6 @@ import { useFieldArray, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleCheck, XCircle, CirclePlus, Trash2 } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
-import FormInput from "@/components/shared/form-input";
 import FormItemList from "@/components/shared/form-item-list";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormError from "@/components/shared/form-error";
@@ -171,18 +170,6 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
             <div className="mb-12">
                 <h2 className="mb-2 font-bricolage-grotesque text-subheading font-bold text-foreground">Package Details</h2>
                 <div className="mb-6 w-full border-b border-border/40" />
-
-                <div className="mb-2 grid grid-cols-1 gap-5 md:grid-cols-2">
-                    <FormField control={control} name="defaultPrice">
-                        {(field) => <FormInput label="Base price" placeholder="Per trekker, ₹" type="number" {...field} />}
-                    </FormField>
-                    <FormField control={control} name="defaultGroupSize">
-                        {(field) => <FormInput label="Approx. Group Size" placeholder="Trekkers per departure" type="number" {...field} />}
-                    </FormField>
-                </div>
-                <p className="mb-6 text-xs text-foreground/60">
-                    Optional estimates that prefill each new departure. Every departure still has its own price and seats.
-                </p>
 
                 <div className="mb-4 flex items-center justify-between">
                     <div className="flex items-center gap-2">

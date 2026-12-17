@@ -5,8 +5,6 @@ import { toListItems, toTexts } from "@/components/shared/form-item-list";
 export const ITEM_MAX = 200;
 export const FITNESS_MAX = 1000;
 
-export const GROUP_SIZE_MAX = 500;
-
 /** Save as Draft: nothing is required, but what is typed must be valid. Empty rows are dropped on save, not flagged. */
 export const inclusionsDraftSchema = z.object({
   /** One list for both: ✓ included, ✗ excluded (the API keeps them as two lists). */
@@ -17,18 +15,9 @@ export const inclusionsDraftSchema = z.object({
     .array(z.object({ id: z.string(), text: z.string() }))
     .refine((rows) => rows.every((row) => row.text.trim().length <= ITEM_MAX), `Keep each item under ${ITEM_MAX} characters`),
   fitness: z.string().trim().max(FITNESS_MAX, `Keep it under ${FITNESS_MAX} characters`),
-  /** Optional estimates that prefill each departure, as typed. Price in rupees per trekker. */
-  defaultPrice: z
-    .string()
-    .trim()
-    .refine((value) => !value || (Number(value) > 0 && /^\d+(\.\d{0,2})?$/.test(value)), "Enter a price above 0, with at most 2 decimals"),
-  defaultGroupSize: z
-    .string()
-    .trim()
-    .refine((value) => !value || (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= GROUP_SIZE_MAX), `Enter a whole number from 1 to ${GROUP_SIZE_MAX}`),
 });
 
-/** Save and Publish: the same, plus everything the API requires to publish. */
+/** Save and Continue: the same, plus everything the API requires to publish. */
 export const inclusionsSchema = inclusionsDraftSchema.extend({
   inclusions: inclusionsDraftSchema.shape.inclusions.refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing that is included or excluded"),
   packingList: inclusionsDraftSchema.shape.packingList.refine((rows) => rows.some((row) => row.text.trim()), "Add at least one thing to carry"),
@@ -40,8 +29,6 @@ export type InclusionRowValue = InclusionsValues["inclusions"][number];
 
 export const newInclusionRow = (): InclusionRowValue => ({ id: crypto.randomUUID(), text: "", status: "yes" });
 
-const numberOrNull = (value: string) => (value.trim() ? Number(value) : null);
-
 /** The form's starting values from the draft, with one empty row to type into. */
 export function inclusionsFromDraft(draft: PackageDraft | undefined): InclusionsValues {
   const rows = [
@@ -52,8 +39,6 @@ export function inclusionsFromDraft(draft: PackageDraft | undefined): Inclusions
     inclusions: rows.length ? rows : [newInclusionRow()],
     packingList: toListItems(draft?.packingList),
     fitness: draft?.fitnessAndExperienceRequirement ?? "",
-    defaultPrice: draft?.defaultPrice != null ? String(draft.defaultPrice) : "",
-    defaultGroupSize: draft?.defaultGroupSize != null ? String(draft.defaultGroupSize) : "",
   };
 }
 
@@ -65,8 +50,6 @@ export function toInclusionsInput(values: InclusionsValues): UpdatePackageInclus
     exclusions: filled.filter((row) => row.status === "no").map((row) => row.text.trim()),
     packingList: toTexts(values.packingList),
     fitnessAndExperienceRequirement: values.fitness.trim(),
-    defaultPrice: numberOrNull(values.defaultPrice),
-    defaultGroupSize: numberOrNull(values.defaultGroupSize),
   };
 }
 
