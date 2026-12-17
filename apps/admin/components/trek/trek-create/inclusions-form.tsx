@@ -6,11 +6,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleCheck, XCircle, CirclePlus, Trash2 } from "lucide-react";
 import { cn } from "@repo/ui/lib/utils";
 import FormInput from "@/components/shared/form-input";
+import FormItemList from "@/components/shared/form-item-list";
 import FormTextArea from "@/components/shared/form-textarea";
 import FormError from "@/components/shared/form-error";
 import { FormField } from "@/components/shared/form-field";
 import { useDraftForm, type SubmitIntent } from "./use-draft-form";
-import { FITNESS_MAX, ITEM_MAX, inclusionsDraftSchema, inclusionsSchema, newInclusionRow, newPackingRow, type InclusionsValues } from "./inclusions.schema";
+import { FITNESS_MAX, ITEM_MAX, inclusionsDraftSchema, inclusionsSchema, newInclusionRow, type InclusionsValues } from "./inclusions.schema";
 
 type InclusionItem = InclusionsValues["inclusions"][number];
 
@@ -120,49 +121,6 @@ function InclusionRow({
     );
 }
 
-function RequirementRow({
-    text,
-    onChange,
-    onDelete,
-    onEnter,
-    inputRef
-}: {
-    id: string,
-    text: string,
-    onChange: (text: string) => void,
-    onDelete: () => void,
-    onEnter: () => void,
-    inputRef: (el: HTMLTextAreaElement | null) => void
-}) {
-    return (
-        <div className="flex items-start gap-3">
-            <textarea
-                ref={inputRef}
-                rows={1}
-                maxLength={ITEM_MAX}
-                value={text}
-                onChange={(e) => onChange(e.target.value)}
-                onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        onEnter();
-                    }
-                }}
-                placeholder="Item name (e.g. Trekking shoes, Water bottle)"
-                className="flex-1 border border-border rounded-lg bg-surface focus:bg-white px-4 py-2.5 text-sm text-foreground focus:outline-none focus:border-primary resize-none leading-5.5 overflow-hidden field-sizing-content transition-colors"
-            />
-            <button
-                type="button"
-                onClick={onDelete}
-                aria-label="Remove item"
-                className="size-11 flex items-center justify-center rounded-lg bg-white border border-red-100 text-red-500 hover:bg-red-50 transition-colors shrink-0"
-            >
-                <Trash2 className="w-4 h-4" />
-            </button>
-        </div>
-    );
-}
-
 interface InclusionsFormProps {
     /** id of the <form>, so the footer button can submit it. */
     formId: string;
@@ -180,18 +138,15 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
         onSubmit,
     });
     const inclusionRows = useFieldArray({ control, name: "inclusions", keyName: "key" });
-    const packingRows = useFieldArray({ control, name: "packingList", keyName: "key" });
     const inclusions = useWatch({ control, name: "inclusions" });
-    const packing = useWatch({ control, name: "packingList" });
 
     const inclusionRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
-    const packingRefs = useRef<Map<string, HTMLTextAreaElement>>(new Map());
 
     /** The row just added, to focus once it renders. Only that one: focusing any empty row would steal the cursor while typing in another. */
     const focusRowId = useRef<string | null>(null);
-    const trackInput = (refs: Map<string, HTMLTextAreaElement>, id: string, el: HTMLTextAreaElement | null) => {
-        if (!el) return void refs.delete(id);
-        refs.set(id, el);
+    const trackInput = (id: string, el: HTMLTextAreaElement | null) => {
+        if (!el) return void inclusionRefs.current.delete(id);
+        inclusionRefs.current.set(id, el);
         if (focusRowId.current === id) {
             focusRowId.current = null;
             el.focus();
@@ -205,13 +160,6 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
         const row = newInclusionRow();
         focusRowId.current = row.id;
         inclusionRows.append(row);
-    };
-    const addPacking = () => {
-        const empty = packing.find((row) => !row.text.trim());
-        if (empty) return packingRefs.current.get(empty.id)?.focus();
-        const row = newPackingRow();
-        focusRowId.current = row.id;
-        packingRows.append(row);
     };
 
     return (
@@ -255,7 +203,7 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                                 setValue(`inclusions.${index}`, { ...row, ...updates }, { shouldDirty: true, shouldValidate: errors.inclusions !== undefined });
                             }}
                             onDelete={() => inclusionRows.remove(index)}
-                            inputRef={(el) => trackInput(inclusionRefs.current, field.id, el)}
+                            inputRef={(el) => trackInput(field.id, el)}
                             onEnter={() => {
                                 const next = inclusions[index + 1];
                                 if (next) inclusionRefs.current.get(next.id)?.focus();
@@ -273,34 +221,19 @@ export default function InclusionsForm({ formId, defaultValues, onSubmit }: Incl
                 <div className="mb-6 w-full border-b border-border/40" />
 
                 <div className="mb-8">
-                    <div className="mb-4 flex items-center justify-between">
-                        <div>
-                            <h3 className="mb-1 font-bold text-foreground">Things to Carry / Packing List <span className="text-danger-red">*</span></h3>
-                            <p className="text-sm text-primary">Provide a comprehensive list of gear the trekker must bring.</p>
-                        </div>
-                        <button type="button" aria-label="Add a packing item" onClick={addPacking} className="flex size-8 items-center justify-center rounded-lg bg-primary text-white transition-colors hover:bg-primary/90">
-                            <CirclePlus className="size-4" />
-                        </button>
-                    </div>
-                    <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-                        {packingRows.fields.map((field, index) => (
-                            <RequirementRow
-                                key={field.key}
-                                id={field.id}
-                                text={packing[index]?.text ?? ""}
-                                onChange={(text) => setValue(`packingList.${index}.text`, text, { shouldDirty: true, shouldValidate: errors.packingList !== undefined })}
-                                onDelete={() => packingRows.remove(index)}
-                                inputRef={(el) => trackInput(packingRefs.current, field.id, el)}
-                                onEnter={() => {
-                                    const next = packing[index + 1];
-                                    if (next) packingRefs.current.get(next.id)?.focus();
-                                    else addPacking();
-                                }}
+                    <FormField control={control} name="packingList">
+                        {(field) => (
+                            <FormItemList
+                                label="Things to Carry / Packing List"
+                                description="Provide a comprehensive list of gear the trekker must bring."
+                                placeholder="Item name (e.g. Trekking shoes, Water bottle)"
+                                addLabel="Add a packing item"
+                                maxLength={ITEM_MAX}
+                                required
+                                {...field}
                             />
-                        ))}
-                        {packingRows.fields.length === 0 && <p className="text-center text-sm text-foreground/50">Nothing added yet.</p>}
-                    </div>
-                    <FormError message={errors.packingList?.root?.message ?? errors.packingList?.message} className="mt-0" />
+                        )}
+                    </FormField>
                 </div>
 
                 <FormField control={control} name="fitness">

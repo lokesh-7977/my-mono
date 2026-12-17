@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PackageDraft, UpdatePackageInclusionsInput } from "@/api/package/package.types";
+import { toListItems, toTexts } from "@/components/shared/form-item-list";
 
 export const ITEM_MAX = 200;
 export const FITNESS_MAX = 1000;
@@ -36,10 +37,8 @@ export const inclusionsSchema = inclusionsDraftSchema.extend({
 
 export type InclusionsValues = z.infer<typeof inclusionsSchema>;
 export type InclusionRowValue = InclusionsValues["inclusions"][number];
-export type PackingRowValue = InclusionsValues["packingList"][number];
 
 export const newInclusionRow = (): InclusionRowValue => ({ id: crypto.randomUUID(), text: "", status: "yes" });
-export const newPackingRow = (): PackingRowValue => ({ id: crypto.randomUUID(), text: "" });
 
 const numberOrNull = (value: string) => (value.trim() ? Number(value) : null);
 
@@ -49,10 +48,9 @@ export function inclusionsFromDraft(draft: PackageDraft | undefined): Inclusions
     ...(draft?.inclusions ?? []).map((item) => ({ id: crypto.randomUUID(), text: item, status: "yes" as const })),
     ...(draft?.exclusions ?? []).map((item) => ({ id: crypto.randomUUID(), text: item, status: "no" as const })),
   ];
-  const packing = (draft?.packingList ?? []).map((item) => ({ id: crypto.randomUUID(), text: item }));
   return {
     inclusions: rows.length ? rows : [newInclusionRow()],
-    packingList: packing.length ? packing : [newPackingRow()],
+    packingList: toListItems(draft?.packingList),
     fitness: draft?.fitnessAndExperienceRequirement ?? "",
     defaultPrice: draft?.defaultPrice != null ? String(draft.defaultPrice) : "",
     defaultGroupSize: draft?.defaultGroupSize != null ? String(draft.defaultGroupSize) : "",
@@ -61,11 +59,11 @@ export function inclusionsFromDraft(draft: PackageDraft | undefined): Inclusions
 
 /** Form values → PATCH /inclusions: rows split into included and excluded, empty rows dropped. */
 export function toInclusionsInput(values: InclusionsValues): UpdatePackageInclusionsInput {
-  const filled = <T extends { text: string }>(rows: T[]) => rows.filter((row) => row.text.trim());
+  const filled = values.inclusions.filter((row) => row.text.trim());
   return {
-    inclusions: filled(values.inclusions).filter((row) => row.status === "yes").map((row) => row.text.trim()),
-    exclusions: filled(values.inclusions).filter((row) => row.status === "no").map((row) => row.text.trim()),
-    packingList: filled(values.packingList).map((row) => row.text.trim()),
+    inclusions: filled.filter((row) => row.status === "yes").map((row) => row.text.trim()),
+    exclusions: filled.filter((row) => row.status === "no").map((row) => row.text.trim()),
+    packingList: toTexts(values.packingList),
     fitnessAndExperienceRequirement: values.fitness.trim(),
     defaultPrice: numberOrNull(values.defaultPrice),
     defaultGroupSize: numberOrNull(values.defaultGroupSize),
