@@ -9,23 +9,19 @@ import {
     DialogDescription
 } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
-import { Check, ArrowRight } from "lucide-react";
+import { Check, Edit2, ArrowRight } from "lucide-react";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { cn } from "@repo/ui/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
 import { Counter } from "@/components/shared/counter";
 import { formatPrice, formatShortPrice } from "@/lib/format-price";
 import type { PackageSchedule } from "@/api/package/package.types";
+import type { ChildPolicy } from "@/lib/child-policy";
+import { EditTrekkersDialog, type Trekkers } from "./edit-trekkers-dialog";
 import { SCHEDULE_POPUP_WIDTH, ScheduleCalendarDialog, type CalendarSchedule } from "./schedule-calendar-dialog";
 
 const TIME_ZONE = "Asia/Kolkata";
 const LIMITED_SEATS_THRESHOLD = 5;
-
-/** Who is going; bookings need both numbers. Children are to be added in a popup of their own, so it is 0 until then. */
-interface Trekkers {
-    adults: number;
-    children: number;
-}
 
 interface ScheduleOption extends CalendarSchedule {
     monthYear: string;
@@ -119,11 +115,13 @@ function groupByMonth(items: ScheduleOption[]): ScheduleGroup[] {
 
 interface BookingDatesModalProps {
     schedules: PackageSchedule[];
+    childPolicy: ChildPolicy;
 }
 
-export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
+export function BookingDatesModal({ schedules, childPolicy }: BookingDatesModalProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [trekkers, setTrekkers] = useState<Trekkers>({ adults: 1, children: 0 });
+    const [isEditingTrekkers, setIsEditingTrekkers] = useState(false);
     const trekkerCount = trekkers.adults + trekkers.children;
     // No departure can take more than this.
     const maxTrekkers = Math.max(...schedules.map((schedule) => schedule.availableSeats));
@@ -196,15 +194,36 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
 
                 {/* Fixed Trekkers Info */}
                 <div className="px-5 py-3 border-b border-zinc-200 shrink-0">
-                    <Counter label="Adults" min={1} max={maxTrekkers - trekkers.children} value={trekkers.adults} onChange={(adults) => setTrekkers({ ...trekkers, adults })}>
-                        <div className="flex flex-col gap-0.5">
-                            <span className="text-xs font-medium text-foreground/50">No. of Trekkers</span>
-                            <span className="text-base font-bold text-foreground">{trekkers.adults} {trekkers.adults === 1 ? "Adult" : "Adults"}</span>
+                    <p className="text-xs font-medium text-foreground/50">No. of Trekkers</p>
+                    {trekkers.children > 0 ? (
+                        // Two numbers now, so both are changed in the popup.
+                        <div className="flex items-center justify-between gap-4">
+                            <span className="text-base font-bold text-foreground">
+                                {trekkers.adults} {trekkers.adults === 1 ? "Adult" : "Adults"} • {trekkers.children} {trekkers.children === 1 ? "Child" : "Children"}
+                            </span>
+                            <button type="button" aria-label="Edit trekkers" title="Edit trekkers" onClick={() => setIsEditingTrekkers(true)} className="flex size-8 cursor-pointer items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-zinc-100">
+                                <Edit2 className="size-4" />
+                            </button>
                         </div>
-                    </Counter>
-                    <p className="text-xs text-primary italic font-medium mt-1" aria-live="polite">
-                        {trekkerCount >= maxTrekkers ? `${maxTrekkers} is the most any date can take.` : "Price & availability may change based on your update."}
-                    </p>
+                    ) : (
+                        <Counter label="Adults" min={1} max={maxTrekkers} value={trekkers.adults} onChange={(adults) => setTrekkers({ ...trekkers, adults })}>
+                            <span className="text-base font-bold text-foreground">{trekkers.adults} {trekkers.adults === 1 ? "Adult" : "Adults"}</span>
+                        </Counter>
+                    )}
+                    <EditTrekkersDialog open={isEditingTrekkers} onOpenChange={setIsEditingTrekkers} trekkers={trekkers} max={maxTrekkers} policy={childPolicy} onSave={setTrekkers} />
+                    <div className="flex items-baseline gap-2">
+                        {childPolicy.allowed && trekkers.children === 0 && (
+                            <>
+                                <button type="button" onClick={() => setIsEditingTrekkers(true)} className="shrink-0 cursor-pointer text-xs font-normal leading-4 text-primary underline-offset-2 underline hover:decoration-[1.5px]">
+                                    Add children
+                                </button>
+                                <span aria-hidden className="mt-0.5 h-3 w-px shrink-0 self-start bg-zinc-300" />
+                            </>
+                        )}
+                        <p className="text-xs text-primary italic font-medium" aria-live="polite">
+                            {trekkerCount >= maxTrekkers ? `${maxTrekkers} is the most any date can take.` : "Price & availability may change based on your update."}
+                        </p>
+                    </div>
                 </div>
 
                 <div className={cn(

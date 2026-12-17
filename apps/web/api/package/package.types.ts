@@ -56,6 +56,10 @@ export interface PackageTag {
 }
 
 export interface PackageDetail {
+  /** Who can join, and the child ages in years (both included). Not in the API yet (package-create-checklist.md §13). */
+  participants?: "ADULTS_ONLY" | "ADULTS_AND_CHILDREN" | "ALL_AGES";
+  minChildAge?: number | null;
+  maxChildAge?: number | null;
   /** Resolved badges, ordered platform > computed > vendor > derived, capped at 8. */
   tags: PackageTag[];
   id: string;

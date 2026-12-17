@@ -3,15 +3,17 @@ import { BookingDatesModal } from "./booking-dates-modal";
 import { EnquiryModal } from "./enquiry-modal";
 import { formatPrice } from "@/lib/format-price";
 import type { PackageSchedule } from "@/api/package/package.types";
+import type { ChildPolicy } from "@/lib/child-policy";
 
 interface BookingWidgetProps {
     packageId: string;
     startingPrice: number | null;
     currency: string | null;
     schedules: PackageSchedule[];
+    childPolicy: ChildPolicy;
 }
 
-export default function BookingWidget({ packageId, startingPrice, currency, schedules }: BookingWidgetProps) {
+export default function BookingWidget({ packageId, startingPrice, currency, schedules, childPolicy }: BookingWidgetProps) {
     return (
         <div className="rounded-2xl border border-zinc-200 shadow-soft p-8">
             <div className="flex flex-col gap-5">
@@ -38,7 +40,7 @@ export default function BookingWidget({ packageId, startingPrice, currency, sche
                 </div>
 
                 <div className="flex flex-col gap-2 mt-2">
-                    {schedules.length > 0 && <BookingDatesModal schedules={schedules} />}
+                    {schedules.length > 0 && <BookingDatesModal schedules={schedules} childPolicy={childPolicy} />}
                     <EnquiryModal packageId={packageId} />
                 </div>
 

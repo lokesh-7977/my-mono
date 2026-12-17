@@ -17,6 +17,7 @@ import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { PackageProvider } from "@/components/trek/package-details/package-provider";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
 import { FeaturedTreks } from "@/components/trek/trek-details/featured-treks";
+import { childPolicyOf } from "@/lib/child-policy";
 import { isQualification } from "@/lib/qualifications";
 
 interface TrekPackagePageProps {
@@ -123,6 +124,7 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                                     startingPrice={pkg.startingPrice}
                                     currency={pkg.currency}
                                     schedules={pkg.schedules}
+                                    childPolicy={childPolicyOf(pkg)}
                                 />
                             </StickySidebar>
                         </div>
