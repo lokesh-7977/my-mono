@@ -13,22 +13,18 @@ import { Check, Edit2, ArrowRight } from "lucide-react";
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { cn } from "@repo/ui/lib/utils";
 import { motion, AnimatePresence } from "motion/react";
-import { formatPrice } from "@/lib/format-price";
+import { formatPrice, formatShortPrice } from "@/lib/format-price";
 import type { PackageSchedule } from "@/api/package/package.types";
-
+import { SCHEDULE_POPUP_WIDTH, ScheduleCalendarDialog, type CalendarSchedule } from "./schedule-calendar-dialog";
 
 const TIME_ZONE = "Asia/Kolkata";
 const LIMITED_SEATS_THRESHOLD = 5;
 
-interface ScheduleOption {
-    id: string;
+interface ScheduleOption extends CalendarSchedule {
     monthYear: string;
-    date: string;
-    price: string;
     amount: number | null;
     currency: string;
     type: string;
-    status: string;
     statusColor: string;
 }
 
@@ -49,6 +45,12 @@ function formatDate(iso: string): string {
     return `${get("weekday")} ${get("day")} ${get("month")}, ${get("year")}`;
 }
 
+/** The date in India, as a local date, whatever the visitor's own time zone. */
+function calendarDay(iso: string): Date {
+    const [year, month, day] = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date(iso)).split("-").map(Number);
+    return new Date(year!, month! - 1, day);
+}
+
 function formatMonthYear(iso: string): string {
     return new Intl.DateTimeFormat("en-US", {
         timeZone: TIME_ZONE,
@@ -64,7 +66,10 @@ function toOption(schedule: PackageSchedule): ScheduleOption {
     return {
         id: schedule.id,
         monthYear: formatMonthYear(schedule.startDate),
+        day: calendarDay(schedule.startDate),
         date: formatDate(schedule.startDate),
+        shortPrice: amount !== null ? formatShortPrice(amount, schedule.currency) : null,
+        limited,
         amount,
         currency: schedule.currency,
         price: amount !== null ? `${formatPrice(amount, schedule.currency)}/- person` : "Price on request",
@@ -107,6 +112,12 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
     const grouped = useMemo(() => groupByMonth(options), [options]);
     const [visibleMonth, setVisibleMonth] = useState(grouped[0]?.monthYear ?? "");
 
+    /** Picked in the calendar: select it and bring it into view in the list behind. */
+    const selectFromCalendar = (id: string) => {
+        setSelectedId(id);
+        scrollRef.current?.querySelector(`[data-schedule="${id}"]`)?.scrollIntoView({ block: "center" });
+    };
+
     // Determine visible month from scroll position
     const handleScroll = useCallback(() => {
         const container = scrollRef.current;
@@ -143,7 +154,7 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
                     Show Dates
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-[95vw] gap-0 sm:max-w-120 p-0 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]">
+            <DialogContent className={cn("gap-0 p-0 rounded-2xl overflow-hidden shadow-2xl flex flex-col max-h-[90vh]", SCHEDULE_POPUP_WIDTH)}>
                 <VisuallyHidden>
                     <DialogTitle>Select a Schedule</DialogTitle>
                     <DialogDescription>Choose your preferred trek date.</DialogDescription>
@@ -189,7 +200,13 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
                             </motion.span>
                         </AnimatePresence>
                     </span>
-                    {/* <Calendar className="size-4 text-zinc-400" /> */}
+                    <ScheduleCalendarDialog
+                        schedules={options}
+                        selectedId={selectedId}
+                        onSelect={selectFromCalendar}
+                        // The selected date, unless the list was scrolled to another month.
+                        openOnId={selected?.monthYear === visibleMonth ? selected.id : (grouped.find((group) => group.monthYear === visibleMonth)?.items[0]?.id ?? null)}
+                    />
                 </div>
 
                 {/* Scrollable Schedule List */}
@@ -203,7 +220,7 @@ export function BookingDatesModal({ schedules }: BookingDatesModalProps) {
                                     const isSelected = selectedId === schedule.id;
 
                                     return (
-                                        <div key={schedule.id} className="flex flex-col gap-2">
+                                        <div key={schedule.id} data-schedule={schedule.id} className="flex flex-col gap-2">
                                             <div
                                                 onClick={() => setSelectedId(schedule.id)}
                                                 className={`p-4 rounded-xl border flex items-center gap-4 cursor-pointer transition-all duration-200
