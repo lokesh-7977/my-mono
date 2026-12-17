@@ -7,6 +7,7 @@ Backend handover checklists for the public pages, plus the frontend integration 
   - [`admin/admin-access-checklist.md`](./admin/admin-access-checklist.md) — production admin origin, shared login domain, the team logo's upload purpose, and an optional media cleanup. Media ids for every other image field shipped.
   - [`onboarding/onboarding-profile-checklist.md`](./onboarding/onboarding-profile-checklist.md) — **urgent: vendors' identity documents are public (§4)**; the certificate number (client decision). The rest shipped.
   - [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md) — the "popular" product decision (2g).
+  - [`package/public-pages-speed-checklist.md`](./package/public-pages-speed-checklist.md) — **faster public pages (high priority)**: host the API in Mumbai next to the database, make fewer database trips one after another, and send a lighter trek response.
   - [`package/public-departures-checklist.md`](./package/public-departures-checklist.md) — a package's open departures in pages of six months, for the booking calendar's "Load more dates".
   - [`package/all-packages-listing-checklist.md`](./package/all-packages-listing-checklist.md) — a child-friendly filter and badge (§2, after package-create §13), and Eco Rating (needs a product definition). The listing itself is done.
   - [`master-trek/master-trek-routes-checklist.md`](./master-trek/master-trek-routes-checklist.md) — filling the route days' start, end, distance, duration and altitude (data task and decisions). Single-day routes shipped.

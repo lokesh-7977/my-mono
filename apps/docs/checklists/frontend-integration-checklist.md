@@ -119,12 +119,14 @@ A spinner or a changed label stays right for an **action** the user started and 
 
 **Why it happens.** The code was already compiled; the time goes to data. Four causes add up:
 
-1. **The server waits for everything.** A Server Component page is sent once all its `await`s are done, unless part of it is inside `<Suspense>` or the route has a `loading.tsx`. No route has a `loading.tsx`, and the package page has no `<Suspense>`, so even Featured Treks at the bottom holds back the top.
-2. **Nothing is remembered.** `revalidate = 300` on these pages has no effect: the root layout reads the login cookie (`getServerSession`), which makes every page render per request, and our requests go through axios, which Next's data cache doesn't see. A second tab is a new request and loads everything again.
-3. **The queries are slow one after another.** The package endpoint makes many small database queries in sequence, at about 100 ms each.
+1. **The server waits for everything.** A Server Component page is sent once all its `await`s are done, unless part of it is inside `<Suspense>` or the route has a `loading.tsx`. No route has a `loading.tsx`, and the package page had no `<Suspense>`, so even Featured Treks at the bottom held back the top (since fixed).
+2. **Nothing is remembered.** `revalidate = 300` on these pages has no effect: the root layout reads the login cookie (`getServerSession`; still so now that it doesn't wait for the answer), which makes every page render per request, and our requests go through axios, which Next's data cache doesn't see. A second tab is a new request and loads everything again.
+3. **The queries are slow one after another.** The package endpoint makes many small database queries in sequence, at about 100 ms each. That time is travel from the developer's machine to Mumbai, not the database working (0 to 3 ms), so it should shrink once the API is hosted there.
 4. **Development renders on every visit.** That is what the "Rendering…" label means. It isn't shown in production, but causes 1 to 3 are in our code and remain there.
 
 **Is it normal?** Yes, it is Next's default. It isn't user friendly: for 2 seconds a click seems to do nothing.
+
+The backend's part is in [`package/public-pages-speed-checklist.md`](./package/public-pages-speed-checklist.md).
 
 **Lesson.** A shimmer makes the wait clear; remembering data removes it. We need both.
 
@@ -134,10 +136,12 @@ A spinner or a changed label stays right for an **action** the user started and 
 
 - [x] Navbar in a shared layout (`app/(main-app)/layout.tsx`) instead of in every page, so it stays in place while the content below loads (2026-12-17). Pages must not render their own.
 - [ ] Shimmer for each route, in the page's own layout so nothing jumps when the content arrives: package page (gallery, title, price box) first, then master trek, its packages list, host, location, team, homepage.
-- [ ] Package page: move Featured Treks into `<Suspense fallback={<FeaturedTreksSkeleton />}>`, as the master trek page does.
+- [x] Package page: Featured Treks is in `<Suspense fallback={<FeaturedTreksSkeleton />}>`, as on the master trek page (2026-12-17).
+- [x] Ask once per page (2026-12-17): the trek, package, location and host pages requested the same data twice, for the metadata and the page. `getTrekBySlug`, `getPackageById`, `getLocationPageBySlug` and the host page's `loadHost` are wrapped in React's `cache()`, which shares the answer within one request only.
+- [ ] Trek page: ask for the trek and its packages at the same time, once the API takes a slug ([`package/public-pages-speed-checklist.md`](./package/public-pages-speed-checklist.md) §3).
 - [ ] **Keep "not found" correct for search engines.** Once a shimmer is sent the status is already 200, so a missing trek, package or host no longer answers 404. Next adds a `noindex` tag, which keeps it out of search results, but some crawlers report a "soft 404". Choose per route: check that it exists before anything streams (the proxy can do this), or accept the tag. Test with a wrong address.
-- [ ] Remember public data (treks, packages, hosts, locations, featured treks, languages) for 5 minutes, shared between visitors. Never anything that depends on who is logged in. Today the same package is also requested twice per page, for the metadata and the page.
-- [ ] Last: let the shimmer show before the login check. `app/layout.tsx` awaits `getServerSession()`, and Next shows no `loading.tsx` until the layout is done. It runs once per full page load (first visit, refresh, new tab), not when clicking between pages, so it matters less than the items above. Move that wait into its own `<Suspense>` around the navbar's account button, without bringing back the flash of "Login" for logged-in users (`apps/web/AGENTS.md`, SSR-resolved auth state).
+- [ ] Remember public data (treks, packages, hosts, locations, featured treks, languages) for 5 minutes, shared between visitors. Never anything that depends on who is logged in.
+- [x] The login check no longer holds back the page (2026-12-17). `app/layout.tsx` starts it without waiting; only the navbar's account button and the enquiry form wait, each in its own `<Suspense>`. Logged-in visitors see a round placeholder, then their avatar, never "Login". Pages show the gain once they have a shimmer (first item above). Read who is logged in with `useSession()`.
 - [ ] Booking still checks the live price and seats, as the page can be 5 minutes old.
 
 ### Vendor portal — `apps/admin`
