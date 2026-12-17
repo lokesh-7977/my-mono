@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
+import type { AuthUser } from "@/api/auth/auth.types";
 import { useAuth } from "@/lib/auth/auth-context";
 
 function getInitial(name: string | null, email: string): string {
@@ -23,11 +24,9 @@ function getInitial(name: string | null, email: string): string {
  * GitHub-style avatar menu. Only Logout for now — as more account features
  * land (profile, bookings, settings), add them as DropdownMenuItems here.
  */
-export function UserMenu() {
-  const { user, logout } = useAuth();
+export function UserMenu({ user }: { user: AuthUser }) {
+  const { logout } = useAuth();
   const router = useRouter();
-
-  if (!user) return null;
 
   const handleLogout = async () => {
     await logout();

@@ -1,13 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import Image from "next/image";
 import { MagicMountainIcon } from "../icons";
-import { useAuth } from "@/lib/auth/auth-context";
+import { useAuth, useSession } from "@/lib/auth/auth-context";
 import { UserMenu } from "@/components/auth/user-menu";
+import { Skeleton } from "./skeleton";
 
 const navLinks = [
   { name: "Trek", href: "/treks" },
@@ -18,19 +19,54 @@ const navLinks = [
   { name: "Resources", href: "/resources" },
 ];
 
-export function Navbar() {
-  const pathname = usePathname();
-  // The navbar stays mounted between pages, so the menu remembers where it was opened: any other page closes it.
-  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
-  const isMobileMenuOpen = menuOpenOn === pathname;
-  const closeMobileMenu = () => setMenuOpenOn(null);
-  const { user, logout, openLoginModal } = useAuth();
+/** The avatar menu, or Login. Suspends until we know which. */
+function AccountButton() {
+  const session = useSession();
+  const { openLoginModal } = useAuth();
+
+  if (session) return <UserMenu user={session.user} />;
+
+  return (
+    <button
+      onClick={openLoginModal}
+      className="border border-primary text-primary rounded-lg px-6 py-2.5 text-sm font-semibold hover:bg-primary hover:text-white transition-colors duration-200"
+    >
+      Login
+    </button>
+  );
+}
+
+/** The same choice in the mobile menu. */
+function MobileAccountButton({ onPress }: { onPress: () => void }) {
+  const session = useSession();
+  const { logout, openLoginModal } = useAuth();
   const router = useRouter();
 
   const handleLogout = async () => {
     await logout();
     router.push("/");
   };
+
+  return (
+    <button
+      onClick={() => {
+        onPress();
+        if (session) handleLogout();
+        else openLoginModal();
+      }}
+      className="border border-zinc-300 text-zinc-700 text-center rounded-lg py-3 text-base font-semibold"
+    >
+      {session ? "Logout" : "Login"}
+    </button>
+  );
+}
+
+export function Navbar() {
+  const pathname = usePathname();
+  // The navbar stays mounted between pages, so the menu remembers where it was opened: any other page closes it.
+  const [menuOpenOn, setMenuOpenOn] = useState<string | null>(null);
+  const isMobileMenuOpen = menuOpenOn === pathname;
+  const closeMobileMenu = () => setMenuOpenOn(null);
 
   return (
     <header className="bg-white w-full">
@@ -72,16 +108,10 @@ export function Navbar() {
           >
             Join a Community
           </Link>
-          {user ? (
-            <UserMenu />
-          ) : (
-            <button
-              onClick={openLoginModal}
-              className="border border-primary text-primary rounded-lg px-6 py-2.5 text-sm font-semibold hover:bg-primary hover:text-white transition-colors duration-200"
-            >
-              Login
-            </button>
-          )}
+          {/* Round like the avatar: only logged-in visitors have anything to wait for. */}
+          <Suspense fallback={<Skeleton className="size-9 rounded-full" />}>
+            <AccountButton />
+          </Suspense>
         </div>
 
         {/* Mobile */}
@@ -128,27 +158,9 @@ export function Navbar() {
             >
               Join a Community
             </Link>
-            {user ? (
-              <button
-                onClick={() => {
-                  closeMobileMenu();
-                  handleLogout();
-                }}
-                className="border border-zinc-300 text-zinc-700 text-center rounded-lg py-3 text-base font-semibold"
-              >
-                Logout
-              </button>
-            ) : (
-              <button
-                onClick={() => {
-                  closeMobileMenu();
-                  openLoginModal();
-                }}
-                className="border border-zinc-300 text-zinc-700 text-center rounded-lg py-3 text-base font-semibold"
-              >
-                Login
-              </button>
-            )}
+            <Suspense fallback={<Skeleton className="h-12.5 rounded-lg" />}>
+              <MobileAccountButton onPress={closeMobileMenu} />
+            </Suspense>
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Lato } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { AuthProvider } from "@/lib/auth/auth-context";
@@ -27,7 +28,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getServerSession();
+  // Pages are made per request, never during the build, which would need the API running. Takes no time.
+  await connection();
+  // Not awaited: waiting here would hold back the whole page. Whoever needs the answer waits for it (useSession).
+  const session = getServerSession();
 
   return (
     <html
@@ -38,10 +42,7 @@ export default async function RootLayout({
         <GoogleOAuthProvider
           clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? ""}
         >
-          <AuthProvider
-            initialUser={session?.user ?? null}
-            initialAccessToken={session?.accessToken ?? null}
-          >
+          <AuthProvider initialSession={session}>
             {children}
             <LoginModal />
           </AuthProvider>

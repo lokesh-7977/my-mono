@@ -13,7 +13,7 @@ import {
 } from "@repo/ui/components/dialog";
 import WhatsApp from "@/components/icons/whatsapp";
 import { submitPackageEnquiry } from "@/api/package/package.api";
-import { useAuth } from "@/lib/auth/auth-context";
+import { useSession } from "@/lib/auth/auth-context";
 import { cn } from "@repo/ui/lib/utils";
 import Divider from "@repo/ui/components/divider";
 
@@ -81,7 +81,8 @@ function FloatingField({ label, name, type = "text", required, autoComplete, mul
 }
 
 export function EnquiryModal({ packageId }: EnquiryModalProps) {
-    const { user, accessToken } = useAuth();
+    const session = useSession();
+    const user = session?.user;
     const [isOpen, setIsOpen] = useState(false);
     const [preferredDate, setPreferredDate] = useState<Date | undefined>();
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -125,7 +126,7 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
                     ...(preferredDate && { preferredDate: toIsoDate(preferredDate) }),
                     ...(groupSize > 0 && { groupSize }),
                 },
-                accessToken,
+                session?.accessToken,
             );
             setSubmitted({ firstName, email });
         } catch (error) {
