@@ -136,12 +136,19 @@ export interface UpcomingDeparture {
   packageId: string;
   packageTitle: string | null;
   masterTrekId: string;
+  masterTrek: { id: string; slug: string; name: string };
   /** Package title, falling back to the master trek's name. */
   title: string;
   image: string | null;
   location: { id: string; name: string } | null;
   difficulty: TrekDifficulty | null;
   durationDays: number | null;
+  /** The package's own, else the trek's. */
+  distanceKm: number | null;
+  /** Metres, the trek's. */
+  maxAltitude: number | null;
+  /** Package average; null until it has reviews. */
+  rating: number | null;
   /** ISO date */
   startDate: string;
   /** ISO date */
@@ -152,7 +159,8 @@ export interface UpcomingDeparture {
   currency: string;
   availableSeats: number;
   maxParticipants: number;
-  trekLeader: { id: string; name: string | null; avatarUrl: string | null };
+  /** hostId is set only for approved vendors, who have a public page. */
+  trekLeader: { id: string; hostId: string | null; name: string | null; avatarUrl: string | null };
 }
 
 /** The fields a departure row displays (components/shared/departures). */

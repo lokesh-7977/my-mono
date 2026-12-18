@@ -6,7 +6,7 @@ import { toUpcomingDepartureCards } from "@/lib/upcoming-departure-cards";
 
 const TITLE = "Popular Upcoming Departures";
 
-/** Homepage carousel of open departures, soonest first. */
+/** Homepage carousel of packages at their next open departure, in the API's order (soonest first until it ranks by bookings). */
 export async function UpcomingDepartures() {
   const cards = toUpcomingDepartureCards(await getUpcomingDepartures(8));
   if (!cards.length) return null;
