@@ -3,7 +3,7 @@ import { SearchBarMobile } from "@/components/shared/search-bar-mobile";
 import { SearchBar } from "@/components/shared/search-bar";
 import { HeroSection } from "@/components/home/hero-section";
 import { ExploreCategories } from "@/components/home/explore-categories";
-import { FeaturedTreks } from "@/components/home/featured-treks";
+import { FeaturedTreks, FeaturedTreksSkeleton } from "@/components/home/featured-treks";
 import { UpcomingDepartures, UpcomingDeparturesSkeleton } from "@/components/home/upcoming-departures";
 import { Destinations } from "@/components/home/destinations";
 import { DifficultySelector } from "@/components/home/difficulty-selector";
@@ -12,7 +12,6 @@ import { Testimonials } from "@/components/home/testimonials";
 import { BlogInspiration } from "@/components/home/blog-inspiration";
 import { FaqMission } from "@/components/home/faq-mission";
 import { Footer } from "@/components/shared/footer";
-import { PopularTreks } from "@/components/home/popular-treks";
 
 const slideitems = [
   {
@@ -49,7 +48,8 @@ const slideitems = [
 
 export default function Home() {
   return (
-    <div>      <main>
+    <div>
+      <main>
         <HeroSection slides={slideitems} />
         <SearchBarMobile className="-mt-14.5 hidden max-search:block" />
         <SearchBar className="-mt-9 max-search:hidden" />
@@ -58,14 +58,16 @@ export default function Home() {
         <div className="pt-20">
           <ExploreCategories />
         </div>
-        <FeaturedTreks />
+        <Suspense fallback={<FeaturedTreksSkeleton />}>
+          <FeaturedTreks />
+        </Suspense>
         <Suspense fallback={<UpcomingDeparturesSkeleton />}>
           <UpcomingDepartures />
         </Suspense>
         <Destinations />
         <DifficultySelector />
         <PromoBanners />
-        <PopularTreks />
+        {/* Curated Experiences goes here (components/home/curated-experiences.tsx). We'll wire it in once the client gives the thumbs up. */}
         <Testimonials />
         <BlogInspiration />
         <FaqMission />
