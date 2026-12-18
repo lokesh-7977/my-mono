@@ -2,6 +2,8 @@
 
 **Status:** Implemented (backend, branch `feat/location-pages`). Decisions below in "Resolution".
 
+**Not on the website (2026-12-18).** The homepage design has no Popular Treks section. It was shown in the place of Curated Experiences, which stays hidden until the client approves it, so the homepage no longer calls this endpoint. `components/home/popular-treks.tsx` and `getPopularTreks` are kept in case it is wanted later.
+
 **Audience:** Backend team, before building a "most booked" ranking for anything.
 
 ---
