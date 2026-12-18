@@ -1,6 +1,6 @@
 import { CarouselSection } from "@/components/shared/carousel-section";
 import { TrekCard } from "@/components/shared/trek-card";
-import { TrekCardSkeleton } from "@/components/shared/trek-card-skeleton";
+import { CardSkeletons } from "@/components/shared/card-skeleton";
 import { getFeaturedTreks } from "@/api/trek/trek.api";
 import { toTrekCard } from "@/lib/trek-card";
 
@@ -28,9 +28,7 @@ export async function FeaturedTreks({ excludeId }: { excludeId?: string } = {}) 
 export function FeaturedTreksSkeleton() {
   return (
     <CarouselSection title={TITLE} subtitle={SUBTITLE} showViewAll={false}>
-      {Array.from({ length: 4 }, (_, index) => (
-        <TrekCardSkeleton key={index} className={CARD_WIDTH} />
-      ))}
+      <CardSkeletons count={4} variant="trek" className={CARD_WIDTH} />
     </CarouselSection>
   );
 }

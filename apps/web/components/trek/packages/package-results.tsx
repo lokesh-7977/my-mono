@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowDown } from "lucide-react";
 import { PackageCard } from "@/components/shared/package-card";
-import { PackageCardSkeleton } from "@/components/shared/package-card-skeleton";
+import { CardSkeletons } from "@/components/shared/card-skeleton";
 import { OutlineLink } from "@/components/shared/outline-link";
 import { loadPackageListing } from "@/lib/trek-package-listing";
 import { toListingPackageCards } from "@/lib/trek-package-cards";
@@ -60,9 +60,7 @@ export async function PackageResults({ trek, listingQuery, pages, nextHref, hasF
 export function PackageResultsSkeleton() {
   return (
     <div className={GRID}>
-      {Array.from({ length: 10 }, (_, index) => (
-        <PackageCardSkeleton key={index} />
-      ))}
+      <CardSkeletons count={10} variant="package" />
     </div>
   );
 }

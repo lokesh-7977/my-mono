@@ -1,5 +1,5 @@
 import { CarouselSection } from "@/components/shared/carousel-section";
-import { PackageCardSkeleton } from "@/components/shared/package-card-skeleton";
+import { CardSkeletons } from "@/components/shared/card-skeleton";
 import { FeaturedPackages } from "@/components/trek/trek-details/featured-packages";
 import { getUpcomingDepartures } from "@/api/package/package.api";
 import { toUpcomingDepartureCards } from "@/lib/upcoming-departure-cards";
@@ -17,9 +17,7 @@ export async function UpcomingDepartures() {
 export function UpcomingDeparturesSkeleton() {
   return (
     <CarouselSection title={TITLE} showViewAll={false}>
-      {Array.from({ length: 5 }, (_, index) => (
-        <PackageCardSkeleton key={index} className="w-73.75 shrink-0" />
-      ))}
+      <CardSkeletons count={5} variant="package" className="w-73.75 shrink-0" />
     </CarouselSection>
   );
 }
