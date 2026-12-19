@@ -1,3 +1,4 @@
+import { findSchedulesWithTrek } from "./booking-stats.repository.js";
 import { normalizeSchedule } from "../utils/schedule-input.js";
 import { CustomError } from "../utils/custom-error.js";
 import { ScheduleStatus } from "@mono/database";
@@ -1414,11 +1415,40 @@ export const findLocationAndDescendantIds = async (
 };
 
 
+type EarliestDeparture = { packageId: string; startDate: Date };
+
+/** "Popular": most confirmed bookings on departures in the next 60 days, then soonest. */
+const POPULAR_DEPARTURE_DAYS = 60;
+
+const byPopularity = async (departures: EarliestDeparture[], now: Date) => {
+  const until = new Date(now.getTime() + POPULAR_DEPARTURE_DAYS * 24 * 60 * 60 * 1000);
+  const counts = await prisma.packageBooking.groupBy({
+    by: ["scheduleId"],
+    where: { status: "CONFIRMED", schedule: { startDate: { gte: now, lte: until } } },
+    _count: { _all: true },
+  });
+  const packageOf = new Map(
+    (await findSchedulesWithTrek(counts.map(({ scheduleId }) => scheduleId))).map(({ id, packageId }) => [id, packageId]),
+  );
+  const bookings = new Map<string, number>();
+  for (const { scheduleId, _count } of counts) {
+    const packageId = packageOf.get(scheduleId);
+    if (packageId) bookings.set(packageId, (bookings.get(packageId) ?? 0) + _count._all);
+  }
+
+  return [...departures].sort((a, b) =>
+    (bookings.get(b.packageId) ?? 0) - (bookings.get(a.packageId) ?? 0) ||
+    a.startDate.getTime() - b.startDate.getTime() ||
+    a.packageId.localeCompare(b.packageId));
+};
+
 export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => {
   const nameFilter = { contains: query.search, mode: "insensitive" as const };
+  const now = new Date();
+  const popular = query.sort === "popular";
   const where = {
     status: "OPEN" as const,
-    startDate: { gte: new Date() },
+    startDate: { gte: now },
     availableSeats: { gt: 0 },
     package: {
       status: "PUBLISHED" as const,
@@ -1439,19 +1469,28 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
     by: ["packageId"],
     where,
     _min: { startDate: true },
-    ...(query.cursor && { having: { OR: [
+    // Popularity ranks every package, so it can only be paged after ranking.
+    ...(query.cursor && !popular && { having: { OR: [
       { startDate: { _min: { gt: cursorDate } } },
       { startDate: { _min: { equals: cursorDate } }, packageId: { gt: query.cursor.id } },
     ] } }),
     orderBy: [{ _min: { startDate: "asc" } }, { packageId: "asc" }],
-    take: query.limit + 1,
+    ...(!popular && { take: query.limit + 1 }),
   });
-  if (!groups.length) return [];
 
-  return prisma.packageSchedule.findMany({
-    where: { ...where, OR: groups.map((group) => ({
-      packageId: group.packageId, startDate: group._min!.startDate!,
-    })) },
+  let departures: EarliestDeparture[] = groups.map((group) => ({
+    packageId: group.packageId, startDate: group._min!.startDate!,
+  }));
+  if (popular && departures.length) {
+    departures = await byPopularity(departures, now);
+    const last = query.cursor ? departures.findIndex(({ packageId }) => packageId === query.cursor!.id) : -1;
+    if (query.cursor && last === -1) return [];
+    departures = departures.slice(last + 1, last + 2 + query.limit);
+  }
+  if (!departures.length) return [];
+
+  const schedules = await prisma.packageSchedule.findMany({
+    where: { ...where, OR: departures },
     distinct: ["packageId"],
     orderBy: [{ startDate: "asc" }, { packageId: "asc" }, { id: "asc" }],
     select: {
@@ -1509,6 +1548,9 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
       },
     },
   });
+  const rank = new Map(departures.map(({ packageId }, index) => [packageId, index]));
+
+  return schedules.sort((a, b) => rank.get(a.package.id)! - rank.get(b.package.id)!);
 };
 
 

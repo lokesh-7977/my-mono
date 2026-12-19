@@ -4,6 +4,7 @@ import { tablePage, type TableQuery } from "../utils/table-page.js";
 import { cursorPage } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
 import {
+  LIMITED_SEATS_THRESHOLD,
   mostPopularPackageIds,
   resolvePackageTags,
   tagFactsFor,
@@ -1608,6 +1609,7 @@ export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuer
       currency: schedule.currency,
       availableSeats: schedule.availableSeats,
       maxParticipants: schedule.maxParticipants,
+      almostFull: schedule.availableSeats <= LIMITED_SEATS_THRESHOLD,
       ...eligibilities.get(pkg.id)!,
       trekLeader: {
         id: guide.id,

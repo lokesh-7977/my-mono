@@ -55,14 +55,14 @@ describe("public package lists", () => {
     expect(items[0]).toMatchObject(blocked);
   });
 
-  it("upcoming departures", async () => {
+  it("upcoming departures, with an almost-full flag", async () => {
     vi.mocked(Packages.findUpcomingDepartures).mockResolvedValue([
       { ...departure("s1", "2027-01-20"), availableSeats: 5, package: teamPackage },
       { ...departure("s2", "2027-01-21"), availableSeats: 6, package: { ...teamPackage, id: "p2", teamId: null } },
     ] as never);
     const { items } = await Service.getUpcomingDeparturesService({ limit: 20 } as never);
-    expect(items[0]).toMatchObject({ ...blocked });
-    expect(items[1]).toMatchObject({ takingBookings: true });
+    expect(items[0]).toMatchObject({ ...blocked, almostFull: true });
+    expect(items[1]).toMatchObject({ takingBookings: true, almostFull: false });
   });
 
   it("team profile", async () => {
