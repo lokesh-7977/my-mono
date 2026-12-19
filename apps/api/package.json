@@ -19,6 +19,8 @@
     "migrate:private-certificates": "tsx src/scripts/migrate-private-certificates.ts",
     "report:child-prices": "tsx src/scripts/report-child-prices.ts",
     "route-days": "tsx src/scripts/route-days.ts",
+    "media:cleanup": "tsx src/scripts/cleanup-media.ts",
+    "measure:public": "tsx src/scripts/measure-public-pages.ts",
     "jobs:run": "tsx src/scripts/run-jobs.ts"
   },
   "dependencies": {
