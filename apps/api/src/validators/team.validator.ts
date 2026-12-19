@@ -2,6 +2,7 @@ import { TableQuerySchema } from "../utils/table-page.js";
 import { z } from "@hono/zod-openapi";
 
 export const CreateTeamSchema = z.object({
+  logoMediaId: z.string().min(1).optional(),
   name: z
     .string()
     .min(2, "Team name must be at least 2 characters")
@@ -109,6 +110,8 @@ export const ActiveAccountSchema = z.object({
 });
 
 export const UpdateTeamSchema = z.object({
+  logoMediaId: z.string().min(1).optional(),
+  logoUrl: z.string().url().optional(),
   name: z
     .string()
     .min(2, "Team name must be at least 2 characters")

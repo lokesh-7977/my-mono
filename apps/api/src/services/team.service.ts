@@ -1,4 +1,5 @@
 import { findActiveTeamId, findTeamOwnerContact, membershipImpact, saveActiveTeamId } from "../repositories/team.repository.js";
+import { resolveImageField } from "./media-ownership.service.js";
 import { type TableQuery } from "../utils/table-page.js";
 import { notifyStaff, sendNotice, sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
@@ -15,6 +16,12 @@ import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTea
 import { CustomError } from "../utils/custom-error.js";
 import { toRupees } from "../utils/money.js";
 import { logger } from "../utils/logger.js";
+
+async function teamLogo(userId: string, data: { logoUrl?: string; logoMediaId?: string }, current?: string | null) {
+  if (data.logoUrl && data.logoMediaId) throw new CustomError("Send logoUrl or logoMediaId", 400);
+  const urls = await resolveImageField(userId, { urls: data.logoUrl ? [data.logoUrl] : undefined, mediaIds: data.logoMediaId ? [data.logoMediaId] : undefined }, "ICON", [current]);
+  return urls?.[0];
+}
 
 export const createTeamService = async (
   userId: string,
@@ -48,7 +55,9 @@ export const createTeamService = async (
     location = { locationId: data.locationId, ...namesFromChain(chain) };
   }
 
-  return createTeam({ ...data, ...location }, userId);
+  const logoUrl = await teamLogo(userId, data);
+  const { logoMediaId, ...fields } = data;
+  return createTeam({ ...fields, ...(logoUrl && { logoUrl }), ...location }, userId);
 };
 
 
@@ -409,7 +418,9 @@ export const updateTeamService = async (
     throw new CustomError("Location not found", 404);
   }
 
-  return updateTeam(teamId, data);
+  const logoUrl = await teamLogo(userId, data, team.logoUrl);
+  const { logoMediaId, ...fields } = data;
+  return updateTeam(teamId, { ...fields, ...(logoUrl && { logoUrl }) });
 };
 
 
