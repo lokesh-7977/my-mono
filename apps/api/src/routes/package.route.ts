@@ -1,4 +1,5 @@
 import { publicDeparturePage } from "../repositories/package.repository.js";
+import { registerPackageBulkRoutes } from "./package-bulk.route.js";
 import type { Context } from "hono";
 import { requestDepartureCancellationService } from "../services/departure-cancellation.service.js";
 import { runAction } from "../utils/run-action.js";
@@ -21,6 +22,7 @@ import { setVendorPackageTagsController } from "../controllers/tag.controller.js
 import { SetPackageTagsSchema } from "../validators/tag.validator.js";
 
 export const PackageRoutes = new OpenAPIHono();
+registerPackageBulkRoutes(PackageRoutes);
 
 const ErrorSchema = z
   .object({

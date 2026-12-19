@@ -1,4 +1,5 @@
 import { assertPackageTakingBookings, bookingEligibilityFor, teamBookingEligibility } from "./team-booking-eligibility.service.js";
+import { scheduleDisplayStatus } from "../utils/schedule-status.js";
 import { startingFare } from "../utils/starting-price.js";
 import { tablePage, type TableQuery } from "../utils/table-page.js";
 import { cursorPage } from "../utils/cursor-page.js";
@@ -59,7 +60,7 @@ import {
   updatePackageSchedule,
   updatePackageScheduleType,
 } from "../repositories/package.repository.js";
-import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageOwnerResponse, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
+import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageOwnerResponse, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
 import { toRupees } from "../utils/money.js";
 import { resolveImageField } from "./media-ownership.service.js";
@@ -679,6 +680,7 @@ export const createPackageScheduleService = async (
   }
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
+  if (existingPackage.status === "CANCELLED") throw new CustomError("This package is closed", 409);
   if (existingPackage.teamId) await assertPackageTakingBookings(packageId);
 
   if (input.price == null && input.adultPrice == null && input.childPrice == null && existingPackage.defaultAdultPricePaise != null && existingPackage.defaultChildPricePaise != null) {
@@ -820,41 +822,10 @@ export const getPackageSchedulesService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
-  const schedules =
-    await findPackageSchedules(packageId, query);
-
-  const now = new Date();
-
- return schedules.map((schedule) => {
-  let displayStatus: PackageScheduleDisplayStatus;
-
-  if (schedule.status === "CANCELLED") {
-    displayStatus = "CANCELLED";
-
-  } else if (schedule.status === "DRAFT") {
-    displayStatus = "NEW";
-
-  } else if (schedule.endDate < now) {
-    displayStatus = "COMPLETED";
-
-  } else if (
-    schedule.bookingEndDate &&
-    schedule.bookingEndDate < now
-  ) {
-    displayStatus = "CLOSED";
-
-  } else if (schedule.availableSeats <= 0) {
-    displayStatus = "SOLD_OUT";
-
-  } else {
-    displayStatus = "AVAILABLE";
-  }
-
-  return {
+  return (await findPackageSchedules(packageId, query)).map((schedule) => ({
     ...schedule,
-    displayStatus,
-  };
-});
+    displayStatus: scheduleDisplayStatus(schedule),
+  }));
 };
 
 export const updatePackageScheduleService = async (
