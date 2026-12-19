@@ -371,6 +371,11 @@ export type MyTeam = {
   highestVendorType: VendorType | null;
 };
 
+/** A membership that ended, with the published packages the team can no longer take bookings for. */
+export type TeamMembershipEnded = TeamMembershipChange & {
+  affectedPackages: { id: string; title: string | null }[];
+};
+
 /** A membership after leaving, removal or an ownership change. */
 export type TeamMembershipChange = {
   id: string;

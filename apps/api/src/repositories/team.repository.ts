@@ -1,4 +1,4 @@
-import { vendorRoles } from "../utils/vendor-capability.js";
+import { reaches, teamMaxDifficulty, vendorRoles } from "../utils/vendor-capability.js";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
@@ -1099,3 +1099,27 @@ export const transferTeamOwnership = async (fromMemberId: string, toMemberId: st
     });
   });
 };
+
+/** Who to write to about a team: its current owner. */
+export const findTeamOwnerContact = async (teamId: string) => {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      name: true,
+      createdBy: { select: { email: true } },
+      members: { where: { role: "OWNER", status: "ACTIVE" }, select: { user: { select: { email: true } } }, take: 1 },
+    },
+  });
+
+  return team && { teamName: team.name, email: team.members[0]?.user.email ?? team.createdBy.email };
+};
+
+export async function membershipImpact(teamId: string, leavingUserId: string) {
+  const [members, packages] = await Promise.all([
+    prisma.teamMember.findMany({ where: { teamId, ...levelMembersSelect.where }, select: { userId: true, ...levelMembersSelect.select } }),
+    prisma.package.findMany({ where: { teamId, status: "PUBLISHED" }, select: { id: true, title: true, masterTrek: { select: { difficulty: true } } } }),
+  ]);
+  const before = teamMaxDifficulty(members.flatMap(m => vendorRoles(m.user.vendorProfile)));
+  const after = teamMaxDifficulty(members.filter(m => m.userId !== leavingUserId).flatMap(m => vendorRoles(m.user.vendorProfile)));
+  return packages.filter(pkg => before && reaches(before.maxDifficulty, pkg.masterTrek.difficulty) && (!after || !reaches(after.maxDifficulty, pkg.masterTrek.difficulty))).map(({ id, title }) => ({ id, title }));
+}

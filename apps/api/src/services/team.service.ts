@@ -1,14 +1,17 @@
+import { findTeamOwnerContact, membershipImpact } from "../repositories/team.repository.js";
 import { type TableQuery } from "../utils/table-page.js";
-import { sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
+import { notifyStaff, sendNotice, sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
 import { resolveLocationAncestors } from "./location.service.js";
 import { namesFromChain } from "./onboarding.service.js";
+import { bestEffort } from "../utils/best-effort.js";
+import { syncTeamRecovery } from "./team-recovery.service.js";
 import { bookingEligibilityFor } from "./team-booking-eligibility.service.js";
 import { teamMaxDifficulty, vendorRoles } from "../utils/vendor-capability.js";
 
 import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, findMyTeams, endTeamMembership, transferTeamOwnership, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
-import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, MyTeam, TeamMembershipChange, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
+import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, MyTeam, TeamMembershipChange, TeamMembershipEnded, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
 import { toRupees } from "../utils/money.js";
 import { logger } from "../utils/logger.js";
@@ -295,11 +298,15 @@ export const acceptTeamInvitationService = async (
     );
   }
 
-  return acceptTeamInvitation(
+  const accepted = await acceptTeamInvitation(
     invitationId,
     invitation.teamId,
     userId,
   );
+  // A qualified guide may have joined in time to save booked departures.
+  await bestEffort("Team recovery check failed", () => syncTeamRecovery(invitation.teamId));
+
+  return accepted;
 };
 
 
@@ -643,18 +650,45 @@ const requireActiveMembership = async (teamId: string, userId: string) => {
 };
 
 /**
- * A member leaves a team (§4). The owner must hand over ownership first.
- * The team's level follows its remaining members; its published packages
- * stay published (decided 2026-12-11).
+ * Ends a membership and deals with what the team can no longer lead: the owner
+ * and staff are told which published packages stopped taking bookings, and
+ * booked departures get their deadline (team-accounts-checklist.md §6).
  */
-export const leaveTeamService = async (userId: string, teamId: string): Promise<TeamMembershipChange> => {
+const endMembership = async (teamId: string, member: { id: string; userId: string }, status: "LEFT" | "REMOVED"): Promise<TeamMembershipEnded> => {
+  const affectedPackages = await membershipImpact(teamId, member.userId);
+  const result = await endTeamMembership(member.id, status);
+
+  if (affectedPackages.length) {
+    await bestEffort("Paused packages email failed", async () => {
+      const owner = await findTeamOwnerContact(teamId);
+      if (!owner) return;
+
+      const lines = [
+        `A member ${status === "LEFT" ? "left" : "was removed from"} ${owner.teamName}. These packages stay visible but take no bookings until a qualified guide joins:`,
+        ...affectedPackages.map(({ id, title }) => title ?? id),
+      ];
+      await bestEffort("Paused packages staff email failed", () => notifyStaff(`${owner.teamName}: packages stopped taking bookings`, lines));
+      await sendNotice(owner.email, "Some of your packages stopped taking bookings", lines);
+    });
+  }
+  await bestEffort("Team recovery check failed", () => syncTeamRecovery(teamId));
+
+  return { ...result, affectedPackages };
+};
+
+/**
+ * A member leaves a team (§4). The owner must hand over ownership first.
+ * The team's level follows its remaining members: packages above it stay
+ * visible but take no bookings until the team qualifies again (§6).
+ */
+export const leaveTeamService = async (userId: string, teamId: string): Promise<TeamMembershipEnded> => {
   const membership = await requireActiveMembership(teamId, userId);
 
   if (membership.role === "OWNER") {
     throw new CustomError("Hand over ownership to another member before leaving the team", 409);
   }
 
-  const result = await endTeamMembership(membership.id, "LEFT");
+  const result = await endMembership(teamId, { id: membership.id, userId }, "LEFT");
   logger.info({ userId, teamId }, "Team member left");
 
   return result;
@@ -665,7 +699,7 @@ export const removeTeamMemberService = async (
   userId: string,
   teamId: string,
   memberUserId: string,
-): Promise<TeamMembershipChange> => {
+): Promise<TeamMembershipEnded> => {
   const owner = await requireActiveMembership(teamId, userId);
 
   if (owner.role !== "OWNER") {
@@ -682,7 +716,7 @@ export const removeTeamMemberService = async (
     throw new CustomError("Team member not found", 404);
   }
 
-  const result = await endTeamMembership(member.id, "REMOVED");
+  const result = await endMembership(teamId, { id: member.id, userId: memberUserId }, "REMOVED");
   logger.info({ userId, teamId, memberUserId }, "Team member removed");
 
   return result;
@@ -715,3 +749,10 @@ export const transferTeamOwnershipService = async (
 
   return result;
 };
+
+export async function previewMembershipImpact(userId: string, teamId: string, leavingUserId: string) {
+  const member = await requireActiveMembership(teamId, userId);
+  if (userId !== leavingUserId && member.role !== "OWNER") throw new CustomError("Only the owner can preview removal of another member", 403);
+  await requireActiveMembership(teamId, leavingUserId);
+  return { affectedPackages: await membershipImpact(teamId, leavingUserId) };
+}

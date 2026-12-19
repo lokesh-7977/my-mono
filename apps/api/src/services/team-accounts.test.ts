@@ -5,17 +5,23 @@ vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/team.repository.js");
 vi.mock("../repositories/package.repository.js");
 vi.mock("../repositories/auth.repository.js", () => ({ findById: vi.fn(async () => ({ role: "VENDOR" })) }));
-vi.mock("../lib/email.service.js", () => ({ sendVendorOnboardingInvitationEmail: vi.fn() }));
+vi.mock("../lib/email.service.js", () => ({ sendVendorOnboardingInvitationEmail: vi.fn(), sendNotice: vi.fn(), notifyStaff: vi.fn() }));
+vi.mock("./team-recovery.service.js", () => ({ syncTeamRecovery: vi.fn() }));
 
 const Team = await import("../repositories/team.repository.js");
 const Pkg = await import("../repositories/package.repository.js");
+const Email = await import("../lib/email.service.js");
+const { syncTeamRecovery } = await import("./team-recovery.service.js");
 const TeamService = await import("./team.service.js");
 const PackageService = await import("./package.service.js");
 
 const member = (role: string, status = "ACTIVE", id = "m1") => ({ id, role, status }) as never;
 const types = (...vendorTypes: string[]) => vendorTypes.map((vendorType) => ({ user: { vendorProfile: { vendorType } } }));
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(Team.membershipImpact).mockResolvedValue([]);
+});
 
 describe("my teams", () => {
   it("returns the caller's role and each team's trek level from trek-role members only", async () => {
@@ -35,6 +41,38 @@ describe("membership changes", () => {
     vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER"));
     await TeamService.leaveTeamService("u1", "t1");
     expect(Team.endTeamMembership).toHaveBeenCalledWith("m1", "LEFT");
+  });
+
+  it("leaving reports the paused packages, tells owner and staff, and starts the recovery time", async () => {
+    vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER"));
+    vi.mocked(Team.membershipImpact).mockResolvedValue([{ id: "p1", title: "Summit" }]);
+    vi.mocked(Team.endTeamMembership).mockResolvedValue({ id: "m1", status: "LEFT" } as never);
+    vi.mocked(Team.findTeamOwnerContact).mockResolvedValue({ teamName: "Summit Co", email: "owner@example.com" });
+    await expect(TeamService.leaveTeamService("u1", "t1")).resolves.toMatchObject({ status: "LEFT", affectedPackages: [{ id: "p1", title: "Summit" }] });
+    expect(Team.membershipImpact).toHaveBeenCalledWith("t1", "u1");
+    expect(Email.sendNotice).toHaveBeenCalledWith("owner@example.com", expect.any(String), expect.arrayContaining([expect.stringContaining("Summit")]));
+    expect(Email.notifyStaff).toHaveBeenCalledOnce();
+    expect(syncTeamRecovery).toHaveBeenCalledWith("t1");
+  });
+
+  it("sends nothing when no package is affected, and an email failure never undoes the change", async () => {
+    vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER"));
+    vi.mocked(Team.membershipImpact).mockResolvedValue([]);
+    await TeamService.leaveTeamService("u1", "t1");
+    expect(Email.notifyStaff).not.toHaveBeenCalled();
+
+    vi.mocked(Team.membershipImpact).mockResolvedValue([{ id: "p1", title: "Summit" }]);
+    vi.mocked(Team.findTeamOwnerContact).mockRejectedValue(new Error("down"));
+    vi.mocked(syncTeamRecovery).mockRejectedValue(new Error("down"));
+    await expect(TeamService.leaveTeamService("u1", "t1")).resolves.toBeDefined();
+  });
+
+  it("joining re-checks the team's departures", async () => {
+    vi.mocked(Team.findTeamInvitationById).mockResolvedValue({ id: "i1", teamId: "t1", invitedUserId: "u1", status: "PENDING", expiresAt: null } as never);
+    vi.mocked(Team.findApprovedVendorById).mockResolvedValue({ id: "u1" } as never);
+    vi.mocked(Team.findTeamMember).mockResolvedValue(null);
+    await TeamService.acceptTeamInvitationService("u1", "i1");
+    expect(syncTeamRecovery).toHaveBeenCalledWith("t1");
   });
 
   it("the owner can't leave without handing over ownership", async () => {
