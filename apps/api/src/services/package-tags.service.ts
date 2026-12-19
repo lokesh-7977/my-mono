@@ -31,6 +31,8 @@ export type PackageTagFacts = {
   routeName: string | null;
   beginnerFriendly: boolean;
   durationDays: number | null;
+  /** Single-day treks may say how many hours they take. */
+  durationHours?: number | null;
   publishedAt: Date | null;
   /** Seats left on the next open departure; null when there is none. */
   nextDepartureSeats: number | null;
@@ -111,11 +113,10 @@ export const resolvePackageTags = (
   }
 
   if (facts.durationDays) {
-    derived.push({
-      key: "duration",
-      label: `${facts.durationDays} ${facts.durationDays === 1 ? "Day" : "Days"}`,
-      source: "derived",
-    });
+    const [count, unit] = facts.durationDays === 1 && facts.durationHours
+      ? [facts.durationHours, "Hour"]
+      : [facts.durationDays, "Day"];
+    derived.push({ key: "duration", label: `${count} ${unit}${count === 1 ? "" : "s"}`, source: "derived" });
   }
 
   return [...platform, ...computed, ...vendor, ...derived].slice(0, cap);
@@ -128,6 +129,7 @@ export const tagFactsFor = (
   row: {
     route?: { name: string | null } | null;
     durationDays: number | null;
+    durationHours?: number | null;
     publishedAt?: Date | null;
     tags?: StoredTag[];
   },
@@ -145,6 +147,7 @@ export const tagFactsFor = (
     routeName: row.route?.name ?? null,
     beginnerFriendly: stats.beginnerFriendly,
     durationDays: row.durationDays,
+    durationHours: row.durationHours ?? null,
     publishedAt: row.publishedAt ?? null,
     nextDepartureSeats: stats.nextDepartureSeats,
     rating: stats.rating,

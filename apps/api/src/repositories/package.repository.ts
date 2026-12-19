@@ -3,7 +3,7 @@ import { CustomError } from "../utils/custom-error.js";
 import { ScheduleStatus } from "@mono/database";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import type { ItineraryType, MasterTrek, ScheduleType } from "@mono/database";
-import { durationDaysFor } from "../utils/itinerary-type.js";
+import { itineraryDuration } from "../utils/itinerary-type.js";
 import { uuidv7 } from "uuidv7";
 import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
 import { toPaise } from "../utils/money.js";
@@ -28,6 +28,8 @@ export const createPackage = async (
       locationId: masterTrek.locationId,
       difficulty: masterTrek.difficulty,
       durationDays: masterTrek.durationDays,
+      // Single-day treks show hours, on the cards and in the duration tag.
+      durationHours: masterTrek.durationHours,
       distanceKm: masterTrek.distanceKm,
     },
 
@@ -271,7 +273,7 @@ export const createPackageItinerary = async (
       data: {
         ...(routeId && { route: { connect: { id: routeId } } }),
         itineraryType,
-        durationDays: durationDaysFor(itineraryType, days.length),
+        ...itineraryDuration(itineraryType, days.length),
         ...stats,
       },
     });
@@ -1722,7 +1724,7 @@ export const syncPackageDurationDays = async (packageId: string, itineraryType: 
 
   return prisma.package.update({
     where: { id: packageId },
-    data: { durationDays: durationDaysFor(itineraryType, days) },
+    data: itineraryDuration(itineraryType, days),
     select: { id: true, durationDays: true },
   });
 };

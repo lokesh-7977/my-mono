@@ -1372,6 +1372,7 @@ export const getPublicPackageDetailService = async (
       {
         route: pkg.route ?? null,
         durationDays: pkg.durationDays ?? null,
+        durationHours: pkg.durationHours ?? null,
         publishedAt: pkg.publishedAt ?? null,
         tags: pkg.tags as unknown as StoredTag[],
       },

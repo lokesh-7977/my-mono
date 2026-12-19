@@ -1,4 +1,4 @@
-import { HoursSchema } from "./hours.validator.js";
+import { DayDurationSchema, HoursSchema } from "./hours.validator.js";
 import { z } from "@hono/zod-openapi";
 import { DUPLICATE_DAY_MESSAGE, hasUniqueDayNumbers } from "../utils/day-numbers.js";
 import { Difficulty, ItineraryType, TrekStatus } from "@mono/database";
@@ -62,9 +62,7 @@ export const TrekItineraryDayInputSchema = z.object({
     example: 4,
   }),
 
-  duration: z.string().optional().openapi({
-    example: "4 hours",
-  }),
+  duration: DayDurationSchema.optional(),
 
   altitude: z.number().positive().optional().openapi({
     example: 2780,

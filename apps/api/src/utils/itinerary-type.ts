@@ -48,6 +48,12 @@ export const itineraryProblems = (type: ItineraryType, items: Item[]): string[] 
   return problems;
 };
 
+/** A package's duration after its itinerary changed. Hours are for single-day treks, so a multi-day itinerary clears them. */
+export const itineraryDuration = (type: ItineraryType, itemCount: number) => ({
+  durationDays: durationDaysFor(type, itemCount),
+  ...(type === "MULTI_DAY" && itemCount > 0 && { durationHours: null }),
+});
+
 /** Days a package counts as in filters and lists: a single-day itinerary is 1 day. */
 export const durationDaysFor = (type: ItineraryType, itemCount: number): number | null =>
   itemCount === 0 ? null : type === "SINGLE_DAY" ? 1 : itemCount;

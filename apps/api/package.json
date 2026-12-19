@@ -16,7 +16,8 @@
     "db:post-push": "tsx src/scripts/db-post-push.ts",
     "seed:languages": "tsx src/scripts/seed-languages.ts",
     "migrate:user-languages": "tsx src/scripts/migrate-user-languages.ts",
-    "migrate:private-certificates": "tsx src/scripts/migrate-private-certificates.ts"
+    "migrate:private-certificates": "tsx src/scripts/migrate-private-certificates.ts",
+    "route-days": "tsx src/scripts/route-days.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

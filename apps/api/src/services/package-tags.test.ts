@@ -87,6 +87,15 @@ describe("resolvePackageTags", () => {
     expect(resolvePackageTags({ ...base, routeName: null, beginnerFriendly: false, durationDays: 1 }, now)[0]!.label).toBe("1 Day");
   });
 
+  it("shows hours for a single-day trek that has them", () => {
+    const label = (durationDays: number, durationHours: number | null) =>
+      resolvePackageTags({ ...base, routeName: null, beginnerFriendly: false, durationDays, durationHours }, now)[0]!.label;
+    expect(label(1, 6)).toBe("6 Hours");
+    expect(label(1, 1)).toBe("1 Hour");
+    expect(label(1, null)).toBe("1 Day");
+    expect(label(3, 6)).toBe("3 Days");
+  });
+
   it("applies a cap after ordering", () => {
     const tags = resolvePackageTags({ ...base, isMostPopular: true }, now, 2);
     expect(keys(tags)).toEqual(["most-popular", "route"]);
