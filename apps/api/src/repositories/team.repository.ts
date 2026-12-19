@@ -272,15 +272,12 @@ export const acceptTeamInvitation = async (
   userId: string,
 ): Promise<TeamInvitationActionResponse> => {
   return prisma.$transaction(async (tx) => {
-    await tx.teamMember.create({
-      data: {
-        id:uuidv7(),
-        teamId,
-        userId,
-        role: "MEMBER",
-        status: "ACTIVE",
-        joinedAt: new Date(),
-      },
+    // A former member keeps their (teamId, userId) row, so coming back reactivates it.
+    const membership = { role: "MEMBER" as const, status: "ACTIVE" as const, joinedAt: new Date() };
+    await tx.teamMember.upsert({
+      where: { teamId_userId: { teamId, userId } },
+      create: { id: uuidv7(), teamId, userId, ...membership },
+      update: membership,
     });
 
     const invitation =
@@ -466,6 +463,7 @@ export const findTeamPublicProfileById = async (
       },
 
       members: {
+        where: { status: "ACTIVE" },
         orderBy: {
           joinedAt: "asc",
         },
