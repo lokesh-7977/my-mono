@@ -328,7 +328,7 @@ export const findBookingSummaryById = async (
 
       payments: {
         where: {
-          status: "SUCCESS",
+          status: { in: ["SUCCESS", "REFUNDED"] },
         },
 
         orderBy: {
@@ -342,6 +342,9 @@ export const findBookingSummaryById = async (
           paymentGateway: true,
           status: true,
           paidAt: true,
+          refundStatus: true,
+          refundAmountPaise: true,
+          refundedAt: true,
         },
       },
 

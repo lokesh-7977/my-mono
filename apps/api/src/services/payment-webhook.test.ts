@@ -7,6 +7,8 @@ vi.mock("../repositories/payment.repository.js", () => ({
   findPaymentForVerification: vi.fn(), findPendingPayment: vi.fn(), markPaymentFailed: vi.fn(),
   markPendingPaymentFailed: vi.fn(), updateBookingBalanceDueDate: vi.fn(), updatePaymentGatewayOrder: vi.fn(),
 }));
+vi.mock("./refund.service.js", () => ({ processRefund: vi.fn() }));
+const { processRefund } = await import("./refund.service.js");
 const repo = await import("../repositories/payment.repository.js");
 const { handleRazorpayWebhookService, verifyPaymentService } = await import("./payment.service.js");
 const payment = { id: "p1", amountPaise: 10000, amount: 100, currency: "INR", gatewayOrderId: "order_1", gatewayPaymentId: null,
@@ -51,6 +53,11 @@ describe("Razorpay webhook settlement", () => {
     vi.mocked(repo.findPaymentByGatewayOrderId).mockResolvedValue({ ...payment, status: "FAILED" } as never);
     await send("payment.captured");
     expect(repo.completePaymentAndConfirmBooking).toHaveBeenCalled();
+  });
+  it("refunds a capture that arrives after the departure was cancelled", async () => {
+    vi.mocked(repo.completePaymentAndConfirmBooking).mockResolvedValue({ alreadyProcessed: false, refundDue: true } as never);
+    await expect(send("payment.captured")).resolves.toMatchObject({ processed: true });
+    expect(processRefund).toHaveBeenCalledWith("p1");
   });
   it("accepts a repeated delivery for a payment that was refunded since", async () => {
     vi.mocked(repo.findPaymentByGatewayOrderId).mockResolvedValue({ ...payment, status: "REFUNDED" } as never);

@@ -1,4 +1,6 @@
 import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
+import { bestEffort } from "../utils/best-effort.js";
+import { processRefund } from "./refund.service.js";
 import { razorpay } from "../lib/razorpay.service.js";
 import { completePaymentAndConfirmBooking, createBalancePayment, createPendingPayment, findBookingForBalancePayment, findBookingForPayment, findPaymentByGatewayOrderId, findPaymentForVerification, findPendingPayment, markPaymentFailed, markPendingPaymentFailed, updateBookingBalanceDueDate, updatePaymentGatewayOrder } from "../repositories/payment.repository.js";
 import type { CreateBalanceOrderResponse, RazorpayWebhookPayload } from "../types/booking.js";
@@ -617,6 +619,11 @@ export const handleRazorpayWebhookService = async (
         participantCount,
         razorpayPayment.id,
       );
+
+    if (result.refundDue) {
+      // Not awaited: Razorpay expects a quick answer, and the jobs finish a failed attempt.
+      void bestEffort("Refund attempt failed", () => processRefund(payment.id));
+    }
 
     return {
       processed: true,

@@ -204,6 +204,8 @@ export type BookingSummary = {
     balanceDueDate: Date | null;
     paymentGateway: string | null;
     paidAt: Date | null;
+    /** Set once a cancelled departure is being refunded; amountPaid keeps what was paid. */
+    refund: { status: "IN_PROGRESS" | "REFUNDED"; amount: number; refundedAt: Date | null } | null;
   };
 };
 

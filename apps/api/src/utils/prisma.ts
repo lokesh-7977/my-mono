@@ -65,3 +65,6 @@ export const prisma = new PrismaClient({
     },
   },
 });
+
+/** The client inside `prisma.$transaction(async (tx) => ...)`. */
+export type TransactionClient = Omit<typeof prisma, "$connect" | "$disconnect" | "$on" | "$transaction" | "$extends" | "$use">;

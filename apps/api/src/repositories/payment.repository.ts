@@ -1,4 +1,5 @@
 import { prisma } from "../utils/prisma.js";
+import { markPaymentsForRefund } from "./refund.repository.js";
 import { uuidv7 } from "uuidv7";
 
 
@@ -217,6 +218,7 @@ export const completePaymentAndConfirmBooking = async (
           payment: existingPayment,
           booking: existingBooking,
           alreadyProcessed: true,
+          refundDue: false,
         };
       }
 
@@ -246,6 +248,21 @@ export const completePaymentAndConfirmBooking = async (
       throw new Error("PAYMENT_NOT_FOUND");
     }
 
+    // The money arrived after the departure was cancelled: keep the payment and
+    // give it back, instead of refusing a capture that already happened.
+    const refundIfCancelled = async () => {
+      const cancelled = await tx.packageBooking.findUnique({
+        where: { id: bookingId },
+        select: { id: true, status: true },
+      });
+      if (cancelled?.status !== "CANCELLED") return null;
+
+      await markPaymentsForRefund(tx, [bookingId]);
+      await tx.packageBooking.updateMany({ where: { id: bookingId }, data: { cancelNoticeDueAt: new Date() } });
+
+      return { payment, booking: cancelled, alreadyProcessed: false, refundDue: true };
+    };
+
     let booking;
 
     if (payment.paymentType === "BALANCE") {
@@ -255,6 +272,8 @@ export const completePaymentAndConfirmBooking = async (
         data: { status: "CONFIRMED", updatedAt: new Date() },
       });
       if (claim.count !== 1) {
+        const refund = await refundIfCancelled();
+        if (refund) return refund;
         throw new Error("BOOKING_NOT_CONFIRMED");
       }
       const existingBooking = await tx.packageBooking.findUnique({
@@ -277,6 +296,8 @@ export const completePaymentAndConfirmBooking = async (
         data: { status: "CONFIRMED" },
       });
       if (bookingClaim.count !== 1) {
+        const refund = await refundIfCancelled();
+        if (refund) return refund;
         throw new Error("BOOKING_NOT_PENDING");
       }
       if (!Number.isInteger(participantCount) || participantCount <= 0) {
@@ -324,6 +345,7 @@ export const completePaymentAndConfirmBooking = async (
       payment,
       booking,
       alreadyProcessed: false,
+      refundDue: false,
     };
   });
 };

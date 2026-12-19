@@ -8,6 +8,7 @@ vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/booking.repository.js");
 vi.mock("../repositories/payment.repository.js");
 vi.mock("../repositories/team.repository.js");
+vi.mock("../lib/email.service.js", () => ({ notifyStaff: vi.fn(), sendNotice: vi.fn() }));
 
 const BookingRepo = await import("../repositories/booking.repository.js");
 const PaymentRepo = await import("../repositories/payment.repository.js");
@@ -129,6 +130,24 @@ describe("bookings", () => {
       amountPaid: 59.97,
       remainingAmount: 0,
     });
+  });
+});
+
+describe("a refunded booking", () => {
+  const summary = async (payments: object[]) => {
+    vi.mocked(BookingRepo.findBookingSummaryById).mockResolvedValue({
+      ...booking, status: "CANCELLED", schedule: { ...schedule, package: { id: "p", title: "T", createdBy: { id: "v" } } }, payments,
+    } as never);
+    return (await getBookingSummaryService("b1", "u1")).paymentSummary;
+  };
+
+  it("shows what is coming back, and when all of it is back", async () => {
+    const refundedAt = new Date();
+    const balance = { amountPaise: 4498, refundAmountPaise: 4498, refundStatus: "FAILED" };
+    const deposit = { amountPaise: 1499, refundAmountPaise: 1499, refundStatus: "PROCESSED", refundedAt };
+    expect(await summary([balance, deposit])).toMatchObject({ amountPaid: 59.97, refund: { status: "IN_PROGRESS", amount: 59.97, refundedAt: null } });
+    expect(await summary([deposit])).toMatchObject({ refund: { status: "REFUNDED", amount: 14.99, refundedAt } });
+    expect(await summary([{ amountPaise: 1499 }])).toMatchObject({ refund: null });
   });
 });
 

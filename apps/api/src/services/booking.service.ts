@@ -4,7 +4,7 @@ import type { BookingPaymentDisplayStatus, BookingSummary, CreateBookingInput, C
 import { findTeamMember } from "../repositories/team.repository.js";
 import { CustomError } from "../utils/custom-error.js";
 import { depositPaise, toRupees } from "../utils/money.js";
-import type { UserRole } from "@mono/database";
+import type { RefundStatus, UserRole } from "@mono/database";
 
 const canViewBooking = async (
   userId: string,
@@ -526,6 +526,23 @@ export const getBookingPaymentOptionsService = async (
 };
 
 
+/** A failed attempt is retried by the jobs, so to the trekker it is still on its way. */
+const refundSummary = (
+  payments: Array<{ refundStatus: RefundStatus | null; refundAmountPaise: number | null; refundedAt: Date | null }>,
+): BookingSummary["paymentSummary"]["refund"] => {
+  const refunds = payments.filter(({ refundStatus }) => refundStatus);
+  if (!refunds.length) return null;
+
+  const done = refunds.every(({ refundStatus }) => refundStatus === "PROCESSED");
+  const latest = Math.max(...refunds.map(({ refundedAt }) => refundedAt?.getTime() ?? 0));
+
+  return {
+    status: done ? "REFUNDED" : "IN_PROGRESS",
+    amount: toRupees(refunds.reduce((sum, { refundAmountPaise }) => sum + (refundAmountPaise ?? 0), 0)),
+    refundedAt: done ? new Date(latest) : null,
+  };
+};
+
 export const getBookingSummaryService = async (
   bookingId: string,
   userId: string,
@@ -619,6 +636,7 @@ export const getBookingSummaryService = async (
       paymentGateway:
         latestSuccessfulPayment?.paymentGateway ?? null,
       paidAt: latestSuccessfulPayment?.paidAt ?? null,
+      refund: refundSummary(booking.payments),
     },
   };
 };
