@@ -591,6 +591,12 @@ export const BulkCancelPackageSchedulesSchema = z.object({
 
 
 export const GetMyActivitiesQuerySchema = TableQuerySchema.extend({
+  state: z.enum(["ACTIVE", "INACTIVE", "DRAFT", "CLOSED"]).optional().openapi({
+    description: "ACTIVE: trekkers can book it. INACTIVE: published without a bookable departure, or deactivated. CLOSED: closed for good (PATCH /{id}/close).",
+  }),
+  difficulty: z.enum(["EASY", "MODERATE", "DIFFICULT", "PRO"]).optional(),
+  minDays: z.coerce.number().int().positive().optional(),
+  maxDays: z.coerce.number().int().positive().optional(),
 
   teamId: z
     .string()

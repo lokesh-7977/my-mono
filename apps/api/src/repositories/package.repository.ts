@@ -1,4 +1,6 @@
 import { findSchedulesWithTrek } from "./booking-stats.repository.js";
+import { findTeamLevelMemberTypes } from "./team.repository.js";
+import { teamMaxDifficulty, reaches, DIFFICULTY_ORDER } from "../utils/vendor-capability.js";
 import { normalizeSchedule } from "../utils/schedule-input.js";
 import { CustomError } from "../utils/custom-error.js";
 import { ScheduleStatus } from "@mono/database";
@@ -911,21 +913,25 @@ export const findVendorPackages = async (
 
   // Account scope (team-accounts-checklist.md §2): a team's packages, or the
   // caller's personal ones (teamId null or unset).
+  const now = new Date();
+  const level = query.teamId ? teamMaxDifficulty(await findTeamLevelMemberTypes(query.teamId)) : null;
+  const active = {
+    status: "PUBLISHED" as const,
+    ...(query.teamId && { masterTrek: { difficulty: { in: DIFFICULTY_ORDER.filter(d => level && reaches(level.maxDifficulty, d)) } } }),
+    schedules: { some: { status: "OPEN" as const, startDate: { gt: now }, availableSeats: { gt: 0 }, AND: [
+      { OR: [{ bookingStartDate: null }, { bookingStartDate: { isSet: false } }, { bookingStartDate: { lte: now } }] },
+      { OR: [{ bookingEndDate: null }, { bookingEndDate: { isSet: false } }, { bookingEndDate: { gte: now } }] },
+    ] } },
+  };
   const where = {
-    ...(query.teamId
-      ? { teamId: query.teamId }
-      : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] }),
-
-    ...(query.status && {
-      status: query.status,
-    }),
-
-    ...(query.search && {
-      title: {
-        contains: query.search,
-        mode: "insensitive" as const,
-      },
-    }),
+    AND: [
+      query.teamId ? { teamId: query.teamId } : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] },
+      ...(query.status ? [{ status: query.status }] : []),
+      ...(query.difficulty ? [{ difficulty: query.difficulty }] : []),
+      ...(query.minDays || query.maxDays ? [{ durationDays: { ...(query.minDays && { gte: query.minDays }), ...(query.maxDays && { lte: query.maxDays }) } }] : []),
+      ...(query.search ? [{ OR: [{ title: textMatch(query.search) }, { location: { name: textMatch(query.search) } }] }] : []),
+      ...(query.state === "ACTIVE" ? [active] : query.state === "DRAFT" ? [{ status: "DRAFT" as const }] : query.state === "CLOSED" ? [{ status: "CANCELLED" as const }] : query.state === "INACTIVE" ? [{ status: { in: ["PUBLISHED" as const, "INACTIVE" as const] }, NOT: active }] : []),
+    ],
   };
 
   const [packages, total] = await Promise.all([
@@ -935,6 +941,12 @@ export const findVendorPackages = async (
       select: {
         id: true,
         title: true,
+        teamId: true,
+        galleryImages: true,
+        location: { select: { id: true, name: true } },
+        distanceKm: true,
+        difficulty: true,
+        masterTrek: { select: { coverImageUrl: true, maxAltitude: true, difficulty: true } },
         status: true,
         durationDays: true,
         durationHours: true,
@@ -959,6 +971,9 @@ export const findVendorPackages = async (
             startDate: true,
             endDate: true,
             availableSeats: true,
+            maxParticipants: true,
+            bookingStartDate: true,
+            bookingEndDate: true,
           },
         },
       },

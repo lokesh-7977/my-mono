@@ -1212,8 +1212,12 @@ export const getMyActivitiesService = async (
     await findVendorPackages(userId, query);
 
   const now = new Date();
+  const eligibilities = await bookingEligibilityFor(packages.map((pkg) => ({
+    id: pkg.id, teamId: pkg.teamId, difficulty: pkg.masterTrek?.difficulty ?? pkg.difficulty,
+  })));
 
   const items = packages.map((pkg) => {
+    const eligibility = eligibilities.get(pkg.id)!;
     const nextSchedule =
       pkg.schedules.find(
         (schedule) =>
@@ -1224,6 +1228,13 @@ export const getMyActivitiesService = async (
       id: pkg.id,
       title: pkg.title,
       status: pkg.status,
+      ...eligibility,
+      state: pkg.status === "DRAFT" ? "DRAFT" as const : pkg.status === "CANCELLED" ? "CLOSED" as const : pkg.status === "PUBLISHED" && eligibility.takingBookings && pkg.schedules.some(s => s.startDate > now && s.availableSeats > 0 && (!s.bookingStartDate || s.bookingStartDate <= now) && (!s.bookingEndDate || s.bookingEndDate >= now)) ? "ACTIVE" as const : "INACTIVE" as const,
+      coverImageUrl: pkg.galleryImages?.[0] ?? pkg.masterTrek?.coverImageUrl ?? null,
+      location: pkg.location,
+      distanceKm: pkg.distanceKm,
+      difficulty: pkg.difficulty,
+      maxAltitude: pkg.masterTrek?.maxAltitude ?? null,
       durationDays: pkg.durationDays,
       durationHours: pkg.durationHours ?? null,
       itineraryType: pkg.itineraryType,
@@ -1237,6 +1248,7 @@ export const getMyActivitiesService = async (
             currency: nextSchedule.currency,
             startDate: nextSchedule.startDate,
             endDate: nextSchedule.endDate,
+            maxParticipants: nextSchedule.maxParticipants,
             availableSeats:
               nextSchedule.availableSeats,
           }
