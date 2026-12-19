@@ -647,7 +647,7 @@ export const getAllMasterTreksUserService = async (
 
 export const getMasterTrekBySlugUserService = async (
   slug: string,
-): Promise<MasterTrekUserResponse & LocationContext> => {
+): Promise<Omit<MasterTrekUserResponse, "packages"> & LocationContext> => {
   const trek = await getMasterTrekBySlugUser(slug);
 
   if (!trek || trek.status !== "ACTIVE") {
@@ -661,8 +661,9 @@ export const getMasterTrekBySlugUserService = async (
 
   const locationContext = await getLocationContextService(trek.locationId);
 
+  const { packages, ...detail } = trek;
   return {
-    ...trek,
+    ...detail,
     startingPrice,
     currency,
     ...locationContext,

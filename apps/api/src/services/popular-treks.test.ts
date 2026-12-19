@@ -7,7 +7,7 @@ vi.mock("../repositories/booking-stats.repository.js");
 
 const CardRepo = await import("../repositories/trek-card.repository.js");
 const StatsRepo = await import("../repositories/booking-stats.repository.js");
-const { rollUpBookings, getBookingCounts, POPULAR_WINDOW_DAYS, POPULAR_MIN_BOOKINGS } = await import("./booking-stats.service.js");
+const { invalidateBookingCounts, rollUpBookings, getBookingCounts, POPULAR_WINDOW_DAYS, POPULAR_MIN_BOOKINGS } = await import("./booking-stats.service.js");
 const { getPopularTreksService } = await import("./trek-card.service.js");
 
 const row = (id: string) => ({
@@ -73,6 +73,7 @@ describe("getBookingCounts", () => {
 
 describe("getPopularTreksService", () => {
   beforeEach(() => {
+  invalidateBookingCounts();
     vi.mocked(StatsRepo.countBookingsBySchedule).mockResolvedValue([
       { scheduleId: "a1", count: 10 },
       { scheduleId: "b1", count: 4 },

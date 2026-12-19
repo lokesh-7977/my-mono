@@ -1349,9 +1349,10 @@ export const getPublicPackageDetailService = async (
     throw new CustomError("Package not found", 404);
   }
 
-  const guideProfile = await getGuideProfileService(pkg.createdBy.id);
-
-  const { byPackage } = await getBookingCounts();
+  const [guideProfile, { byPackage }, locationContext] = await Promise.all([
+    getGuideProfileService(pkg.createdBy.id), getBookingCounts(),
+    getLocationContextService(pkg.location?.id ?? pkg.masterTrek?.locationId ?? null),
+  ]);
   const packageReviews = (pkg as { reviews?: { rating: number }[] }).reviews ?? [];
   const packageRating = packageReviews.length
     ? Math.round((packageReviews.reduce((sum, r) => sum + r.rating, 0) / packageReviews.length) * 10) / 10
@@ -1374,9 +1375,6 @@ export const getPublicPackageDetailService = async (
     ),
   );
 
-  const locationContext = await getLocationContextService(
-    pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
-  );
 
 
 

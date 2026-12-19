@@ -3,7 +3,7 @@ import { prisma } from "../utils/prisma.js";
 
 export const findActiveTrekById = async (masterTrekId: string) => {
   return prisma.masterTrek.findFirst({
-    where: { id: masterTrekId, status: "ACTIVE" },
+    where: { OR: [{ id: masterTrekId }, { slug: masterTrekId }], status: "ACTIVE" },
     select: { id: true },
   });
 };

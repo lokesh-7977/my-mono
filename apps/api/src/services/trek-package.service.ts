@@ -143,20 +143,26 @@ export const listTrekPackagesService = async (
   query: TrekPackagesQuery,
   userId?: string,
 ): Promise<TrekPackageList> => {
-  const trek = await findActiveTrekById(masterTrekId);
+  // Both at once: the listing matches the trek by id or slug itself.
+  const [trek, list] = await Promise.all([
+    findActiveTrekById(masterTrekId),
+    listPublicPackages(query, userId, masterTrekId),
+  ]);
 
   if (!trek) {
     throw new CustomError("Trek not found", 404);
   }
 
-  return listPublicPackages({ ...query, masterTrekId }, userId);
+  return list;
 };
 
-export async function listPublicPackages(query: TrekPackagesQuery, userId?: string): Promise<TrekPackageList> {
+export async function listPublicPackages(query: TrekPackagesQuery, userId?: string, trekIdOrSlug?: string): Promise<TrekPackageList> {
   const locationIds = query.locationId ? await findLocationAndDescendantIds(query.locationId) : undefined;
   const [rows, { byPackage }] = await Promise.all([
     findTrekPackageRows({
-      masterTrekId: query.masterTrekId,
+      ...(trekIdOrSlug
+        ? { masterTrek: { OR: [{ id: trekIdOrSlug }, { slug: trekIdOrSlug }] } }
+        : { masterTrekId: query.masterTrekId }),
       ...(locationIds && { locationId: { in: locationIds } }),
       ...(query.difficulty?.length && { difficulty: { in: query.difficulty } }),
       ...((query.minDuration !== undefined || query.maxDuration !== undefined) && {
