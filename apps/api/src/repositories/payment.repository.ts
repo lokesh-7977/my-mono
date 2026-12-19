@@ -35,6 +35,7 @@ export const findBookingForPayment = async (
         select: {
           id: true,
           packageId: true,
+          cancellationRequests: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
           package: { select: { teamId: true, masterTrek: { select: { difficulty: true } } } },
 
           startDate: true,
@@ -418,6 +419,7 @@ export const findBookingForBalancePayment = async (
         select: {
           id: true,
           packageId: true,
+          cancellationRequests: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
           package: { select: { teamId: true, masterTrek: { select: { difficulty: true } } } },
           startDate: true,
           allowPartialPayment: true,

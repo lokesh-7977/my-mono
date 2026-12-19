@@ -28,6 +28,11 @@ it("lists the soonest first by default without counting bookings", async () => {
   expect(db.packageBooking.groupBy).not.toHaveBeenCalled();
 });
 
+it("leaves out departures that staff may cancel", async () => {
+  await order({ limit: 5 });
+  expect(db.packageSchedule.groupBy.mock.calls[0]![0].where.cancellationRequests).toEqual({ none: { status: "PENDING" } });
+});
+
 it("popular ranks by bookings, then by date", async () => {
   expect(await order({ limit: 5, sort: "popular" })).toEqual(["b", "c", "a"]);
   const { where } = db.packageBooking.groupBy.mock.calls[0]![0];

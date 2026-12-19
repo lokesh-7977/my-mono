@@ -133,6 +133,23 @@ describe("bookings", () => {
   });
 });
 
+describe("a departure under cancellation review", () => {
+  const underReview = { ...schedule, cancellationRequests: [{ id: "r1" }] };
+
+  it("takes no booking, payment or balance", async () => {
+    vi.mocked(BookingRepo.findScheduleForBooking).mockResolvedValue({ ...underReview, pricePaise: 1999, package: { status: "PUBLISHED", visibility: "PUBLIC" } } as never);
+    vi.mocked(PaymentRepo.findBookingForPayment).mockResolvedValue({ ...booking, schedule: underReview } as never);
+    vi.mocked(PaymentRepo.findBookingForBalancePayment).mockResolvedValue({ ...booking, status: "CONFIRMED", schedule: underReview, payments: [{ paymentType: "DEPOSIT", status: "SUCCESS", amountPaise: 1499 }] } as never);
+
+    for (const attempt of [
+      createBookingService("u1", { scheduleId: "s1", adultCount: 1, childCount: 0 }),
+      createPaymentOrderService("u1", { bookingId: "b1", amountType: "FULL" } as never),
+      createBalanceOrderService("u1", "b1"),
+    ]) await expect(attempt).rejects.toMatchObject({ statusCode: 409 });
+    expect(orders.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("a refunded booking", () => {
   const summary = async (payments: object[]) => {
     vi.mocked(BookingRepo.findBookingSummaryById).mockResolvedValue({

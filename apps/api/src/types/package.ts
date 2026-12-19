@@ -360,6 +360,19 @@ currency: string;
   publishedAt: Date | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
+  /** Set while the team has no guide qualified for this trek: cancelled and refunded at this time. */
+  recoveryDeadline: Date | null;
+
+  unpaidBookings: number;
+  revenue: number;
+  /** The vendor's latest request to cancel this departure, or null. */
+  cancellationRequest: {
+    id: string;
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    reason: string;
+    reviewNote: string | null;
+    createdAt: Date;
+  } | null;
 
   createdAt: Date;
   updatedAt: Date;

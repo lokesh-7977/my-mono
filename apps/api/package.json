@@ -18,7 +18,8 @@
     "migrate:user-languages": "tsx src/scripts/migrate-user-languages.ts",
     "migrate:private-certificates": "tsx src/scripts/migrate-private-certificates.ts",
     "report:child-prices": "tsx src/scripts/report-child-prices.ts",
-    "route-days": "tsx src/scripts/route-days.ts"
+    "route-days": "tsx src/scripts/route-days.ts",
+    "jobs:run": "tsx src/scripts/run-jobs.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1182.0",

@@ -1,6 +1,7 @@
 /** apps/docs/checklists/done/master-trek/trek-packages-listing-checklist.md */
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("../services/departure-cancellation.service.js", () => ({ requestDepartureCancellationService: vi.fn() }));
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../config/index.js", () => ({
   default: {

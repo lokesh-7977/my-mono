@@ -1,4 +1,5 @@
 import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
+import { assertNotUnderCancellation } from "../utils/departure-review.js";
 import { bestEffort } from "../utils/best-effort.js";
 import { processRefund } from "./refund.service.js";
 import { razorpay } from "../lib/razorpay.service.js";
@@ -63,6 +64,7 @@ export const createPaymentOrderService = async (
 
   await assertTeamBookingEligibility(booking.schedule.package);
   const schedule = booking.schedule;
+  assertNotUnderCancellation(schedule);
   const now = new Date();
 
   if (schedule.status !== "OPEN") {
@@ -677,6 +679,8 @@ export const createBalanceOrderService = async (
   }
 
   await assertTeamBookingEligibility(booking.schedule.package);
+
+  assertNotUnderCancellation(booking.schedule);
 
   if (!booking.schedule.allowPartialPayment) {
     throw new CustomError(

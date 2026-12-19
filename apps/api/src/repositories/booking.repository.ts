@@ -31,6 +31,7 @@ export const findScheduleForBooking = async (
       availableSeats: true,
 
       status: true,
+      cancellationRequests: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
 
       package: {
         select: {

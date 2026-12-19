@@ -1,4 +1,7 @@
 import { publicDeparturePage } from "../repositories/package.repository.js";
+import type { Context } from "hono";
+import { requestDepartureCancellationService } from "../services/departure-cancellation.service.js";
+import { runAction } from "../utils/run-action.js";
 import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
@@ -33,6 +36,31 @@ const SuccessSchema = z
     data: z.any().optional(),
   })
   .openapi("PackageSuccessResponse");
+
+PackageRoutes.openapi(createRoute({
+  method: "post",
+  path: "/{id}/schedules/{scheduleId}/cancellation-request",
+  tags: ["Package"],
+  summary: "Ask staff to cancel a departure that has bookings",
+  description: "While staff decide, the departure takes no bookings or payments. Approval cancels it, refunds every payment in full and emails the trekkers. A departure without bookings is cancelled directly (PATCH .../cancel).",
+  security: [{ bearerAuth: [] }],
+  middleware: [authMiddleware, requireRole("VENDOR", "ADMIN")],
+  request: {
+    params: z.object({ id: z.string().min(1), scheduleId: z.string().min(1) }),
+    body: { required: true, content: { "application/json": { schema: CancelPackageScheduleSchema } } },
+  },
+  responses: {
+    201: { content: { "application/json": { schema: SuccessSchema } }, description: "Request sent" },
+    ...Object.fromEntries(Object.entries({
+      400: "Invalid reason", 401: "Unauthorized", 403: "Not an editor of this package", 404: "Departure not found",
+      409: "Started, finished or cancelled, without bookings, or already under review",
+    }).map(([status, description]) => [status, { content: { "application/json": { schema: ErrorSchema } }, description }])),
+  },
+}), ((c: Context) => runAction(c, "Failed to request the cancellation", async () => ({
+  message: "Cancellation requested",
+  data: await requestDepartureCancellationService(c.get("userId"), c.req.param("id")!, c.req.param("scheduleId")!, c.req.valid("json" as never)),
+  status: 201,
+}))) as any);
 
 PackageRoutes.openapi(createRoute({
   method: "get",

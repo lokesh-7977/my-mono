@@ -653,7 +653,7 @@ export const findPackageSchedules = async (
   query: TableQuery,
 ) => {
   const status = Object.values(ScheduleStatus).find((value) => value === query.search?.toUpperCase());
-  return prisma.packageSchedule.findMany({
+  const schedules = await prisma.packageSchedule.findMany({
     where: {
       packageId,
       ...(query.search && { OR: [{ id: textMatch(query.search) }, ...(status ? [{ status }] : [])] }),
@@ -662,6 +662,37 @@ export const findPackageSchedules = async (
     ...tableWindow(query),
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
   });
+  return withDepartureFigures(schedules);
+};
+
+/** Adds what the departure calendar shows: unpaid bookings, revenue and the latest cancellation request. */
+export const withDepartureFigures = async <T extends { id: string }>(schedules: T[]) => {
+  const scheduleId = { in: schedules.map(row => row.id) };
+  const [bookings, requests] = await Promise.all([
+    prisma.packageBooking.findMany({
+      where: { scheduleId, status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] } },
+      select: { scheduleId: true, status: true, payments: { where: { status: "SUCCESS" }, select: { amountPaise: true } } },
+    }),
+    prisma.departureCancellationRequest.findMany({
+      where: { scheduleId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, scheduleId: true, status: true, reason: true, reviewNote: true, createdAt: true },
+    }),
+  ]);
+  const latestRequest = new Map(requests.map(({ scheduleId: id, ...request }) => [id, request]));
+  const figures = new Map<string, { pending: number; paise: number }>();
+  for (const booking of bookings) {
+    const totals = figures.get(booking.scheduleId) ?? { pending: 0, paise: 0 };
+    if (booking.status === "PENDING") totals.pending++;
+    for (const payment of booking.payments) totals.paise += payment.amountPaise;
+    figures.set(booking.scheduleId, totals);
+  }
+  return schedules.map(row => ({
+    ...row,
+    unpaidBookings: figures.get(row.id)?.pending ?? 0,
+    revenue: (figures.get(row.id)?.paise ?? 0) / 100,
+    cancellationRequest: latestRequest.get(row.id) ?? null,
+  }));
 };
 
 export const findPackageScheduleById = async (
@@ -719,7 +750,12 @@ export const cancelPackageSchedule = async (
   scheduleId: string,
   cancellationReason: string,
 ) => {
-  return prisma.packageSchedule.update({
+  return prisma.$transaction(async tx => {
+    const blocked = await tx.packageBooking.count({ where: { scheduleId: { in: [scheduleId] }, status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] } } });
+    if (blocked) throw new CustomError("Departures with bookings require staff cancellation and refunds", 409);
+    const schedules = await tx.packageSchedule.findMany({ where: { id: { in: [scheduleId] } } });
+    if (schedules.some(s => s.startDate <= new Date() || ["CANCELLED", "COMPLETED"].includes(s.status))) throw new CustomError("Started, completed or cancelled departures cannot be cancelled", 409);
+    return tx.packageSchedule.update({
     where: {
       id: scheduleId,
     },
@@ -738,6 +774,7 @@ export const cancelPackageSchedule = async (
       cancellationReason: true,
       updatedAt: true,
     },
+  });
   });
 };
 
@@ -760,7 +797,12 @@ export const bulkCancelPackageSchedules = async (
   scheduleIds: string[],
   cancellationReason: string,
 ) => {
-  return prisma.packageSchedule.updateMany({
+  return prisma.$transaction(async tx => {
+    const blocked = await tx.packageBooking.count({ where: { scheduleId: { in: scheduleIds }, status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] } } });
+    if (blocked) throw new CustomError("Departures with bookings require staff cancellation and refunds", 409);
+    const schedules = await tx.packageSchedule.findMany({ where: { id: { in: scheduleIds } } });
+    if (schedules.some(s => s.startDate <= new Date() || ["CANCELLED", "COMPLETED"].includes(s.status))) throw new CustomError("Started, completed or cancelled departures cannot be cancelled", 409);
+    return tx.packageSchedule.updateMany({
     where: {
       packageId,
       id: {
@@ -773,6 +815,7 @@ export const bulkCancelPackageSchedules = async (
       cancelledAt: new Date(),
       cancellationReason,
     },
+  });
   });
 };
 
@@ -1124,6 +1167,8 @@ export const searchPublicPackages = async (
 
 const openDepartureWhere = (now: Date) => ({
   status: "OPEN" as const, availableSeats: { gt: 0 }, startDate: { gt: now },
+  // Staff are deciding whether to cancel it, so it takes no bookings.
+  cancellationRequests: { none: { status: "PENDING" as const } },
   OR: [{ bookingEndDate: null }, { bookingEndDate: { isSet: false } }, { bookingEndDate: { gte: now } }],
 });
 const publicDepartureFields = {
@@ -1450,6 +1495,7 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
     status: "OPEN" as const,
     startDate: { gte: now },
     availableSeats: { gt: 0 },
+    cancellationRequests: { none: { status: "PENDING" as const } },
     package: {
       status: "PUBLISHED" as const,
       visibility: "PUBLIC" as const,

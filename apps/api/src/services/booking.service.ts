@@ -1,3 +1,4 @@
+import { assertNotUnderCancellation } from "../utils/departure-review.js";
 import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
 import { createBooking, findBookingDetailById, findBookingForPaymentOptions, findBookingSummaryById, findScheduleForBooking, updateBookingContactInfo } from "../repositories/booking.repository.js";
 import type { BookingPaymentDisplayStatus, BookingSummary, CreateBookingInput, CreateBookingResponse, GetBookingDetailResponse, GetBookingPaymentOptionsResponse, UpdateBookingContactInfoInput, UpdateBookingContactInfoResponse } from "../types/booking.js";
@@ -82,6 +83,7 @@ export const createBookingService = async (
     }
   }
   await assertTeamBookingEligibility(schedule.package);
+  assertNotUnderCancellation(schedule);
 
   const now = new Date();
 
