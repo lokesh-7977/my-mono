@@ -3,6 +3,7 @@ import type { Context } from "hono";
 import type { CreateTeamInput, InviteTeamVendorInput, InviteVendorOnboardingInput, SearchTeamVendorQuery, UpdateTeamInput } from "../types/index.js";
 import * as TeamService from "../services/team.service.js";
 import ApiResponse from "../utils/api-response.js";
+import { runAction as teamAction } from "../utils/run-action.js";
 import { CustomError } from "../utils/custom-error.js";
 import { logger } from "../utils/logger.js";
 import { acceptTeamInvitationService, getMyTeamInvitationsService, getTeamBookingsService, getTeamDashboardService, getTeamDetailsService, getTeamMembersService, getTeamPublicProfileService, inviteTeamVendorService, inviteVendorOnboardingService, rejectTeamInvitationService, searchTeamVendorsService, updateTeamService, getMyTeamsService, leaveTeamService, removeTeamMemberService, transferTeamOwnershipService } from "../services/team.service.js";
@@ -594,26 +595,6 @@ export const getTeamBookingsController = async (
       "Failed to fetch team bookings",
       500,
     ).send(c);
-  }
-};
-
-/** Runs a team action and maps CustomError to its status; anything else is a 500. */
-const teamAction = async (
-  c: Context,
-  failure: string,
-  run: () => Promise<{ message: string; data: unknown }>,
-): Promise<Response> => {
-  try {
-    const { message, data } = await run();
-    return ApiResponse.success(message, data, 200).send(c);
-  } catch (error) {
-    if (error instanceof CustomError) {
-      logger.warn({ userId: c.get("userId"), error: error.message }, failure);
-      return ApiResponse.error(error.message, error.statusCode).send(c);
-    }
-
-    logger.error({ userId: c.get("userId"), error }, failure);
-    return ApiResponse.error(failure, 500).send(c);
   }
 };
 
