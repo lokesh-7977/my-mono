@@ -1,3 +1,4 @@
+import { findLanguagesByCodes } from "./language.repository.js";
 import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData, VendorPublicProfileResponse } from "../types/index.js";
 import { startingFare } from "../utils/starting-price.js";
 import { toRupees } from "../utils/money.js";
@@ -170,7 +171,7 @@ export const findVendorPublicProfileById = async (
       country: user.country,
     },
 
-    languages: user.languages,
+    languages: (await findLanguagesByCodes(user.languages)).map(({ code, name }) => ({ code, name })),
 
     professionalInfo: {
       vendorType: vendorProfile.vendorType,

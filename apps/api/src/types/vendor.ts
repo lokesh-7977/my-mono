@@ -15,7 +15,7 @@ export type VendorPublicProfileResponse = {
     country: string | null;
   };
 
-  languages: string[];
+  languages: { code: string; name: string }[];
 
   professionalInfo: {
     vendorType: string | null;
