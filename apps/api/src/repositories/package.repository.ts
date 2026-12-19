@@ -1,3 +1,5 @@
+import { normalizeSchedule } from "../utils/schedule-input.js";
+import { CustomError } from "../utils/custom-error.js";
 import { ScheduleStatus } from "@mono/database";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import type { ItineraryType, MasterTrek, ScheduleType } from "@mono/database";
@@ -661,89 +663,24 @@ export const findPackageScheduleById = async (
   });
 };
 
-export const updatePackageSchedule = async (
-  scheduleId: string,
-  input: UpdatePackageScheduleInput,
-) => {
-  const paymentPolicyData =
-    input.allowPartialPayment === false
-      ? {
-          allowPartialPayment: false,
-          depositType: null,
-          depositValue: null,
-          balanceDueDaysBeforeStart: null,
-        }
-      : {
-          ...(input.allowPartialPayment !== undefined && {
-            allowPartialPayment: input.allowPartialPayment,
-          }),
-          ...(input.depositType !== undefined && {
-            depositType: input.depositType,
-          }),
-          ...(input.depositValue !== undefined && {
-            depositValue: input.depositValue,
-          }),
-          ...(input.balanceDueDaysBeforeStart !== undefined && {
-            balanceDueDaysBeforeStart:
-              input.balanceDueDaysBeforeStart,
-          }),
-        };
-
-  return prisma.packageSchedule.update({
-    where: {
-      id: scheduleId,
-    },
-
-    data: {
-      ...paymentPolicyData,
-
-      ...(input.startDate !== undefined && {
-        startDate: input.startDate,
-      }),
-
-      ...(input.endDate !== undefined && {
-        endDate: input.endDate,
-      }),
-
-      ...(input.bookingStartDate !== undefined && {
-        bookingStartDate: input.bookingStartDate,
-      }),
-
-      ...(input.bookingEndDate !== undefined && {
-        bookingEndDate: input.bookingEndDate,
-      }),
-
-     ...(input.price !== undefined && {
-  pricePaise: toPaise(input.price),
-}),
-
-...(input.adultPrice !== undefined && {
-  adultPricePaise: toPaise(input.adultPrice),
-}),
-
-...(input.childPrice !== undefined && {
-  childPricePaise: toPaise(input.childPrice),
-}),
-
-      ...(input.currency !== undefined && {
-        currency: input.currency,
-      }),
-
-      ...(input.minParticipants !== undefined && {
-        minParticipants: input.minParticipants,
-      }),
-
-      ...(input.maxParticipants !== undefined && {
-        maxParticipants: input.maxParticipants,
-      }),
-
-      ...(input.cancellationPolicy !== undefined && {
-        cancellationPolicy: input.cancellationPolicy,
-      }),
-    },
+export const updatePackageSchedule = async (scheduleId: string, input: UpdatePackageScheduleInput) => {
+  return prisma.$transaction(async tx => {
+    const old = await tx.packageSchedule.findUnique({ where: { id: scheduleId } });
+    if (!old) throw new CustomError("Schedule not found", 404);
+    let data;
+    try { data = normalizeSchedule(input, old); }
+    catch (error) { throw new CustomError((error as Error).message, 400); }
+    // Lock the parent too, so calendar creates cannot race a moved departure.
+    await tx.package.update({ where: { id: old.packageId }, data: { updatedAt: new Date() } });
+    const day = new Date(data.startDate); day.setUTCHours(0, 0, 0, 0);
+    const next = new Date(day.getTime() + 86400000);
+    if (await tx.packageSchedule.count({ where: { packageId: old.packageId, id: { not: scheduleId }, status: { not: "CANCELLED" }, startDate: { gte: day, lt: next } } })) throw new CustomError("A live departure already exists on this day", 409);
+    const delta = data.maxParticipants - old.maxParticipants;
+    const claim = await tx.packageSchedule.updateMany({ where: { id: scheduleId, updatedAt: old.updatedAt, status: { notIn: ["CANCELLED", "COMPLETED"] }, startDate: { gt: new Date() }, availableSeats: { gte: Math.max(0, -delta) } }, data: { ...data, availableSeats: { increment: delta } } });
+    if (claim.count !== 1) throw new CustomError("Departure was booked or changed; reload and retry", 409);
+    return (await tx.packageSchedule.findUniqueOrThrow({ where: { id: scheduleId } }));
   });
 };
-
 
 export const updatePackageScheduleType = async (
   packageId: string,
