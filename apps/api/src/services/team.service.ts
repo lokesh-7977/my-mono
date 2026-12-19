@@ -428,20 +428,12 @@ export const getTeamDashboardService = async (
 ): Promise<TeamDashboardResponse> => {
 
 
-  console.log("TEAM ACCESS CHECK:", {
-  teamId,
-  userId,
-});
-
-
   
   const member =
     await findTeamMember(
       teamId,
       userId,
     );
-
-    console.log("TEAM MEMBER FOUND:", member);
 
   if (
     !member ||

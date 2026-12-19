@@ -55,7 +55,6 @@ export const verifyAccessToken = async (
 ): Promise<TokenPayload> => {
     try {
         const { payload } = await jwtVerify(token, Accesssecret);
-        console.log("payload of access : ", payload);
 
         return payload as TokenPayload;
     } catch (error) {

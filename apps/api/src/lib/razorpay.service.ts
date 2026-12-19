@@ -1,9 +1,5 @@
 import Razorpay from "razorpay";
 import "dotenv/config";
-console.log({
-  razorpayKeyLoaded: !!process.env.RAZORPAY_KEY_ID,
-  razorpaySecretLoaded: !!process.env.RAZORPAY_KEY_SECRET,
-});
 
 if (
   !process.env.RAZORPAY_KEY_ID ||

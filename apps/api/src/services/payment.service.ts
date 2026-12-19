@@ -221,14 +221,6 @@ export const createPaymentOrderService = async (
           paymentType: paymentType,
         },
       });
-      console.log("CREATED ORDER:", razorpayOrder);
-
-const fetchedOrder = await razorpay.orders.fetch(
-  razorpayOrder.id,
-);
-
-console.log("FETCHED ORDER:", fetchedOrder);
-
     await updatePaymentGatewayOrder(
       payment.id,
       razorpayOrder.id,
