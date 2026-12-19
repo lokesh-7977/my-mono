@@ -1,3 +1,4 @@
+import { findTeamMember } from "../repositories/team.repository.js";
 import { toRupees } from "../utils/money.js";
 import { findVendorPublicProfileById, getVendorBookingsData, getVendorDashboardData } from "../repositories/vendor.repository.js";
 import type { VendorBookingsQuery, VendorBookingsResponse, VendorDashboardResponse, VendorPublicProfileResponse } from "../types/index.js";
@@ -103,6 +104,7 @@ export const getVendorBookingsService = async (
 	userId: string,
 	query: VendorBookingsQuery,
 ): Promise<VendorBookingsResponse> => {
+	if (query.teamId && (await findTeamMember(query.teamId, userId))?.status !== "ACTIVE") throw new CustomError("Active team membership required", 403);
 	const data = await getVendorBookingsData(
 		userId,
 		query,
@@ -119,6 +121,8 @@ export const getVendorBookingsService = async (
 			totalBookings: data.totalBookings,
 			pendingBookings: data.pendingBookings,
 			confirmedRevenue: data.confirmedRevenue,
+			revenueLast30Days: data.revenueLast30Days,
+			revenueChangePercent: data.revenueChangePercent,
 			upcomingTreks: data.upcomingTreks,
 		},
 		bookings,

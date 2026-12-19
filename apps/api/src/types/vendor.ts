@@ -166,6 +166,8 @@ export type VendorBookingListItem = {
 export type VendorBookingsSummary = {
   totalBookings: number;
   pendingBookings: number;
+  revenueLast30Days: number;
+  revenueChangePercent: number | null;
   confirmedRevenue: number;
   upcomingTreks: number;
 };
@@ -196,6 +198,8 @@ export type VendorBookingsRepositoryData = {
   bookings: VendorBookingListItem[];
   totalBookings: number;
   pendingBookings: number;
+  revenueLast30Days: number;
+  revenueChangePercent: number | null;
   confirmedRevenue: number;
   upcomingTreks: number;
 };

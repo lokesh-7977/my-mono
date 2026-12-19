@@ -388,22 +388,14 @@ export const getVendorBookingsData = async (
   query: VendorBookingsQuery,
   now: Date,
 ): Promise<VendorBookingsRepositoryData> => {
- const packageFilter = {
-  createdByUserId: userId,
-
-  OR: [
-    { teamId: null },
-    {
-      teamId: {
-        isSet: false,
-      },
-    },
-  ],
-
-  ...(query.packageId && {
-    id: query.packageId,
-  }),
-};
+  const packageFilter = {
+    ...(query.teamId ? { teamId: query.teamId } : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] }),
+    ...(query.packageId && { id: query.packageId }),
+  };
+  const revenueBetween = (startDays: number, endDays: number) => prisma.payment.aggregate({
+    where: { status: "SUCCESS", paidAt: { gte: new Date(now.getTime() - startDays * 86400000), lt: new Date(now.getTime() - endDays * 86400000) }, booking: { schedule: { package: packageFilter } } },
+    _sum: { amountPaise: true },
+  });
 
   const where = {
     ...(query.status && { status: query.status }),
@@ -440,7 +432,7 @@ export const getVendorBookingsData = async (
     },
   };
 
-  const [bookings, totalBookings, pendingBookings, revenue, upcomingTreks] =
+  const [bookings, totalBookings, pendingBookings, revenue, upcomingTreks, current, previous] =
     await Promise.all([
       prisma.packageBooking.findMany({
         where,
@@ -524,6 +516,7 @@ export const getVendorBookingsData = async (
           },
         },
       }),
+      revenueBetween(30, 0), revenueBetween(60, 30),
     ]);
 
   return {
@@ -548,6 +541,8 @@ export const getVendorBookingsData = async (
     })),
     totalBookings,
     pendingBookings,
+    revenueLast30Days: toRupees(current._sum.amountPaise ?? 0),
+    revenueChangePercent: previous._sum.amountPaise ? Math.round(((current._sum.amountPaise ?? 0) / previous._sum.amountPaise - 1) * 100) : null,
     confirmedRevenue: toRupees(revenue._sum.amountPaise ?? 0),
     upcomingTreks,
   };

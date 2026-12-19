@@ -16,5 +16,6 @@ export const VendorIdParamSchema = z
 
   export const VendorBookingsQuerySchema = TableQuerySchema.extend({
   status: z.nativeEnum(BookingStatus).optional(),
+  teamId: z.string().min(1).optional(),
   packageId: z.string().min(1).optional(),
 });
