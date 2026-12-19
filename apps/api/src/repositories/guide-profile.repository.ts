@@ -4,7 +4,7 @@ import { prisma } from "../utils/prisma.js";
 export const findGuideProfileData = async (userId: string) => {
   const [certifications, badges, vendorProfile, reviews] = await Promise.all([
     prisma.userCertification.findMany({
-      where: { userId, verificationStatus: "APPROVED" },
+      where: { userId, verificationStatus: "APPROVED", documentType: { in: ["PROFESSIONAL_CERTIFICATION", "SAFETY_TRAINING", "PROFESSIONAL_LICENSE"] } },
       select: { title: true },
       orderBy: { issuedAt: "desc" },
     }),

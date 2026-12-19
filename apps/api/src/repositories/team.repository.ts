@@ -506,16 +506,14 @@ export const findTeamPublicProfileById = async (
 userCertifications: {
   where: {
     verificationStatus: "APPROVED",
+                documentType: { in: ["PROFESSIONAL_CERTIFICATION", "SAFETY_TRAINING", "PROFESSIONAL_LICENSE"] },
   },
   select: {
     id: true,
     title: true,
     issuingOrganization: true,
-    certificateNumber: true,
-    certificateUrl: true,
     issuedAt: true,
     expiresAt: true,
-    verificationStatus: true,
   },
 },
             },

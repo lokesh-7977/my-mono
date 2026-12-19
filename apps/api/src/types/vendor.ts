@@ -51,11 +51,8 @@ export type VendorPublicProfileResponse = {
     id: string;
     title: string;
     issuingOrganization: string;
-    certificateNumber: string | null;
-    certificateUrl: string;
     issuedAt: Date | null;
     expiresAt: Date | null;
-    verificationStatus: string;
   }[];
 
   badges: {

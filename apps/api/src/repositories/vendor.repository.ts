@@ -80,6 +80,7 @@ export const findVendorPublicProfileById = async (
             userCertifications: {
               where: {
                 verificationStatus: "APPROVED",
+                documentType: { in: ["PROFESSIONAL_CERTIFICATION", "SAFETY_TRAINING", "PROFESSIONAL_LICENSE"] },
               },
 
               orderBy: {
@@ -90,11 +91,8 @@ export const findVendorPublicProfileById = async (
                 id: true,
                 title: true,
                 issuingOrganization: true,
-                certificateNumber: true,
-                certificateUrl: true,
                 issuedAt: true,
                 expiresAt: true,
-                verificationStatus: true,
               },
             },
 
