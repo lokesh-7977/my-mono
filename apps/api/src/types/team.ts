@@ -30,6 +30,8 @@ export type TeamVendorSearchResult = {
   state: string | null;
 
   vendorType: string | null;
+  /** Trek role added by an approved upgrade, next to vendorType. */
+  trekRole: string | null;
   experienceYears: number | null;
 };
 

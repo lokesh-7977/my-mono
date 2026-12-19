@@ -1,3 +1,4 @@
+import { vendorRoles } from "../utils/vendor-capability.js";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
@@ -73,6 +74,7 @@ export const searchApprovedVendors = async (
       vendorProfile: {
         select: {
           vendorType: true,
+          trekRole: true,
           experienceYears: true,
         },
       },
@@ -347,6 +349,7 @@ export const getActiveTeamMembers = async (
           vendorProfile: {
             select: {
               vendorType: true,
+              trekRole: true,
               experienceYears: true,
             },
           },
@@ -1027,7 +1030,7 @@ const levelMembersSelect = {
       vendorProfile: { is: { verificationStatus: "APPROVED" as const } },
     },
   },
-  select: { user: { select: { vendorProfile: { select: { vendorType: true } } } } },
+  select: { user: { select: { vendorProfile: { select: { vendorType: true, trekRole: true } } } } },
 };
 
 /** Teams the user is an active member of, for the account switcher (team-accounts-checklist.md §3). */
@@ -1057,7 +1060,7 @@ export const findTeamLevelMemberTypes = async (teamId: string) => {
     select: levelMembersSelect.select,
   });
 
-  return members.map((member) => member.user.vendorProfile?.vendorType ?? null);
+  return members.flatMap((member) => vendorRoles(member.user.vendorProfile));
 };
 
 /** Ends a membership: LEFT when the member leaves, REMOVED when the owner removes them. */

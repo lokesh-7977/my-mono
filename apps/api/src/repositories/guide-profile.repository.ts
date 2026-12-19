@@ -15,7 +15,7 @@ export const findGuideProfileData = async (userId: string) => {
     }),
     prisma.vendorProfile.findUnique({
       where: { userId },
-      select: { experienceYears: true, bio: true, verificationStatus: true },
+      select: { vendorType: true, trekRole: true, experienceYears: true, bio: true, verificationStatus: true },
     }),
     // Guide-level: reviews across all of the guide's published packages.
     prisma.review.findMany({

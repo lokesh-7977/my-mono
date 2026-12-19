@@ -69,6 +69,7 @@ export const getVendorPackageCreationProfile = async (
       vendorProfile: {
         select: {
           vendorType: true,
+          trekRole: true,
           verificationStatus: true,
         },
       },
@@ -114,6 +115,7 @@ export const getVendorActiveTeamsForPackageCreation = async (
                   vendorProfile: {
                     select: {
                       vendorType: true,
+                      trekRole: true,
                     },
                   },
                 },

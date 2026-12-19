@@ -56,6 +56,7 @@ describe("buildGuideProfile", () => {
   it("renders a new guide with nothing but name and photo", () => {
     expect(buildGuideProfile({ certifications: [], badges: [], vendorProfile: null, reviews: [] } as never)).toEqual({
       badges: [],
+      roles: [],
       experienceYears: null,
       bio: null,
       rating: null,

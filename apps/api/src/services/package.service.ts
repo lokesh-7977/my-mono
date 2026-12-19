@@ -65,7 +65,7 @@ import {
   ADMIN_MAX_DIFFICULTY,
   reaches,
   teamMaxDifficulty,
-  trekMaxDifficulty,
+  vendorRoles,
 } from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
@@ -196,8 +196,8 @@ export const createPackageService = async (
       );
     }
 
-    // Access follows the approved role, not certificates added later (Â§1, Â§4).
-    const maxDifficulty = trekMaxDifficulty(vendorProfile.vendorType);
+    // Access follows the approved role, not certificates added later (§1, §4).
+    const maxDifficulty = teamMaxDifficulty(vendorRoles(vendorProfile))?.maxDifficulty;
 
     if (!maxDifficulty) {
       throw new CustomError(TREK_ROLES_ONLY, 403);
@@ -240,7 +240,7 @@ export const createPackageService = async (
     // A team reaches its best trek-role member's level; experience-role
     // members don't count (trek-access-checklist.md §1).
     const level = teamMaxDifficulty(
-      selectedMembership.team.members.map((member) => member.user.vendorProfile?.vendorType),
+      selectedMembership.team.members.flatMap((member) => vendorRoles(member.user.vendorProfile)),
     );
 
     if (!level) {
@@ -1613,17 +1613,17 @@ export const getPackageCreationContextsService = async (
       );
     }
 
-    // Experience roles get no individual trek context (trek-access-checklist.md Â§1).
-    const maxDifficulty = trekMaxDifficulty(vendor.vendorProfile.vendorType);
+    // Experience roles get no individual trek context (trek-access-checklist.md §1).
+    const level = teamMaxDifficulty(vendorRoles(vendor.vendorProfile));
 
-    if (maxDifficulty) {
+    if (level) {
       contexts.push({
         type: "INDIVIDUAL",
         teamId: null,
         name: vendor.name,
         logoUrl: vendor.avatarUrl,
-        vendorType: vendor.vendorProfile.vendorType,
-        maxDifficulty,
+        vendorType: level.vendorType,
+        maxDifficulty: level.maxDifficulty,
       });
     }
   }
@@ -1636,7 +1636,7 @@ export const getPackageCreationContextsService = async (
   for (const membership of memberships) {
     // Only trek-role members count; a team without one gets no trek context.
     const level = teamMaxDifficulty(
-      membership.team.members.map((member) => member.user.vendorProfile?.vendorType),
+      membership.team.members.flatMap((member) => vendorRoles(member.user.vendorProfile)),
     );
 
     if (!level) {

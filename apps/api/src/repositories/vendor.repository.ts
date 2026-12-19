@@ -26,6 +26,7 @@ export const findVendorPublicProfileById = async (
         id: true,
 
         vendorType: true,
+        trekRole: true,
         experienceYears: true,
         treksLed: true,
         regionsWorkedIn: true,
@@ -175,6 +176,7 @@ export const findVendorPublicProfileById = async (
 
     professionalInfo: {
       vendorType: vendorProfile.vendorType,
+      trekRole: vendorProfile.trekRole,
 
       experienceYears:
         vendorProfile.experienceYears,

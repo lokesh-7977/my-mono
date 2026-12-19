@@ -5,6 +5,7 @@
  */
 import { findGuideProfileData, type GuideProfileData } from "../repositories/guide-profile.repository.js";
 import type { GuideProfile } from "../types/package.js";
+import { vendorRoles } from "../utils/vendor-capability.js";
 
 /** A testimonial must be at least this long to be quoted. */
 export const QUOTE_MIN_LENGTH = 40;
@@ -30,6 +31,7 @@ export const buildGuideProfile = (data: GuideProfileData): GuideProfile => {
 
   return {
     badges,
+    roles: data.vendorProfile?.verificationStatus === "APPROVED" ? vendorRoles(data.vendorProfile) : [],
     // Self-declared years are shown only once the vendor profile is approved.
     experienceYears:
       data.vendorProfile?.verificationStatus === "APPROVED"

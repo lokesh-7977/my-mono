@@ -74,6 +74,8 @@ export type VendorProfileResponse = {
   website: string | null;
   bio: string | null;
   vendorType: VendorType | null;
+  /** Trek role added by an approved upgrade, next to vendorType. */
+  trekRole: VendorType | null;
   verificationStatus: VendorVerificationStatus;
 };
 

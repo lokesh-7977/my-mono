@@ -4,7 +4,7 @@ import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
 import { resolveLocationAncestors } from "./location.service.js";
 import { namesFromChain } from "./onboarding.service.js";
-import { teamMaxDifficulty } from "../utils/vendor-capability.js";
+import { teamMaxDifficulty, vendorRoles } from "../utils/vendor-capability.js";
 
 import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, findMyTeams, endTeamMembership, transferTeamOwnership, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
 import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, MyTeam, TeamMembershipChange, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
@@ -65,6 +65,7 @@ export const searchTeamVendorsService = async (
     state: vendor.state,
 
     vendorType: vendor.vendorProfile?.vendorType ?? null,
+    trekRole: vendor.vendorProfile?.trekRole ?? null,
     experienceYears:
       vendor.vendorProfile?.experienceYears ?? null,
   }));
@@ -609,7 +610,7 @@ export const getMyTeamsService = async (userId: string): Promise<MyTeam[]> => {
   const memberships = await findMyTeams(userId);
 
   return memberships.map(({ role, joinedAt, team }) => {
-    const level = teamMaxDifficulty(team.members.map((member) => member.user.vendorProfile?.vendorType));
+    const level = teamMaxDifficulty(team.members.flatMap((member) => vendorRoles(member.user.vendorProfile)));
 
     return {
       id: team.id,

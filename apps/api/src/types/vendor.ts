@@ -19,6 +19,8 @@ export type VendorPublicProfileResponse = {
 
   professionalInfo: {
     vendorType: string | null;
+    /** Trek role added by an approved upgrade, next to the onboarding role. */
+    trekRole: string | null;
     experienceYears: number | null;
     treksLed: number | null;
     regionsWorkedIn: string[];

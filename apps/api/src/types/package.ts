@@ -1,4 +1,4 @@
-import type { DepositType, Difficulty, ItineraryType, PackageStatus, ScheduleStatus, ScheduleType } from "@mono/database";
+import type { DepositType, Difficulty, ItineraryType, PackageStatus, ScheduleStatus, ScheduleType, VendorType } from "@mono/database";
 import type { BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, GetMyActivitiesQuerySchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 import z from "zod";
 
@@ -702,6 +702,8 @@ export type PackageCreationContext =
 export type GuideProfile = {
   /** Verified certificate titles and awarded platform badges. */
   badges: string[];
+  /** The onboarding role and an added trek role; empty until the vendor profile is approved. */
+  roles: VendorType[];
   /** Shown only when the vendor profile is approved. */
   experienceYears: number | null;
   /** Vendor-written overview; shown only when the vendor profile is approved. */
