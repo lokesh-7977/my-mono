@@ -67,7 +67,7 @@ export const UpdatePackageBasicsSchema = z.object({
     }),
 
   // No difficulty: a package always has its master trek's difficulty
-  // (package-create-checklist.md Â§2). A difficulty sent here is ignored.
+  // (package-create-checklist.md §2). A difficulty sent here is ignored.
 
   durationDays: z
     .coerce
@@ -163,7 +163,7 @@ export const PackageItineraryDaySchema = z.object({
       example: "Trek through dense pine forest to Juda Ka Talab.",
     }),
 
-  // Start, end and duration are optional (package-create-checklist.md Â§6).
+  // Start, end and duration are optional (package-create-checklist.md §6).
   startLocation: z
     .string()
     .trim()
@@ -403,7 +403,7 @@ export const AddPackageItineraryDaySchema =
       "Participants must be able to jog 5 km in 30 minutes. Previous high-altitude experience is recommended but not mandatory.",
   }),
 
-  // Estimates that prefill new departures (package-create-checklist.md Â§3).
+  // Estimates that prefill new departures (package-create-checklist.md §3).
   defaultPrice: RupeeAmountSchema.nullable().optional().openapi({
     description: "Base price per trekker in rupees; prefills each new departure's price. null clears it.",
     example: 16500,

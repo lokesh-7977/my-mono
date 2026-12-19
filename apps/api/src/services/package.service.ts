@@ -119,7 +119,7 @@ const resolveItineraryImages = async (
 
 /**
  * GET /api/package/{id}: a draft (or published package) as its editors see
- * it, so the vendor portal can resume the wizard (package-create-checklist.md Â§1).
+ * it, so the vendor portal can resume the wizard (package-create-checklist.md §1).
  */
 export const getPackageForOwnerService = async (
   userId: string,
@@ -137,7 +137,7 @@ export const getPackageForOwnerService = async (
 
   return {
     ...rest,
-    // Always the trek's difficulty (Â§2).
+    // Always the trek's difficulty (§2).
     difficulty: masterTrek.difficulty,
     masterTrek,
     route,
@@ -177,7 +177,7 @@ export const createPackageService = async (
   // INDIVIDUAL PACKAGE
   if (!data.teamId) {
     // Staff build packages on any trek, owned by themselves
-    // (trek-access-checklist.md Â§2).
+    // (trek-access-checklist.md §2).
     if (isAdmin) {
       return createPackage(userId, data, masterTrek);
     }
@@ -237,7 +237,7 @@ export const createPackageService = async (
 
   if (!isAdmin) {
     // A team reaches its best trek-role member's level; experience-role
-    // members don't count (trek-access-checklist.md Â§1).
+    // members don't count (trek-access-checklist.md §1).
     const level = teamMaxDifficulty(
       selectedMembership.team.members.map((member) => member.user.vendorProfile?.vendorType),
     );
@@ -387,7 +387,7 @@ export const createPackageItineraryService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
-  // The route is an optional template (package-create-checklist.md Â§5): the
+  // The route is an optional template (package-create-checklist.md §5): the
   // days are the vendor's own and are never compared with it.
   const route = input.routeId
     ? await findRouteForMasterTrek(input.routeId, existingPackage.masterTrekId)
@@ -411,7 +411,7 @@ export const createPackageItineraryService = async (
   }
 
   // Prefill ascent/descent from the route template; keep anything the vendor
-  // already set (package-ascent-descent-stats-checklist.md Â§4.2).
+  // already set (package-ascent-descent-stats-checklist.md §4.2).
   const stats: Record<string, number | string> = {};
   for (const key of ["ascentDistanceKm", "ascentTime", "descentDistanceKm", "descentTime"] as const) {
     if (!route) break;
@@ -646,7 +646,7 @@ export const createPackageScheduleService = async (
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
   // Missing price and seats come from the package's defaults
-  // (package-create-checklist.md Â§3).
+  // (package-create-checklist.md §3).
   if (
     input.price === undefined &&
     input.adultPrice === undefined &&
@@ -1299,7 +1299,7 @@ export const publishPackageService = async (
 
   // No departure is needed: a published package without one can be found
   // and enquired about, and becomes bookable once a departure opens
-  // (package-create-checklist.md Â§7).
+  // (package-create-checklist.md §7).
   const missing = missingForPublish(existingPackage);
 
   if (missing.length > 0) {
