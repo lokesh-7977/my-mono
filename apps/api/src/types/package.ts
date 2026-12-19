@@ -611,6 +611,8 @@ export type PublicPackageDetail = {
   durationHours: number | null;
   itineraryType: ItineraryType;
   distanceKm: number | null;
+  /** Scoutripper's own rating, 1 to 5; null until staff rate the package. */
+  ecoRating: number | null;
 
   trekLeader: {
     id: string;

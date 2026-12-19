@@ -552,6 +552,11 @@ export const UpdatePackageScheduleTypeSchema = z.object({
 });
 
 
+/** Staff only. null removes the rating. */
+export const EcoRatingSchema = z.object({
+  ecoRating: z.number().int().min(1).max(5).nullable().openapi({ example: 4 }),
+});
+
 export const CancelPackageScheduleSchema = z.object({
   reason: z
     .string()
@@ -806,6 +811,10 @@ export const TrekPackagesQuerySchema = TableQuerySchema.extend({
   minRating: z.coerce.number().min(1).max(5).optional().openapi({
     description: "Minimum average review rating (1-5). Packages without reviews are excluded when set.",
     example: 4,
+  }),
+  minEcoRating: z.coerce.number().int().min(1).max(5).optional().openapi({
+    description: "Minimum eco rating (1-5), set by staff. Unrated packages are excluded when set.",
+    example: 3,
   }),
   tag: z
     .union([z.string(), z.array(z.string())])

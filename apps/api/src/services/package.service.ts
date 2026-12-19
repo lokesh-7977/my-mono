@@ -24,6 +24,7 @@ import {
   createPackageItinerary,
   createPackageSchedule,
   deactivatePackage,
+  updatePackageEcoRating,
   deletePackageItineraryDay,
   findLocationAndDescendantIds,
   findMasterTrekById,
@@ -1215,6 +1216,15 @@ export const deactivatePackageService = async (
 };
 
 
+/** Scoutripper's own 1 to 5 rating, set by staff (all-packages-listing-checklist.md §3). */
+export const setEcoRatingService = async (packageId: string, ecoRating: number | null) => {
+  if (!(await findPackageById(packageId))) {
+    throw new CustomError("Package not found", 404);
+  }
+
+  return updatePackageEcoRating(packageId, ecoRating);
+};
+
 export const getMyActivitiesService = async (
   userId: string,
   query: GetMyActivitiesQuery,
@@ -1437,6 +1447,7 @@ export const getPublicPackageDetailService = async (
     durationHours: pkg.durationHours ?? null,
     itineraryType: pkg.itineraryType,
     distanceKm: pkg.distanceKm,
+    ecoRating: pkg.ecoRating ?? null,
 
     // For team packages the guide is the member who created the package.
     trekLeader: {

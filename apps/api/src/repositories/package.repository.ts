@@ -879,6 +879,10 @@ export const publishPackage = async (
 };
 
 
+export const updatePackageEcoRating = async (packageId: string, ecoRating: number | null) => {
+  return prisma.package.update({ where: { id: packageId }, data: { ecoRating }, select: { id: true, ecoRating: true } });
+};
+
 export const deactivatePackage = async (
   packageId: string,
 ) => {
@@ -1221,7 +1225,7 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
-      teamId: true, participants: true, minChildAge: true, maxChildAge: true,
+      teamId: true, participants: true, minChildAge: true, maxChildAge: true, ecoRating: true,
       highlights: true,
       publishedAt: true,
       route: { select: { name: true } },

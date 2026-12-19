@@ -32,6 +32,7 @@ const pkg = (id: string, o: { price?: number | null; ratings?: number[]; days?: 
   distanceKm: 26,
   difficulty: o.difficulty ?? "MODERATE",
   createdAt: new Date(o.created ?? "2026-01-01"),
+  ecoRating: null,
   teamId: null,
   masterTrek: { name: "Triund", slug: "triund", coverImageUrl: "https://img/trek.jpg", maxAltitude: 4270, difficulty: "MODERATE" },
   location: null,
@@ -98,6 +99,7 @@ describe("listTrekPackagesService", () => {
       tags: [{ key: "duration", label: "5 Days", source: "derived" }],
       takingBookings: true,
       bookingBlockReason: null,
+      ecoRating: null,
     });
   });
 
@@ -108,6 +110,12 @@ describe("listTrekPackagesService", () => {
     expect(Object.fromEntries(packages.map((p) => [p.id, p.takingBookings]))).toEqual({ a: false, b: false, c: true });
     expect(packages.find((p) => p.id === "a")!.bookingBlockReason).toBe("Needs an approved Trek Leader");
     expect(Teams.findTeamsMemberRoles).toHaveBeenCalledOnce();
+  });
+
+  it("filters by the staff eco rating", async () => {
+    vi.mocked(Repo.findTrekPackageRows).mockResolvedValue([{ ...pkg("a"), ecoRating: 4 }, { ...pkg("b"), ecoRating: 2 }, pkg("c")] as never);
+    const { packages } = await listTrekPackagesService("t1", query({ minEcoRating: "3" }));
+    expect(packages.map((p) => [p.id, p.ecoRating])).toEqual([["a", 4]]);
   });
 
   it("falls back to the trek cover when a package has no images", async () => {

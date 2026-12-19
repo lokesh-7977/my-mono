@@ -17,6 +17,7 @@ export const findTrekPackageRows = async (filters: Prisma.PackageWhereInput = {}
     select: {
       id: true,
       teamId: true,
+      ecoRating: true,
       title: true,
       galleryImages: true,
       durationDays: true,

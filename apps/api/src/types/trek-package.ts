@@ -24,6 +24,7 @@ export type TrekPackagesQuery = {
   minDuration?: number;
   maxDuration?: number;
   minRating?: number;
+  minEcoRating?: number;
   /** Vendor or platform tag slugs; a package matches if it has any of them. */
   tag?: string[];
   sort: TrekPackagesSort;
@@ -57,6 +58,8 @@ export type TrekPackageCard = BookingEligibility & {
   guide: { id: string; name: string | null; avatarUrl: string | null };
   /** Resolved badges and labels, at most 3 (package-tagging-checklist.md). */
   tags: import("../services/package-tags.service.js").ResolvedTag[];
+  /** 1-5, set by staff; null when not rated. */
+  ecoRating: number | null;
 };
 
 export type TrekPackageList = {

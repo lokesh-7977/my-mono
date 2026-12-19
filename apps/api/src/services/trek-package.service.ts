@@ -104,6 +104,7 @@ const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolea
       avatarUrl: row.createdBy.avatarUrl ?? null,
     },
     tags,
+    ecoRating: row.ecoRating ?? null,
   };
 };
 
@@ -207,6 +208,7 @@ export async function listPublicPackages(query: TrekPackagesQuery, userId?: stri
       if (query.minDuration !== undefined && (days === null || days < query.minDuration)) return false;
       if (query.maxDuration !== undefined && (days === null || days > query.maxDuration)) return false;
       if (query.minRating !== undefined && (card.rating === null || card.rating < query.minRating)) return false;
+      if (query.minEcoRating !== undefined && (card.ecoRating === null || card.ecoRating < query.minEcoRating)) return false;
       return true;
     })
     .sort(SORTERS[query.sort]);
@@ -282,6 +284,7 @@ export async function getPublicPackageFilters() {
     }
   }
   return {
+    ecoRatedCount: rows.filter(({ ecoRating }) => ecoRating != null).length,
     childFriendlyCount: rows.filter(row => row.participants === "ADULTS_AND_CHILDREN" || row.participants === "ALL_AGES").length,
     states: [...states.values()].sort((a, b) => a.name.localeCompare(b.name)),
     difficulties: [...difficulties].sort(),
