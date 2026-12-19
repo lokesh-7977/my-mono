@@ -1,3 +1,4 @@
+import { startingFare } from "../utils/starting-price.js";
 import { getLocationContextService } from "./location.service.js";
 import type { LocationContext } from "../types/location.js";
 import {
@@ -627,30 +628,7 @@ export const getAllMasterTreksUserService = async (
       : null;
 
   const formattedTreks: MasterTrekUserListItemResponse[] = data.map((trek) => {
-    let startingPrice: number | null = null;
-    let currency: string | null = null;
-
-    for (const pkg of trek.packages) {
-      for (const schedule of pkg.schedules) {
-        const displayPrice =
-          schedule.price !== null
-            ? schedule.price
-            : schedule.adultPrice !== null &&
-                schedule.childPrice !== null
-              ? Math.min(
-                  schedule.adultPrice,
-                  schedule.childPrice,
-                )
-              : null;
-
-        if (displayPrice !== null) {
-          if (startingPrice === null || displayPrice < startingPrice) {
-            startingPrice = displayPrice;
-            currency = schedule.currency;
-          }
-        }
-      }
-    }
+    const { startingPrice, currency } = startingFare(trek.packages.flatMap((pkg) => pkg.schedules));
 
     return {
       ...trek,
@@ -679,30 +657,7 @@ export const getMasterTrekBySlugUserService = async (
     );
   }
 
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const pkg of trek.packages) {
-    for (const schedule of pkg.schedules) {
-      const displayPrice =
-        schedule.price !== null
-          ? schedule.price
-          : schedule.adultPrice !== null &&
-              schedule.childPrice !== null
-            ? Math.min(
-                schedule.adultPrice,
-                schedule.childPrice,
-              )
-            : null;
-
-      if (displayPrice !== null) {
-        if (startingPrice === null || displayPrice < startingPrice) {
-          startingPrice = displayPrice;
-          currency = schedule.currency;
-        }
-      }
-    }
-  }
+  const { startingPrice, currency } = startingFare(trek.packages.flatMap((pkg) => pkg.schedules));
 
   const locationContext = await getLocationContextService(trek.locationId);
 
@@ -726,30 +681,7 @@ export const getMasterTrekByIdUserService = async (
     );
   }
 
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const pkg of trek.packages) {
-    for (const schedule of pkg.schedules) {
-      const displayPrice =
-        schedule.price !== null
-          ? schedule.price
-          : schedule.adultPrice !== null &&
-              schedule.childPrice !== null
-            ? Math.min(
-                schedule.adultPrice,
-                schedule.childPrice,
-              )
-            : null;
-
-      if (displayPrice !== null) {
-        if (startingPrice === null || displayPrice < startingPrice) {
-          startingPrice = displayPrice;
-          currency = schedule.currency;
-        }
-      }
-    }
-  }
+  const { startingPrice, currency } = startingFare(trek.packages.flatMap((pkg) => pkg.schedules));
 
   const locationContext = await getLocationContextService(trek.locationId);
 

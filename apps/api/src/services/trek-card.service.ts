@@ -10,36 +10,17 @@ import {
   type TrekCardRow,
 } from "../repositories/trek-card.repository.js";
 import type { PopularTrekCard, TrekCard } from "../types/trek-card.js";
+import { startingFare } from "../utils/starting-price.js";
 import { getBookingCounts, POPULAR_MIN_BOOKINGS } from "./booking-stats.service.js";
 
 const FEET_PER_METRE = 3.28084;
 
-export const scheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) return schedule.price;
-  if (schedule.adultPrice !== null && schedule.childPrice !== null) {
-    return Math.min(schedule.adultPrice, schedule.childPrice);
-  }
-  return schedule.adultPrice ?? schedule.childPrice ?? null;
-};
-
 export const toTrekCard = (row: TrekCardRow): TrekCard => {
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
+  const { startingPrice, currency } = startingFare(row.packages.flatMap((pkg) => pkg.schedules));
   let ratingSum = 0;
   let reviewCount = 0;
 
   for (const pkg of row.packages) {
-    for (const schedule of pkg.schedules) {
-      const price = scheduleDisplayPrice(schedule);
-      if (price !== null && (startingPrice === null || price < startingPrice)) {
-        startingPrice = price;
-        currency = schedule.currency;
-      }
-    }
     for (const review of pkg.reviews) {
       ratingSum += review.rating;
       reviewCount += 1;

@@ -1,3 +1,4 @@
+import { startingFare } from "../utils/starting-price.js";
 import { tablePage, type TableQuery } from "../utils/table-page.js";
 import { cursorPage } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
@@ -1280,66 +1281,10 @@ export const searchPublicPackagesService = async (
   const { packages, total } =
     await searchPublicPackages(query, now);
 
-    const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
-
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
-
-  if (schedule.adultPrice !== null) {
-    return schedule.adultPrice;
-  }
-
-  if (schedule.childPrice !== null) {
-    return schedule.childPrice;
-  }
-
-  return null;
-};
-
-    const getStartingPriceAndCurrency = (
-  schedules: Array<{
-    price: number | null;
-    adultPrice: number | null;
-    childPrice: number | null;
-    currency: string;
-  }>,
-): { startingPrice: number | null; currency: string | null } => {
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const schedule of schedules) {
-    const displayPrice = getScheduleDisplayPrice(schedule);
-    if (displayPrice === null) continue;
-
-    if (startingPrice === null || displayPrice < startingPrice) {
-      startingPrice = displayPrice;
-      currency = schedule.currency;
-    }
-  }
-
-  return { startingPrice, currency };
-};
-
 
   const items: PublicPackageSearchItem[] = packages.map(
     (pkg) => {
-      const { startingPrice, currency } = getStartingPriceAndCurrency(
-        pkg.schedules,
-      );
+      const { startingPrice, currency } = startingFare(pkg.schedules);
 
       let rating: number | null = null;
       if (pkg.reviews.length > 0) {
@@ -1434,53 +1379,8 @@ export const getPublicPackageDetailService = async (
   );
 
 
-   const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
 
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
-
-  return null;
-};
-
-    const getStartingPrice = (
-  schedules: Array<{
-    price: number | null;
-    adultPrice: number | null;
-    childPrice: number | null;
-  }>,
-): number | null => {
-  const prices = schedules
-    .map(getScheduleDisplayPrice)
-    .filter(
-      (price): price is number =>
-        price !== null,
-    );
-
-  return prices.length > 0
-    ? Math.min(...prices)
-    : null;
-};
-
-
-  const startingPrice = getStartingPrice(
-    pkg.schedules,
-  );
-  const firstSchedule = pkg.schedules[0] ?? null;
-
+  const { startingPrice, currency } = startingFare(pkg.schedules);
 
   return {
     id: pkg.id,
@@ -1557,7 +1457,7 @@ export const getPublicPackageDetailService = async (
     ...locationContext,
 
     startingPrice,
-    currency: firstSchedule?.currency ?? null,
+    currency,
 
     schedules: pkg.schedules,
   };
@@ -1585,54 +1485,9 @@ export const getPackagesByLocationService = async (
       query,
     );
 
-    const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
-
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
-
-  return null;
-};
-
-    const getStartingPrice = (
-  schedules: Array<{
-    price: number | null;
-    adultPrice: number | null;
-    childPrice: number | null;
-  }>,
-): number | null => {
-  const prices = schedules
-    .map(getScheduleDisplayPrice)
-    .filter(
-      (price): price is number =>
-        price !== null,
-    );
-
-  return prices.length > 0
-    ? Math.min(...prices)
-    : null;
-};
-
-
 
   const items = packages.map((pkg) => {
-    const startingPrice = getStartingPrice(
-      pkg.schedules,
-    );
-    const firstSchedule = pkg.schedules[0] ?? null;
+    const { startingPrice, currency } = startingFare(pkg.schedules);
 
     return {
       id: pkg.id,
@@ -1664,7 +1519,7 @@ export const getPackagesByLocationService = async (
       startingPrice,
       originalPrice: null,
 
-      currency: firstSchedule?.currency ?? null,
+      currency,
     };
   });
 

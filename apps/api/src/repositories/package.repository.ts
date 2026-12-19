@@ -955,7 +955,8 @@ export const searchPublicPackages = async (
                 ...(minPrice !== undefined
                   ? [
                       { adultPricePaise: { gte: toPaise(minPrice) } },
-                      { childPricePaise: { gte: toPaise(minPrice) } },
+                      // A free child does not count as the price (utils/starting-price.ts).
+                      { OR: [{ childPricePaise: { gte: toPaise(minPrice) } }, { childPricePaise: 0 }] },
                     ]
                   : []),
                 ...(maxPrice !== undefined
@@ -963,7 +964,7 @@ export const searchPublicPackages = async (
                       {
                         OR: [
                           { adultPricePaise: { lte: toPaise(maxPrice) } },
-                          { childPricePaise: { lte: toPaise(maxPrice) } },
+                          { childPricePaise: { gt: 0, lte: toPaise(maxPrice) } },
                         ],
                       },
                     ]

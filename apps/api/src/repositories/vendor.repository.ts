@@ -1,5 +1,5 @@
 import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData, VendorPublicProfileResponse } from "../types/index.js";
-import { scheduleDisplayPrice } from "../services/trek-card.service.js";
+import { startingFare } from "../utils/starting-price.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 
@@ -195,14 +195,10 @@ export const findVendorPublicProfileById = async (
     ),
 
     packages: user.packages.map(({ schedules, masterTrek, ...pkg }) => {
-      const prices = schedules
-        .map((schedule) => scheduleDisplayPrice(schedule))
-        .filter((price): price is number => price !== null);
       return {
         ...pkg,
         trek: { name: masterTrek.name, slug: masterTrek.slug, maxAltitude: masterTrek.maxAltitude },
-        startingPrice: prices.length ? Math.min(...prices) : null,
-        currency: schedules[0]?.currency ?? null,
+        ...startingFare(schedules),
       };
     }),
   };

@@ -10,7 +10,7 @@ import type { TrekPackageCard, TrekPackageList, TrekPackagesQuery } from "../typ
 import { CustomError } from "../utils/custom-error.js";
 import { cursorPage, type PagePosition } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
-import { scheduleDisplayPrice } from "./trek-card.service.js";
+import { startingFare } from "../utils/starting-price.js";
 import {
   activeTagSlugs,
   CARD_TAG_CAP,
@@ -54,20 +54,6 @@ function locationPath(location: TrekPackageRow["location"], nodes: Map<string, L
     current = current.parentId ? nodes.get(current.parentId) ?? null : null;
   }
   return path;
-}
-
-function startingFare(schedules: TrekPackageRow["schedules"]) {
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const schedule of schedules) {
-    const price = scheduleDisplayPrice(schedule);
-    if (price !== null && (startingPrice === null || price < startingPrice)) {
-      startingPrice = price;
-      currency = schedule.currency;
-    }
-  }
-  return { startingPrice, currency };
 }
 
 const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolean, path: LocationNode[]): TrekPackageCard => {
