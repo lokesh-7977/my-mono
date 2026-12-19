@@ -344,7 +344,7 @@ export const getTeamDetailsController = async (
       ).send(c);
     }
 
-    console.error("ACTUAL GET TEAM DETAILS ERROR:", error);
+    logger.error({ error }, "Failed to fetch team details");
 
     return ApiResponse.error(
       "Failed to fetch team details",

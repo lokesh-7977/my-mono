@@ -20,6 +20,7 @@ import {
 } from "../repositories/master-trek.repository.js";
 
 import type { CreateMasterTrekRequest, GetAllMasterTreksResponse, GetAllMasterTreksUserResponse, GetAllMasterTreksVendorResponse, MasterTrekByIdResponse, MasterTrekUserListItemResponse, MasterTrekUserResponse, MasterTrekVendorResponse, UpdateMasterTrekRequest } from "../types/index.js";
+import { logger } from "../utils/logger.js";
 import { CustomError } from "../utils/custom-error.js";
 import { resolveTrekMedia } from "./staff-media.service.js";
 import type { MasterTrek, TrekStatus } from "@mono/database";
@@ -246,13 +247,11 @@ export const createMasterTrek = async (
 
     return trek;
   } catch (error) {
-    console.error(
-    "ACTUAL CREATE MASTER TREK ERROR:",
-    error,
-  );
     if (error instanceof CustomError) {
       throw error;
     }
+
+    logger.error({ error }, "Failed to create master trek");
 
     throw new CustomError(
       "Failed to create trek",
@@ -471,13 +470,11 @@ export const updateMasterTrekService = async (
     return updatedTrek;
 
   } catch (error) {
-    console.error(
-    "ACTUAL UPDATE MASTER TREK ERROR:",
-    error,
-  );
     if (error instanceof CustomError) {
       throw error;
     }
+
+    logger.error({ error }, "Failed to update master trek");
 
     throw new CustomError(
       "Failed to update trek",
