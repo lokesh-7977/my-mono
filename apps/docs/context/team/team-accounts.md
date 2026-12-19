@@ -2,7 +2,7 @@
 
 **What this is:** how teams work for vendors: a vendor can create or join teams, and then acts either as **themselves** or as **a team**. Which account they act as decides who owns a package and which treks they can build it on.
 
-**Status:** product context (2026-12-11). Not built in the admin yet: packages are always the vendor's own for now. Where the API differs, see [`../../checklists/team/team-accounts-checklist.md`](../../checklists/team/team-accounts-checklist.md).
+**Status:** product context (2026-12-11). Not built in the admin yet: packages are always the vendor's own for now. Where the API differs, see [`../../checklists/team/team-accounts-checklist.md`](../../checklists/done/team/team-accounts-checklist.md).
 
 **Related:** [`../package/trek-access-rules.md`](../package/trek-access-rules.md) (which treks each role can offer), [`../onboarding/document-rules.md`](../onboarding/document-rules.md) (certificates per role).
 
@@ -53,7 +53,7 @@ Only **trek-role** members count toward a team's trek level; experience-role mem
 | Trekkers already booked when the level drops | The team gets a fixed time, always ending before the departure, to find a qualified member. Otherwise the departure is cancelled with a **full refund** (decided 2026-12-16) |
 | Admin-created package | Belongs to the admin who created it (confirmed 2026-12-16) |
 | Personal level | The vendor's own trek role, regardless of their teams |
-| Switching | The avatar button; the active account is remembered between visits |
+| Switching | The avatar button; the active account is remembered between visits and devices (`/api/team/active-account`) |
 
 ## 4. How the admin will apply it
 
@@ -66,6 +66,6 @@ Only **trek-role** members count toward a team's trek level; experience-role mem
 ## 5. Open questions
 
 1. ~~Within a team, who may create and edit team packages?~~ Decided: every active member (§3).
-2. ~~What happens when a team's level drops?~~ Decided (§3). Still to set: how long the team gets to find a qualified member.
+2. ~~What happens when a team's level drops?~~ Decided (§3). The team gets 7 days, ending at least 24 hours before the start; both are settings of the API (2026-12-19).
 3. Is a team approved by staff before it can publish packages, or only its members?
 4. On a team package, which guide is shown to trekkers: the team, or the member who leads each departure?

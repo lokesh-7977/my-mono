@@ -2,7 +2,7 @@
 
 **What this is:** how a vendor puts a package on the calendar, changes it and cancels it, and why. Read it before changing the departure calendar, the booking rules or the schedule endpoints. Started 2026-12-17.
 
-**Related:** [`package-creation.md`](./package-creation.md) (how the package is made), [`../team/team-accounts.md`](../team/team-accounts.md). Where the API differs from this: [`../../checklists/package/my-activities-checklist.md`](../../checklists/package/my-activities-checklist.md) §3 and §5.
+**Related:** [`package-creation.md`](./package-creation.md) (how the package is made), [`../team/team-accounts.md`](../team/team-accounts.md). Where the API differs from this: [`../../checklists/package/my-activities-checklist.md`](../../checklists/done/package/my-activities-checklist.md) §3 and §5.
 
 **Words:** a **departure** is one start date of a package that trekkers can book. The API and the database call it a **schedule** (`PackageSchedule`). **Group size** is `maxParticipants`; **seats left** is `availableSeats`.
 
@@ -69,14 +69,14 @@ Vendors plan in bulk: 30 dates for a season, then 20 more. Working one date at a
 | Available | Open for booking |
 | Sold out | No seats left |
 | Closed | The booking end date has passed |
-| Cancelled | Cancelled by the vendor |
+| Cancelled | Cancelled by the vendor or by Scoutripper |
 | Completed | The end date has passed |
 
 ## 6. Cancelling
 
 - A departure **nobody has booked** (no paid and no unpaid booking) is cancelled at once, with a reason of at least 5 characters. It can't be undone.
-- A departure **with bookings** can't be cancelled in the portal: the API would cancel it without refunding or telling anyone.
-- The original design had the vendor **request** a cancellation for staff to approve. That isn't built, and is undecided (see §8).
+- A departure **with bookings** is cancelled in two steps: the vendor **asks** with a reason, and staff approve or decline. While they decide, it takes no bookings or payments. Approval refunds every payment in full and emails the trekkers. (API since 2026-12-19; the portal has no button for it yet.)
+- A team that loses its qualified guide has a deadline to find another; after it, the departure is cancelled and refunded in the same way ([team accounts](../team/team-accounts.md) §3).
 
 ## 7. Dates and time zones
 
@@ -87,7 +87,6 @@ The end date is worked out once, when the departure is saved. Adding or removing
 ## 8. Open questions
 
 - [ ] **Extra seats for a particular group.** Raising 20 to 22 puts the 2 seats on public sale, so a stranger could book them first. Do vendors need to hold seats for a guest?
-- [ ] **Cancelling with bookings.** Does staff approve it, and who refunds and tells the trekkers?
 - [ ] **Itinerary changes after booking.** Should the number of days lock once a departure is booked?
 - [ ] **Last-minute booking.** Should booking close some days before the start?
 - [ ] **Platform fee.** The old calendar said "Includes 5% platform fee automatically", but nothing charges it. Is there a fee, and who pays it?

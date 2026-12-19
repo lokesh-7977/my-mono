@@ -45,7 +45,7 @@ Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiri
 - [x] All package mocks removed (`package-ascent-descent`, `package-guide`, `package-highlights`, `package-enquiry`, `package-vendor`).
 - [ ] **Design check:** Preferred date and Group size are not in the design. Confirm with design, or remove.
 - [ ] **Needs a decision: the vendor's packing list is never shown.** Vendors must fill in "Things to Carry" to publish, and the API returns it as `packingList`, but the page's "Things to Carry" pop-up (`components/trek/things-to-carry-modal.tsx`) shows only our standard list for the trek's difficulty (`lib/trek-gear-constants.ts`). Decide: the vendor's items first with the standard list below (suggested), only the vendor's items, or keep the standard list and stop requiring vendors to write one. No backend change needed for the first two.
-- [ ] **Child-friendly filter** in the packages list (`components/trek/packages/package-filter-bar.tsx`) and on the All Packages page: a "Child friendly" checkbox, then an optional child's age. Show the badge on cards and the package page. Waits for [`package/all-packages-listing-checklist.md`](./package/all-packages-listing-checklist.md) §2.
+- [ ] **Child-friendly filter** in the packages list (`components/trek/packages/package-filter-bar.tsx`) and on the All Packages page: a "Child friendly" checkbox, then an optional child's age. Show the badge on cards and the package page. See [`package/all-packages-listing-checklist.md`](./done/package/all-packages-listing-checklist.md) §2; the API is ready.
 - [ ] Package card tag chips are commented out in `components/shared/package-card.tsx`; restyle and restore (the API already sends them, including "New" / "Almost Full").
 - [x] `ascentTime` / `descentTime` are numeric hours: package basics and master trek routes accept a number (or numeric string) above 0 and up to 48 and refuse free text such as "4-5 hrs". Still returned as a numeric string ("4.5"), so the frontend's parsing keeps working. `db:post-push` rewrites old values with one number ("4 hours" → "4") and counts ranges it can't read, for staff to fix.
 - **Blocked:** `ENQUIRY_NOTIFY_EMAIL` is not set in `apps/api/.env`, so enquiries are stored and visitors get a confirmation, but nobody at Scoutripper is notified.
@@ -55,7 +55,7 @@ Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiri
 
 - [x] Featured Treks from `/api/master-trek/public/featured`.
 - [x] Popular Treks from `/api/master-trek/public/popular` (hidden while empty).
-- [x] "Popular Upcoming Departures" uses `GET /api/package/upcoming-departures` (`components/home/upcoming-departures.tsx`), rows shown as returned, streamed with a shimmer. The mock list is deleted. Cards are not clickable and lack trek name, distance, altitude and rating until backend adds them: see [`package/upcoming-departures-checklist.md`](./package/upcoming-departures-checklist.md).
+- [x] "Popular Upcoming Departures" uses `GET /api/package/upcoming-departures` (`components/home/upcoming-departures.tsx`), rows shown as returned, streamed with a shimmer. The mock list is deleted. Cards are not clickable and lack trek name, distance, altitude and rating until backend adds them: see [`package/upcoming-departures-checklist.md`](./done/package/upcoming-departures-checklist.md).
 - [ ] "Curated Experiences" (`components/home/curated-experiences.tsx`) still uses `MOCK_FEATURED_TREKS` from `lib/featured-treks-mock.ts`. Decide its source (featured treks, or an experiences endpoint) and delete the mock.
 - **Blocked:** Popular Treks is empty until there are 3+ confirmed/completed bookings per trek in the last 90 days.
 
@@ -138,7 +138,7 @@ The backend's part is in [`package/public-pages-speed-checklist.md`](./package/p
 - [ ] Shimmer for each route, in the page's own layout so nothing jumps when the content arrives: package page (gallery, title, price box) first, then master trek, its packages list, host, location, team, homepage.
 - [x] Package page: Featured Treks is in `<Suspense fallback={<FeaturedTreksSkeleton />}>`, as on the master trek page (2026-12-17).
 - [x] Ask once per page (2026-12-17): the trek, package, location and host pages requested the same data twice, for the metadata and the page. `getTrekBySlug`, `getPackageById`, `getLocationPageBySlug` and the host page's `loadHost` are wrapped in React's `cache()`, which shares the answer within one request only.
-- [ ] Trek page: ask for the trek and its packages at the same time, once the API takes a slug ([`package/public-pages-speed-checklist.md`](./package/public-pages-speed-checklist.md) §3).
+- [ ] Trek page: ask for the trek and its packages at the same time; the API takes a slug now ([`package/public-pages-speed-checklist.md`](./package/public-pages-speed-checklist.md) §3).
 - [ ] **Keep "not found" correct for search engines.** Once a shimmer is sent the status is already 200, so a missing trek, package or host no longer answers 404. Next adds a `noindex` tag, which keeps it out of search results, but some crawlers report a "soft 404". Choose per route: check that it exists before anything streams (the proxy can do this), or accept the tag. Test with a wrong address.
 - [ ] Remember public data (treks, packages, hosts, locations, featured treks, languages) for 5 minutes, shared between visitors. Never anything that depends on who is logged in.
 - [x] The login check no longer holds back the page (2026-12-17). `app/layout.tsx` starts it without waiting; only the navbar's account button and the enquiry form wait, each in its own `<Suspense>`. Logged-in visitors see a round placeholder, then their avatar, never "Login". Pages show the gain once they have a shimmer (first item above). Read who is logged in with `useSession()`.
@@ -157,4 +157,30 @@ The backend's part is in [`package/public-pages-speed-checklist.md`](./package/p
 
 **Done when** no page or form shows a spinner or an empty screen while its content loads, opening a recently visited page is close to instant, and a wrong address never ends up in search results.
 
-**Backend, to ask for:** run the package endpoint's queries together instead of one after another (cause 3).
+**Backend:** the package endpoint's queries run together now (cause 3, 2026-12-17).
+
+## 10. New in the API, not used by the frontend yet (2026-12-19)
+
+### Website
+
+- [ ] **Not taking bookings:** when `takingBookings` is `false` (package page, cards, upcoming departures), hide **Book Now** and show `bookingBlockReason`.
+- [ ] Homepage: send `sort=popular` to `GET /api/package/upcoming-departures`; show `almostFull`.
+- [ ] Package page: send `months=6`, then load more from `GET /api/package/public/{id}/departures?from={nextFrom}&months=6`; hide the button when `nextFrom` is `null`.
+- [ ] Eco Rating: the `minEcoRating` filter and `ecoRating` on cards. Hide the filter while `ecoRatedCount` is 0.
+- [ ] Booking: show `paymentSummary.refund` (`IN_PROGRESS` or `REFUNDED`) on a cancelled booking. Optional: `childAges`, one for each child.
+- [ ] Trek leader: `trekLeader.roles`.
+
+### Vendor portal
+
+- [ ] Set `CAN_CHANGE_GROUP_SIZE` to `true` in `components/activities/insights/departure-utils.ts`.
+- [ ] Ask to cancel a departure with bookings (`POST /api/package/{id}/schedules/{scheduleId}/cancellation-request`); show `cancellationRequest` and `recoveryDeadline` in the departures table.
+- [ ] Close a package for good (`PATCH /api/package/{id}/close`) and the `CLOSED` state in My Activities.
+- [ ] Ask for a trek role (`/api/vendor/trek-role-requests`); show `trekRole` next to `vendorType`.
+- [ ] Account switcher: `GET` and `PUT /api/team/active-account`. Before someone leaves or is removed, show `GET /api/team/{teamId}/members/{userId}/removal-impact`.
+
+### Staff
+
+- [ ] Review pages: `/api/admin/departure-cancellations`, `/api/admin/trek-role-requests`; the eco rating (`PATCH /api/admin/packages/{id}/eco-rating`).
+- [ ] Open a certificate with `GET /api/upload/certifications/{id}/download` (a link for 5 minutes): `certificateUrl` is private now and can't be opened directly.
+
+Details: [`my-activities`](./done/package/my-activities-checklist.md), [`team-accounts`](./done/team/team-accounts-checklist.md), [`trek-access`](./done/package/trek-access-checklist.md), [`upcoming-departures`](./done/package/upcoming-departures-checklist.md), [`all-packages-listing`](./done/package/all-packages-listing-checklist.md).

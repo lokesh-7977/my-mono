@@ -1,6 +1,6 @@
 # Popular Upcoming Departures — backend checklist
 
-**Status:** Implemented (2026-12-10) except 2g, moved to [`../../package/upcoming-departures-checklist.md`](../../package/upcoming-departures-checklist.md).
+**Status:** Implemented (2g on 2026-12-19).
 
 **Audience:** Backend team.
 
@@ -94,3 +94,11 @@ grep -rln "docs/checklists/\(location\|master-trek\|package\)" apps/api/src \
 ## Resolution (backend, 2026-12-10)
 
 2a-2f ship as in §4: one row per package at its earliest open departure, with `masterTrek`, `distanceKm`, `maxAltitude`, `rating` and `trekLeader.hostId`, paged by cursor. The §7 comment paths now point at `docs/checklists/done/…`.
+
+## 2g. What "popular" means (shipped 2026-12-19)
+
+- [x] `GET /api/package/upcoming-departures?sort=popular` ranks packages by confirmed bookings on departures in the next 60 days, then by date. The default stays `soonest`, so the homepage is unchanged until it sends `sort=popular`.
+- [x] Each card has `almostFull` (5 seats or fewer, the rule of the "Almost Full" tag). Almost full departures don't rank higher.
+- [x] Departures that staff are deciding to cancel are left out; a team package without a qualified guide has `takingBookings: false` and `bookingBlockReason`.
+
+Decided by the backend, easy to change: the 60 days and the 5 seats are constants.
