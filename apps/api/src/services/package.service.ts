@@ -1354,8 +1354,23 @@ export const searchPublicPackagesService = async (
 
 
 
+/** The departures of the first `months` months, counted from the first one, and the month to ask for next. */
+const firstMonths = <T extends { startDate: Date }>(schedules: T[], months?: number) => {
+  const first = schedules[0]?.startDate;
+  if (!months || !first) return { schedules, nextFrom: null };
+
+  const end = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + months, 1));
+  const next = schedules.find(({ startDate }) => startDate >= end);
+
+  return {
+    schedules: schedules.filter(({ startDate }) => startDate < end),
+    nextFrom: next ? `${next.startDate.toISOString().slice(0, 7)}-01` : null,
+  };
+};
+
 export const getPublicPackageDetailService = async (
   packageId: string,
+  months?: number,
 ): Promise<PublicPackageDetail> => {
   const pkg = await findPublicPackageDetail(packageId);
 
@@ -1395,7 +1410,9 @@ export const getPublicPackageDetailService = async (
 
 
 
+  // Priced over every open departure, also when only some months are returned.
   const { startingPrice, currency } = startingFare(pkg.schedules);
+  const { schedules, nextFrom } = firstMonths(pkg.schedules, months);
 
   return {
     ...eligibility,
@@ -1476,7 +1493,8 @@ export const getPublicPackageDetailService = async (
     startingPrice,
     currency,
 
-    schedules: pkg.schedules,
+    schedules,
+    nextFrom,
   };
 };
 

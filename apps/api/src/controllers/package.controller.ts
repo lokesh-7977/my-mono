@@ -1120,7 +1120,10 @@ export const getPublicPackageDetailController = async (
     }
 
     const result =
-      await getPublicPackageDetailService(packageId);
+      await getPublicPackageDetailService(
+        packageId,
+        (c.req.valid("query" as never) as { months?: number }).months,
+      );
     const userId = packageViewer(c);
     const saved = await findWishlistIds(userId, [packageId]);
 

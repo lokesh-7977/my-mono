@@ -1,3 +1,4 @@
+import { publicDeparturePage } from "../repositories/package.repository.js";
 import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
@@ -6,7 +7,7 @@ import {
   requireRole,
 } from "../middlewares/auth.middleware.js";
 import { createPackageEnquiryController, listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageForOwnerController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
-import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
+import { PublicPackageDetailQuerySchema, TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 
 
 import { optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
@@ -2150,9 +2151,11 @@ PackageRoutes.openapi(
     middleware: [optionalAuthMiddleware],
     tags: ["Package"],
     summary: "Get public package detail",
+    description: "startingPrice covers every open departure. Pass months to receive only the first months of schedules; nextFrom is then the from of GET /public/{id}/departures.",
 
     request: {
       params: PublicPackageDetailParamSchema,
+      query: PublicPackageDetailQuerySchema,
     },
 
     responses: {
@@ -2439,3 +2442,14 @@ PackageRoutes.openapi(
   }),
   getPackageForOwnerController as any,
 );
+
+PackageRoutes.openapi(createRoute({
+  method: "get", path: "/public/{id}/departures", tags: ["Package"],
+  summary: "List available departures by UTC calendar month",
+  request: { params: z.object({ id: z.string().min(1) }), query: z.object({ from: z.iso.date().optional(), months: z.coerce.number().int().min(1).max(12).default(6) }) },
+  responses: { 200: { description: "Available schedules and nextFrom", content: { "application/json": { schema: SuccessSchema } } }, 404: { description: "Package not found" } },
+}), async c => {
+  const { from, months } = c.req.valid("query");
+  const data = await publicDeparturePage(c.req.valid("param").id, from, months);
+  return data ? c.json({ success: true, data }, 200) : c.json({ success: false, message: "Package not found" }, 404);
+});

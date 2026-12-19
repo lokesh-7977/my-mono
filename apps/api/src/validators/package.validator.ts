@@ -746,7 +746,18 @@ export const LocationIdParamSchema = z.object({
 });
 
 
-export const UpcomingDeparturesQuerySchema = pageQuery(z.string().datetime());
+export const UpcomingDeparturesQuerySchema = pageQuery(z.string().datetime()).extend({
+  sort: z.enum(["soonest", "popular"]).default("soonest").openapi({
+    description: "soonest (default): earliest departure first. popular: most confirmed bookings on departures in the next 60 days, then earliest. Keep the same sort when passing cursor.",
+  }),
+});
+
+export const PublicPackageDetailQuerySchema = z.object({
+  months: z.coerce.number().int().min(1).max(12).optional().openapi({
+    description: "Return only the departures of the first months (1-12), counted from the first open departure, with nextFrom for GET /public/{id}/departures. Without it, every open departure.",
+    example: 6,
+  }),
+});
 
 export const CompletePackageScheduleParamsSchema = z.object({
   packageId: z.string().min(1, "Package ID is required").openapi({

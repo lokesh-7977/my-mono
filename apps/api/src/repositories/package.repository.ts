@@ -1121,26 +1121,44 @@ export const searchPublicPackages = async (
   };
 };
 
-const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
+const openDepartureWhere = (now: Date) => ({
+  status: "OPEN" as const, availableSeats: { gt: 0 }, startDate: { gt: now },
+  OR: [{ bookingEndDate: null }, { bookingEndDate: { isSet: false } }, { bookingEndDate: { gte: now } }],
+});
+const publicDepartureFields = {
+          id: true,
 
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
+          startDate: true,
+          endDate: true,
 
-  return null;
+          bookingStartDate: true,
+          bookingEndDate: true,
+
+          price: true,
+          adultPrice: true,
+          childPrice: true,
+          currency: true,
+
+
+          minParticipants: true,
+          maxParticipants: true,
+          availableSeats: true,
+
+          cancellationPolicy: true,
+        } as const;
+
+export const publicDeparturePage = async (packageId: string, from: string | undefined, months: number) => {
+  const now = new Date();
+  const start = from ? new Date(from + "T00:00:00Z") : now;
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1));
+  const pkg = await prisma.package.findFirst({ where: { id: packageId, status: "PUBLISHED", visibility: "PUBLIC" }, select: { id: true } });
+  if (!pkg) return null;
+  const where = { ...openDepartureWhere(now), packageId, package: { status: "PUBLISHED" as const, visibility: "PUBLIC" as const } };
+  const [schedules, next] = await Promise.all([
+    prisma.packageSchedule.findMany({ where: { ...where, startDate: { gt: now, gte: start, lt: end } }, select: publicDepartureFields, orderBy: [{ startDate: "asc" }, { id: "asc" }] }),
+    prisma.packageSchedule.findFirst({ where: { ...where, startDate: { gt: now, gte: end } }, select: { startDate: true }, orderBy: { startDate: "asc" } }),
+  ]);
+  return { schedules, nextFrom: next ? next.startDate.toISOString().slice(0, 7) + "-01" : null };
 };
 
 export const findPublicPackageDetail = async (
@@ -1229,43 +1247,9 @@ export const findPublicPackageDetail = async (
       },
 
       schedules: {
-        where: {
-          status: "OPEN",
-
-          startDate: {
-            gt: now,
-          },
-
-          availableSeats: {
-            gt: 0,
-          },
-        },
-
-        orderBy: {
-          startDate: "asc",
-        },
-
-        select: {
-          id: true,
-
-          startDate: true,
-          endDate: true,
-
-          bookingStartDate: true,
-          bookingEndDate: true,
-
-          price: true,
-          adultPrice: true,
-          childPrice: true,
-          currency: true,
-          
-
-          minParticipants: true,
-          maxParticipants: true,
-          availableSeats: true,
-
-          cancellationPolicy: true,
-        },
+        where: openDepartureWhere(now),
+        orderBy: [{ startDate: "asc" }, { id: "asc" }],
+        select: publicDepartureFields,
       },
 
       masterTrek: {

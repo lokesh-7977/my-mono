@@ -655,7 +655,11 @@ export type PublicPackageDetail = {
   startingPrice: number | null;
   currency: string | null;
 
+  /** Every open departure, or those of the asked `months`. */
   schedules: PublicPackageSchedule[];
+  /** The month to ask GET /public/{id}/departures for next; null when all are here. */
+  nextFrom: string | null;
+
   /** False while the team has no member qualified for this trek. */
   takingBookings: boolean;
   bookingBlockReason: string | null;

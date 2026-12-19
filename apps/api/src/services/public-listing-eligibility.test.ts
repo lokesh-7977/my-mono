@@ -80,3 +80,20 @@ describe("public package lists", () => {
     expect(packages[0]).not.toHaveProperty("teamId");
   });
 });
+
+describe("public detail departures", () => {
+  beforeEach(() => vi.mocked(Packages.findPublicPackageDetail).mockResolvedValue(teamPackage as never));
+
+  it("returns every departure by default, as the website expects today", async () => {
+    const detail = await Service.getPublicPackageDetailService("p1");
+    expect(detail.schedules).toHaveLength(3);
+    expect(detail.nextFrom).toBeNull();
+  });
+
+  it("returns the asked months from the first departure, priced over all of them", async () => {
+    const detail = await Service.getPublicPackageDetailService("p1", 6);
+    expect(detail.schedules.map(({ id }) => id)).toEqual(["s1", "s2"]);
+    expect(detail.nextFrom).toBe("2027-09-01");
+    expect(detail.startingPrice).toBe(5000);
+  });
+});
