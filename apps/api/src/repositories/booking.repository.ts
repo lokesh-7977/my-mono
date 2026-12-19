@@ -243,6 +243,11 @@ export const findBookingForPaymentOptions = async (
       id: true,
       userId: true,
       status: true,
+      adultCount: true,
+      childCount: true,
+      childAges: true,
+      guardianConfirmed: true,
+      guardianConfirmedAt: true,
 
       totalAmountPaise: true,
       currency: true,

@@ -6,6 +6,7 @@ import type { CreatePaymentOrderInput, CreatePaymentOrderResponse, VerifyPayment
 import { CustomError } from "../utils/custom-error.js";
 import { depositPaise, toRupees } from "../utils/money.js";
 import crypto from "node:crypto";
+import { z } from "zod";
 
 export const createPaymentOrderService = async (
   userId: string,
@@ -96,7 +97,7 @@ export const createPaymentOrderService = async (
     );
   }
 
-  if (schedule.availableSeats <= 0) {
+  if (schedule.availableSeats < booking.adultCount + booking.childCount) {
     throw new CustomError(
       "No seats are available for this schedule",
       400,
@@ -278,6 +279,7 @@ export const verifyPaymentService = async (
 
   if (
     payment.status !== "PENDING" &&
+    payment.status !== "FAILED" &&
     payment.status !== "SUCCESS"
   ) {
     throw new CustomError(
@@ -372,50 +374,17 @@ export const verifyPaymentService = async (
     );
   }
 
-  const participantCount =
-    payment.booking.adultCount +
-    payment.booking.childCount;
-
-  if (participantCount <= 0) {
-    throw new CustomError(
-      "Invalid participant count",
-      400,
-    );
-  }
-
-  const result =
-    await finalizeSuccessfulPayment(
-      payment.id,
-      payment.booking.id,
-      payment.booking.scheduleId,
-      participantCount,
-      input.razorpayPaymentId,
-    );
-
+  // Checkout proves authenticity only. Captured webhooks own settlement.
   return {
-    paymentId: result.payment.id,
-
-    bookingId: result.booking?.id ?? payment.booking.id,
-
-    paymentType:
-      result.payment.paymentType,
-
-    amount:
-      result.payment.amount,
-
-    currency:
-      result.payment.currency,
-
-    paymentStatus: "SUCCESS",
-
-    bookingStatus: "CONFIRMED",
-
-    razorpayPaymentId:
-      result.payment.gatewayPaymentId ??
-      input.razorpayPaymentId,
-
-    paidAt:
-      result.payment.paidAt!,
+    paymentId: payment.id,
+    bookingId: payment.booking.id,
+    paymentType: payment.paymentType,
+    amount: payment.amount,
+    currency: payment.currency,
+    paymentStatus: payment.status,
+    bookingStatus: payment.booking.status,
+    razorpayPaymentId: payment.gatewayPaymentId ?? input.razorpayPaymentId,
+    paidAt: payment.paidAt,
   };
 };
 
@@ -435,6 +404,9 @@ export const finalizeSuccessfulPayment = async (
       razorpayPaymentId,
     );
   } catch (error) {
+    if (error instanceof Error && ["BOOKING_NOT_PENDING", "PAYMENT_ID_MISMATCH", "INVALID_PARTICIPANT_COUNT", "PAYMENT_EXCEEDS_BALANCE"].includes(error.message)) {
+      throw new CustomError("Payment requires reconciliation with this booking", 409);
+    }
     if (
       error instanceof Error &&
       error.message === "INSUFFICIENT_SEATS"
@@ -544,7 +516,16 @@ export const handleRazorpayWebhookService = async (
   let webhook: RazorpayWebhookPayload;
 
   try {
-    webhook = JSON.parse(rawBody) as RazorpayWebhookPayload;
+    webhook = z.object({
+      event: z.string(),
+      payload: z.object({
+        payment: z.object({ entity: z.object({
+          id: z.string().min(1), order_id: z.string().nullable(),
+          amount: z.number().int().nonnegative(), currency: z.string().min(1),
+          status: z.string(),
+        }) }).optional(),
+      }),
+    }).parse(JSON.parse(rawBody));
   } catch {
     throw new CustomError(
       "Invalid webhook payload",
@@ -554,6 +535,7 @@ export const handleRazorpayWebhookService = async (
 
   if (
     webhook.event !== "payment.captured" &&
+    webhook.event !== "order.paid" &&
     webhook.event !== "payment.failed"
   ) {
     return {
@@ -579,9 +561,8 @@ export const handleRazorpayWebhookService = async (
     );
 
   if (!payment) {
-    return {
-      processed: false,
-    };
+    // An order may arrive before its local transaction commits. Request retry.
+    throw new CustomError("Webhook order is not available yet", 503);
   }
 
   if (
@@ -613,7 +594,17 @@ export const handleRazorpayWebhookService = async (
     );
   }
 
-  if (webhook.event === "payment.captured") {
+  if (payment.status === "REFUNDED") {
+    return {
+      processed: true,
+      alreadyProcessed: true,
+    };
+  }
+
+  if (webhook.event === "payment.captured" || webhook.event === "order.paid") {
+    if (razorpayPayment.status !== "captured") {
+      throw new CustomError("Webhook payment is not captured", 400);
+    }
     const participantCount =
       payment.booking.adultCount +
       payment.booking.childCount;
@@ -638,6 +629,10 @@ export const handleRazorpayWebhookService = async (
       processed: true,
       alreadyProcessed: true,
     };
+  }
+
+  if (razorpayPayment.status !== "failed") {
+    throw new CustomError("Webhook payment is not failed", 400);
   }
 
   await markPendingPaymentFailed(

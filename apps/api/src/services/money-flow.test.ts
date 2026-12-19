@@ -216,7 +216,7 @@ describe("Razorpay webhook", () => {
 
     const body = JSON.stringify({
       event: "payment.failed",
-      payload: { payment: { entity: { id: "rp1", order_id: "order_1", amount, currency: "INR" } } },
+      payload: { payment: { entity: { id: "rp1", order_id: "order_1", amount, currency: "INR", status: "failed" } } },
     });
     const signature = crypto.createHmac("sha256", "secret").update(body).digest("hex");
     return handleRazorpayWebhookService(body, signature);

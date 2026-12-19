@@ -14,6 +14,8 @@ export const findBookingForPayment = async (
       id: true,
       userId: true,
       status: true,
+      adultCount: true,
+      childCount: true,
 
       totalAmountPaise: true,
       currency: true,
@@ -160,13 +162,14 @@ export const completePaymentAndConfirmBooking = async (
       await tx.payment.updateMany({
         where: {
           id: paymentId,
-          status: "PENDING",
+          status: { in: ["PENDING", "FAILED"] },
         },
 
         data: {
           status: "SUCCESS",
           gatewayPaymentId: razorpayPaymentId,
           paidAt,
+          failedAt: null,
         },
       });
 
@@ -195,6 +198,9 @@ export const completePaymentAndConfirmBooking = async (
       }
 
       if (existingPayment.status === "SUCCESS") {
+        if (existingPayment.gatewayPaymentId !== razorpayPaymentId) {
+          throw new Error("PAYMENT_ID_MISMATCH");
+        }
         const existingBooking =
           await tx.packageBooking.findUnique({
             where: {
@@ -243,27 +249,39 @@ export const completePaymentAndConfirmBooking = async (
     let booking;
 
     if (payment.paymentType === "BALANCE") {
-      const existingBooking =
-        await tx.packageBooking.findUnique({
-          where: {
-            id: bookingId,
-          },
-
-          select: {
-            id: true,
-            status: true,
-          },
-        });
-
-      if (
-        !existingBooking ||
-        existingBooking.status !== "CONFIRMED"
-      ) {
+      // Serialize different balance orders against the same booking.
+      const claim = await tx.packageBooking.updateMany({
+        where: { id: bookingId, status: "CONFIRMED" },
+        data: { status: "CONFIRMED", updatedAt: new Date() },
+      });
+      if (claim.count !== 1) {
         throw new Error("BOOKING_NOT_CONFIRMED");
       }
-
+      const existingBooking = await tx.packageBooking.findUnique({
+        where: { id: bookingId },
+        select: { id: true, status: true, totalAmountPaise: true },
+      });
+      if (!existingBooking) throw new Error("BOOKING_NOT_CONFIRMED");
+      const paid = await tx.payment.aggregate({
+        where: { bookingId, status: "SUCCESS" },
+        _sum: { amountPaise: true },
+      });
+      if ((paid._sum.amountPaise ?? 0) > existingBooking.totalAmountPaise) {
+        throw new Error("PAYMENT_EXCEEDS_BALANCE");
+      }
       booking = existingBooking;
     } else {
+      // Claim the booking before consuming seats, including across different orders.
+      const bookingClaim = await tx.packageBooking.updateMany({
+        where: { id: bookingId, scheduleId, status: "PENDING" },
+        data: { status: "CONFIRMED" },
+      });
+      if (bookingClaim.count !== 1) {
+        throw new Error("BOOKING_NOT_PENDING");
+      }
+      if (!Number.isInteger(participantCount) || participantCount <= 0) {
+        throw new Error("INVALID_PARTICIPANT_COUNT");
+      }
       const seatUpdate =
     await tx.packageSchedule.updateMany({
       where: {
@@ -331,6 +349,7 @@ export const findPaymentForVerification = async (
       gatewayPaymentId: true,
 
       status: true,
+      paidAt: true,
 
       booking: {
         select: {

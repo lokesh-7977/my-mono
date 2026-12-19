@@ -447,7 +447,7 @@ export const getBookingPaymentOptionsService = async (
     );
   }
 
-  if (schedule.availableSeats <= 0) {
+  if (schedule.availableSeats < booking.adultCount + booking.childCount) {
     throw new CustomError(
       "No seats are available for this schedule",
       400,

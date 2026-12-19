@@ -33,10 +33,10 @@ export type VerifyPaymentResponse = {
   amount: number;
   currency: string;
 
-  paymentStatus: "SUCCESS";
-  bookingStatus: "CONFIRMED";
+  paymentStatus: "PENDING" | "FAILED" | "SUCCESS";
+  bookingStatus: "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
 
   razorpayPaymentId: string;
 
-  paidAt: Date;
+  paidAt: Date | null;
 };
