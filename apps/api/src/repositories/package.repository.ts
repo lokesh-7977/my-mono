@@ -551,6 +551,10 @@ export const updatePackageInclusions = async (
     },
 
     data: {
+      participants: data.participants,
+      minChildAge: data.minChildAge, maxChildAge: data.maxChildAge,
+      defaultAdultPricePaise: data.defaultAdultPrice === undefined ? undefined : toPaise(data.defaultAdultPrice),
+      defaultChildPricePaise: data.defaultChildPrice === undefined ? undefined : toPaise(data.defaultChildPrice),
       ...(data.highlights !== undefined && {
         highlights: data.highlights,
       }),
@@ -591,6 +595,8 @@ export const updatePackageInclusions = async (
       fitnessAndExperienceRequirement: true,
 
       defaultPricePaise: true,
+      defaultAdultPricePaise: true, defaultChildPricePaise: true,
+      participants: true, minChildAge: true, maxChildAge: true,
       defaultGroupSize: true,
 
       updatedAt: true,
@@ -1151,7 +1157,7 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
-      teamId: true,
+      teamId: true, participants: true, minChildAge: true, maxChildAge: true,
       highlights: true,
       publishedAt: true,
       route: { select: { name: true } },
@@ -1780,6 +1786,8 @@ export const findPackageForOwner = async (packageId: string) => {
       packingList: true,
       fitnessAndExperienceRequirement: true,
       defaultPricePaise: true,
+      defaultAdultPricePaise: true, defaultChildPricePaise: true,
+      participants: true, minChildAge: true, maxChildAge: true,
       defaultGroupSize: true,
       publishedAt: true,
       createdAt: true,

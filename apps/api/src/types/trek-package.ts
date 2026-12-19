@@ -10,6 +10,8 @@ export type TrekPackagesSort =
   | "departure_asc";
 
 export type TrekPackagesQuery = {
+  childFriendly?: boolean;
+  childAge?: number;
   cursor?: string;
   search?: string;
   masterTrekId?: string;

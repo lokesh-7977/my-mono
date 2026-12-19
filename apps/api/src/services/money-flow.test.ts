@@ -69,7 +69,7 @@ describe("bookings", () => {
       package: { status: "PUBLISHED", visibility: "PUBLIC" },
     } as never);
 
-    await createBookingService("u1", { scheduleId: "s1", adultCount: 2, childCount: 1 } as never);
+    await createBookingService("u1", { scheduleId: "s1", adultCount: 2, childCount: 1, guardianConfirmed: true } as never);
 
     expect(BookingRepo.createBooking).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -79,6 +79,31 @@ describe("bookings", () => {
         totalAmountPaise: 5997,
       }),
     );
+  });
+
+  it.each([
+    ["ADULTS_ONLY", true, "This package is for adults only"],
+    ["ADULTS_AND_CHILDREN", false, "Guardian confirmation is required"],
+  ] as const)("rejects an ineligible child booking for %s", async (participants, guardianConfirmed, message) => {
+    vi.mocked(BookingRepo.findScheduleForBooking).mockResolvedValue({
+      ...schedule, package: { status: "PUBLISHED", visibility: "PUBLIC", participants },
+    } as never);
+    await expect(createBookingService("u1", { scheduleId: "s1", adultCount: 1, childCount: 1, guardianConfirmed })).rejects.toThrow(message);
+    expect(BookingRepo.createBooking).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ages that fit", [5, 12], null],
+    ["no ages, as the website sends today", undefined, null],
+    ["an age per child only", [5], "one age for each child"],
+    ["a child above the maximum", [5, 13], "from 5 to 12"],
+  ])("checks %s", async (_name, childAges, message) => {
+    vi.mocked(BookingRepo.findScheduleForBooking).mockResolvedValue({
+      ...schedule, pricePaise: 1999, package: { status: "PUBLISHED", visibility: "PUBLIC", participants: "ADULTS_AND_CHILDREN", minChildAge: 5, maxChildAge: 12 },
+    } as never);
+    const attempt = createBookingService("u1", { scheduleId: "s1", adultCount: 1, childCount: 2, guardianConfirmed: true, childAges });
+    if (message) await expect(attempt).rejects.toMatchObject({ statusCode: 400, message: expect.stringContaining(message) });
+    else await expect(attempt).resolves.not.toThrow();
   });
 
   it("offer a deposit and balance that add up to the total, in rupees", async () => {

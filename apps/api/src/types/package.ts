@@ -206,6 +206,8 @@ export type UpdatePackageInclusionsResponse = {
   fitnessAndExperienceRequirement: string | null;
 
   /** Rupees per trekker; prefills new departures. */
+  defaultAdultPrice: number | null;
+  defaultChildPrice: number | null;
   defaultPrice: number | null;
   /** Prefills new departures' maxParticipants. */
   defaultGroupSize: number | null;
@@ -256,6 +258,8 @@ export type PackageOwnerResponse = {
   exclusions: string[];
   packingList: string[];
   fitnessAndExperienceRequirement: string | null;
+  defaultAdultPrice: number | null;
+  defaultChildPrice: number | null;
   defaultPrice: number | null;
   defaultGroupSize: number | null;
   itineraryDays: {
@@ -575,6 +579,7 @@ export type PublicPackageItineraryDay = {
 
 
 export type PublicPackageDetail = {
+  participants: string; minChildAge: number | null; maxChildAge: number | null;
   id: string;
 
   title: string | null;

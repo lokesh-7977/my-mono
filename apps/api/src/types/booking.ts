@@ -11,6 +11,8 @@ export type CreateBookingInput =
 
   adultCount: number;
   childCount: number;
+  /** Empty when the trekker did not give them. */
+  childAges: number[];
 
   subtotal: number;
   discountAmount: number;
@@ -39,6 +41,8 @@ export type GetBookingDetailResponse = {
   id: string;
   status: string;
 
+  guardianConfirmed: boolean;
+  guardianConfirmedAt: Date | null;
   personalInfo: {
     firstName: string | null;
     lastName: string | null;
@@ -68,6 +72,8 @@ export type GetBookingDetailResponse = {
 
     adultCount: number;
     childCount: number;
+    /** Empty when the trekker did not give them. */
+    childAges: number[];
 
     subtotal: number;
     discountAmount: number;
@@ -143,6 +149,8 @@ export type BookingSummary = {
 
   bookedAt: Date;
 
+  guardianConfirmed: boolean;
+  guardianConfirmedAt: Date | null;
   personalInfo: {
     firstName: string | null;
     lastName: string | null;
@@ -174,6 +182,8 @@ export type BookingSummary = {
 
     adultCount: number;
     childCount: number;
+    /** Empty when the trekker did not give them. */
+    childAges: number[];
 
     cancellationPolicy: string | null;
   };

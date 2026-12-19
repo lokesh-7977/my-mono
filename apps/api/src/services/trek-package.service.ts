@@ -167,6 +167,7 @@ export async function listPublicPackages(query: TrekPackagesQuery, userId?: stri
       ...(trekIdOrSlug
         ? { masterTrek: { OR: [{ id: trekIdOrSlug }, { slug: trekIdOrSlug }] } }
         : { masterTrekId: query.masterTrekId }),
+      ...(query.childAge !== undefined ? { OR: [{ participants: "ALL_AGES" }, { participants: "ADULTS_AND_CHILDREN", minChildAge: { lte: query.childAge }, maxChildAge: { gte: query.childAge } }] } : query.childFriendly ? { participants: { in: ["ALL_AGES", "ADULTS_AND_CHILDREN"] } } : {}),
       ...(locationIds && { locationId: { in: locationIds } }),
       ...(query.difficulty?.length && { difficulty: { in: query.difficulty } }),
       ...((query.minDuration !== undefined || query.maxDuration !== undefined) && {
@@ -281,6 +282,7 @@ export async function getPublicPackageFilters() {
     }
   }
   return {
+    childFriendlyCount: rows.filter(row => row.participants === "ADULTS_AND_CHILDREN" || row.participants === "ALL_AGES").length,
     states: [...states.values()].sort((a, b) => a.name.localeCompare(b.name)),
     difficulties: [...difficulties].sort(),
     tags: [...tags.values()].sort((a, b) => a.label.localeCompare(b.label)),

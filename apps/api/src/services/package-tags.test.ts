@@ -96,6 +96,15 @@ describe("resolvePackageTags", () => {
     expect(label(3, 6)).toBe("3 Days");
   });
 
+  it("keeps Child Friendly inside a capped card list, after platform tags", () => {
+    const tags = resolvePackageTags({
+      ...base, childFriendly: true, isMostPopular: true, rating: 4.9, reviewCount: 9,
+      platformTags: [{ slug: "verified", label: "Verified" }],
+      vendorTags: [{ slug: "camping", label: "Camping" }],
+    }, now, 3);
+    expect(keys(tags)).toEqual(["verified", "child-friendly", "most-popular"]);
+  });
+
   it("applies a cap after ordering", () => {
     const tags = resolvePackageTags({ ...base, isMostPopular: true }, now, 2);
     expect(keys(tags)).toEqual(["most-popular", "route"]);

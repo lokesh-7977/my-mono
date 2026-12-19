@@ -337,6 +337,7 @@ export type TeamBookingsRepositoryData = {
 
     adultCount: number;
     childCount: number;
+    childAges: number[];
     participantCount: number;
 
     totalAmount: number;

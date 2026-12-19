@@ -22,6 +22,7 @@ export const findTrekPackageRows = async (filters: Prisma.PackageWhereInput = {}
       durationDays: true,
       durationHours: true,
       itineraryType: true,
+      participants: true,
       distanceKm: true,
       difficulty: true,
       createdAt: true,

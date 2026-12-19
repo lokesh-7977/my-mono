@@ -29,6 +29,7 @@ export type ResolvedTag = {
 
 export type PackageTagFacts = {
   routeName: string | null;
+  childFriendly?: boolean;
   beginnerFriendly: boolean;
   durationDays: number | null;
   /** Single-day treks may say how many hours they take. */
@@ -119,7 +120,13 @@ export const resolvePackageTags = (
     derived.push({ key: "duration", label: `${count} ${unit}${count === 1 ? "" : "s"}`, source: "derived" });
   }
 
-  return [...platform, ...computed, ...vendor, ...derived].slice(0, cap);
+  // Right after the admin badges, so a card's short list never drops it: for a
+  // family it decides more than any other tag (all-packages-listing-checklist.md §2).
+  const childFriendly: ResolvedTag[] = facts.childFriendly
+    ? [{ key: "child-friendly", label: "Child Friendly", source: "derived" }]
+    : [];
+
+  return [...platform, ...childFriendly, ...computed, ...vendor, ...derived].slice(0, cap);
 };
 
 export type StoredTag = { slug: string; label: string; kind: string; isActive: boolean };
@@ -130,6 +137,7 @@ export const tagFactsFor = (
     route?: { name: string | null } | null;
     durationDays: number | null;
     durationHours?: number | null;
+    participants?: string;
     publishedAt?: Date | null;
     tags?: StoredTag[];
   },
@@ -144,6 +152,7 @@ export const tagFactsFor = (
   const active = (row.tags ?? []).filter((tag) => tag.isActive);
 
   return {
+    childFriendly: row.participants === "ALL_AGES" || row.participants === "ADULTS_AND_CHILDREN",
     routeName: row.route?.name ?? null,
     beginnerFriendly: stats.beginnerFriendly,
     durationDays: row.durationDays,

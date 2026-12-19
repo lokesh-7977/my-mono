@@ -70,6 +70,17 @@ export const createBookingService = async (
     );
   }
 
+  if (input.childCount > 0) {
+    if (schedule.package.participants === "ADULTS_ONLY") throw new CustomError("This package is for adults only", 400);
+    if (!input.guardianConfirmed) throw new CustomError("Guardian confirmation is required when booking children", 400);
+  }
+  if (input.childAges) {
+    const { minChildAge, maxChildAge } = schedule.package;
+    if (input.childAges.length !== input.childCount) throw new CustomError("Send one age for each child", 400);
+    if (minChildAge != null && maxChildAge != null && input.childAges.some((age) => age < minChildAge || age > maxChildAge)) {
+      throw new CustomError(`This trek takes children from ${minChildAge} to ${maxChildAge} years`, 400);
+    }
+  }
   await assertTeamBookingEligibility(schedule.package);
 
   const now = new Date();
@@ -208,6 +219,8 @@ export const getBookingDetailService = async (
     id: booking.id,
     status: booking.status,
 
+    guardianConfirmed: booking.guardianConfirmed,
+    guardianConfirmedAt: booking.guardianConfirmedAt,
     personalInfo: {
       // Booking snapshot always wins once saved.
       firstName:
@@ -286,6 +299,9 @@ export const getBookingDetailService = async (
 
       childCount:
         booking.childCount,
+
+      childAges:
+        booking.childAges,
 
       subtotal:
         booking.subtotal,
@@ -552,6 +568,8 @@ export const getBookingSummaryService = async (
     bookingStatus: booking.status,
     bookedAt: booking.bookedAt,
 
+    guardianConfirmed: booking.guardianConfirmed,
+    guardianConfirmedAt: booking.guardianConfirmedAt,
     personalInfo: {
       firstName: booking.firstName,
       lastName: booking.lastName,
@@ -578,6 +596,7 @@ export const getBookingSummaryService = async (
       endDate: booking.schedule.endDate,
       adultCount: booking.adultCount,
       childCount: booking.childCount,
+      childAges: booking.childAges,
       cancellationPolicy:
         booking.schedule.cancellationPolicy,
     },

@@ -461,6 +461,7 @@ export const getVendorBookingsData = async (
           id: true,
           adultCount: true,
           childCount: true,
+          childAges: true,
           totalAmount: true,
           currency: true,
           status: true,
@@ -537,6 +538,7 @@ export const getVendorBookingsData = async (
       },
       adultCount: booking.adultCount,
       childCount: booking.childCount,
+      childAges: booking.childAges,
       participantCount:
         booking.adultCount + booking.childCount,
       totalAmount: booking.totalAmount,

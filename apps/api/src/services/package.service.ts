@@ -80,6 +80,7 @@ export const MIN_GALLERY_IMAGES = 5;
 
 /** Inclusions-step fields publish requires, matching the vendor portal's required fields. */
 const missingForPublish = (pkg: {
+  participants?: string; minChildAge?: number | null; maxChildAge?: number | null;
   title?: string | null;
   description?: string | null;
   locationId?: string | null;
@@ -92,6 +93,7 @@ const missingForPublish = (pkg: {
   packingList: string[];
   fitnessAndExperienceRequirement: string | null;
 }): string[] => [
+  ...(pkg.participants === "ADULTS_AND_CHILDREN" && (pkg.minChildAge == null || pkg.maxChildAge == null) ? ["child age range"] : []),
   ...(!pkg.title?.trim() ? ["title"] : []),
   ...(!pkg.description?.trim() ? ["description"] : []),
   ...(!pkg.locationId ? ["location"] : []),
@@ -147,7 +149,7 @@ export const getPackageForOwnerService = async (
 
   await assertCanEditPackage(userId, pkg, "You are not authorized to access this package");
 
-  const { defaultPricePaise, _count, masterTrek, route, ...rest } = pkg;
+  const { defaultPricePaise, defaultAdultPricePaise, defaultChildPricePaise, _count, masterTrek, route, ...rest } = pkg;
 
   return {
     ...rest,
@@ -155,6 +157,7 @@ export const getPackageForOwnerService = async (
     difficulty: masterTrek.difficulty,
     masterTrek,
     route,
+    defaultAdultPrice: toRupees(defaultAdultPricePaise ?? null), defaultChildPrice: toRupees(defaultChildPricePaise ?? null),
     defaultPrice: toRupees(defaultPricePaise),
     scheduleCount: _count.schedules,
     missingForPublish: missingForPublish(pkg),
@@ -638,12 +641,28 @@ export const updatePackageInclusionsService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
-  const { defaultPricePaise, ...updated } = await updatePackageInclusions(
+  const policy = input.participants ?? existingPackage.participants;
+  if (policy !== "ADULTS_AND_CHILDREN") {
+    input = { ...input, minChildAge: null, maxChildAge: null };
+  } else {
+    const min = input.minChildAge === undefined ? existingPackage.minChildAge : input.minChildAge;
+    const max = input.maxChildAge === undefined ? existingPackage.maxChildAge : input.maxChildAge;
+    if (min != null && max != null && min > max) throw new CustomError("Minimum child age exceeds maximum", 400);
+    if (existingPackage.status === "PUBLISHED" && (min == null || max == null)) throw new CustomError("Set both child ages on a published package", 400);
+  }
+  if (input.defaultPrice != null && (input.defaultAdultPrice != null || input.defaultChildPrice != null)) throw new CustomError("Choose one default pricing mode", 400);
+  if (input.defaultPrice != null) input = { ...input, defaultAdultPrice: null, defaultChildPrice: null };
+  if (input.defaultAdultPrice != null || input.defaultChildPrice != null) input = { ...input, defaultPrice: null };
+  const adult = input.defaultAdultPrice === undefined ? existingPackage.defaultAdultPricePaise : input.defaultAdultPrice;
+  const child = input.defaultChildPrice === undefined ? existingPackage.defaultChildPricePaise : input.defaultChildPrice;
+  if ((adult == null) !== (child == null)) throw new CustomError("Set or clear both adult and child prices", 400);
+  if (policy === "ADULTS_ONLY" && child != null) throw new CustomError("Adults-only packages cannot set a child price", 400);
+  const { defaultPricePaise, defaultAdultPricePaise, defaultChildPricePaise, ...updated } = await updatePackageInclusions(
     packageId,
     input,
   );
 
-  return { ...updated, defaultPrice: toRupees(defaultPricePaise) };
+  return { ...updated, defaultAdultPrice: toRupees(defaultAdultPricePaise), defaultChildPrice: toRupees(defaultChildPricePaise), defaultPrice: toRupees(defaultPricePaise) };
 };
 
 export const createPackageScheduleService = async (
@@ -660,6 +679,10 @@ export const createPackageScheduleService = async (
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
   if (existingPackage.teamId) await assertPackageTakingBookings(packageId);
 
+  if (input.price == null && input.adultPrice == null && input.childPrice == null && existingPackage.defaultAdultPricePaise != null && existingPackage.defaultChildPricePaise != null) {
+    input = { ...input, adultPrice: toRupees(existingPackage.defaultAdultPricePaise), childPrice: toRupees(existingPackage.defaultChildPricePaise) };
+  }
+  if (input.childPrice != null && existingPackage.participants === "ADULTS_ONLY") throw new CustomError("Adults-only packages cannot set a child price", 400);
   // Missing price and seats come from the package's defaults
   // (package-create-checklist.md §3).
   if (
@@ -866,6 +889,7 @@ export const updatePackageScheduleService = async (
     throw new CustomError("Started, completed or cancelled departures cannot be changed", 409);
   }
   if (input.maxParticipants !== undefined && input.maxParticipants < existingSchedule.maxParticipants - existingSchedule.availableSeats) throw new CustomError("Capacity cannot be lower than existing booked seats", 400);
+  if (existingPackage.participants === "ADULTS_ONLY" && input.childPrice != null && input.childPrice !== existingSchedule.childPrice) throw new CustomError("Adults-only packages cannot set a child price", 400);
   return updatePackageSchedule(
     scheduleId,
     input,
@@ -1351,6 +1375,7 @@ export const getPublicPackageDetailService = async (
   const tags = resolvePackageTags(
     tagFactsFor(
       {
+        participants: pkg.participants,
         route: pkg.route ?? null,
         durationDays: pkg.durationDays ?? null,
         durationHours: pkg.durationHours ?? null,
@@ -1374,6 +1399,7 @@ export const getPublicPackageDetailService = async (
 
   return {
     ...eligibility,
+    participants: pkg.participants, minChildAge: pkg.minChildAge, maxChildAge: pkg.maxChildAge,
     id: pkg.id,
 
     title: pkg.title,

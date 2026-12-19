@@ -155,6 +155,7 @@ export type VendorBookingListItem = {
   };
   adultCount: number;
   childCount: number;
+  childAges: number[];
   participantCount: number;
   totalAmount: number;
   currency: string;

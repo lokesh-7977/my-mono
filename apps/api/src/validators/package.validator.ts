@@ -356,6 +356,11 @@ export const AddPackageItineraryDaySchema =
 
 
    export const UpdatePackageInclusionsSchema = z.object({
+  participants: z.enum(["ADULTS_ONLY", "ADULTS_AND_CHILDREN", "ALL_AGES"]).optional(),
+  minChildAge: z.number().int().min(1).max(18).nullable().optional(),
+  maxChildAge: z.number().int().min(1).max(18).nullable().optional(),
+  defaultAdultPrice: RupeeAmountSchema.nullable().optional(),
+  defaultChildPrice: z.number().nonnegative().refine(isWholePaise).nullable().optional(),
   highlights: z
     .array(z.string().trim().min(1, "Highlight cannot be empty").max(160, "Each highlight must be at most 160 characters"))
     .max(6, "At most 6 highlights")
@@ -440,7 +445,7 @@ export const CreatePackageScheduleSchema = z.object({
     example: 16500,
   }),
 
-  childPrice: RupeeAmountSchema.optional().openapi({
+  childPrice: z.number().nonnegative().refine(isWholePaise).optional().openapi({
     example: 12000,
   }),
 
@@ -504,7 +509,7 @@ adultPrice: RupeeAmountSchema.nullable().optional().openapi({
   example: 18000,
 }),
 
-childPrice: RupeeAmountSchema.nullable().optional().openapi({
+childPrice: z.number().nonnegative().refine(isWholePaise).nullable().optional().openapi({
   example: 13000,
 }),
 
@@ -767,6 +772,8 @@ export const TrekPackagesParamSchema = z.object({
 });
 
 export const TrekPackagesQuerySchema = TableQuerySchema.extend({
+  childFriendly: z.enum(["true", "false"]).transform(value => value === "true").optional(),
+  childAge: z.coerce.number().int().min(1).max(18).optional(),
   masterTrekId: z.string().min(1).optional(),
   locationId: z.string().min(1).optional(),
   difficulty: z.union([z.nativeEnum(Difficulty), z.array(z.nativeEnum(Difficulty))])

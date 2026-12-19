@@ -37,6 +37,9 @@ export const findScheduleForBooking = async (
           id: true,
           status: true,
           visibility: true,
+          participants: true,
+          minChildAge: true,
+          maxChildAge: true,
           teamId: true,
           masterTrek: { select: { difficulty: true } },
         },
@@ -57,6 +60,9 @@ export const createBooking = async (
 
       adultCount: data.input.adultCount,
       childCount: data.input.childCount,
+      childAges: data.input.childAges ?? [],
+      guardianConfirmed: data.input.childCount > 0 && data.input.guardianConfirmed === true,
+      guardianConfirmedAt: data.input.childCount > 0 && data.input.guardianConfirmed ? new Date() : null,
 
       subtotalPaise: data.subtotalPaise,
       discountAmountPaise: data.discountAmountPaise,
@@ -76,6 +82,9 @@ export const createBooking = async (
 
       adultCount: true,
       childCount: true,
+      childAges: true,
+      guardianConfirmed: true,
+      guardianConfirmedAt: true,
 
       subtotal: true,
       discountAmount: true,
@@ -118,6 +127,9 @@ export const findBookingDetailById = async (
 
       adultCount: true,
       childCount: true,
+      childAges: true,
+      guardianConfirmed: true,
+      guardianConfirmedAt: true,
 
       subtotal: true,
       discountAmount: true,
@@ -296,6 +308,9 @@ export const findBookingSummaryById = async (
 
       adultCount: true,
       childCount: true,
+      childAges: true,
+      guardianConfirmed: true,
+      guardianConfirmedAt: true,
 
       subtotal: true,
       discountAmount: true,
