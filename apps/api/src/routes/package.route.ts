@@ -72,7 +72,7 @@ PackageRoutes.openapi(
 
     summary: "Create package draft",
     description:
-      "Creates a draft on a master trek, copying its title, description, location, difficulty, duration and distance. Trek roles only, up to their level (Local Trail Guide Easy, Trek Leader Moderate, Mountaineer Pro); with teamId, up to the team's best trek-role member. Experience roles get 403. ADMIN may create on any trek (owned by the admin). Editable afterwards by the creator, every active member of the team, or ADMIN.",
+      "Creates a draft on a master trek, copying its title, location, difficulty, duration and distance. Trek roles only, up to their level (Local Trail Guide Easy, Trek Leader Moderate, Mountaineer Pro); with teamId, up to the team's best trek-role member. Experience roles get 403. ADMIN may create on any trek (owned by the admin). Editable afterwards by the creator, every active member of the team, or ADMIN.",
 
     security: [
       {

@@ -24,7 +24,7 @@ export const createPackage = async (
       masterTrekId: data.masterTrekId,
 
       title: masterTrek.name,
-      description: masterTrek.description,
+      description: null,
       locationId: masterTrek.locationId,
       difficulty: masterTrek.difficulty,
       durationDays: masterTrek.durationDays,

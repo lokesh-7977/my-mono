@@ -80,12 +80,24 @@ export const MIN_GALLERY_IMAGES = 5;
 
 /** Inclusions-step fields publish requires, matching the vendor portal's required fields. */
 const missingForPublish = (pkg: {
+  title?: string | null;
+  description?: string | null;
+  locationId?: string | null;
+  durationDays?: number | null;
+  difficulty?: string | null;
+  itineraryDays?: unknown[];
   galleryImages: string[];
   inclusions: string[];
   exclusions: string[];
   packingList: string[];
   fitnessAndExperienceRequirement: string | null;
 }): string[] => [
+  ...(!pkg.title?.trim() ? ["title"] : []),
+  ...(!pkg.description?.trim() ? ["description"] : []),
+  ...(!pkg.locationId ? ["location"] : []),
+  ...(!pkg.durationDays ? ["duration"] : []),
+  ...(!pkg.difficulty ? ["difficulty"] : []),
+  ...(!pkg.itineraryDays?.length ? ["itinerary"] : []),
   ...(pkg.galleryImages.length < MIN_GALLERY_IMAGES ? [`at least ${MIN_GALLERY_IMAGES} gallery photos`] : []),
   ...(pkg.inclusions.length === 0 && pkg.exclusions.length === 0 ? ["inclusions or exclusions"] : []),
   ...(pkg.packingList.length === 0 ? ["packing list"] : []),
@@ -1101,37 +1113,6 @@ export const publishPackageService = async (
   if (existingPackage.status === "CANCELLED") {
     throw new CustomError(
       "Cancelled package cannot be published",
-      400,
-    );
-  }
-
-  if (!existingPackage.title) {
-    throw new CustomError(
-      "Package title is required before publishing",
-      400,
-    );
-  }
-
-  if (!existingPackage.locationId) {
-    throw new CustomError(
-      "Package location is required before publishing",
-      400,
-    );
-  }
-
-  if (
-    !existingPackage.durationDays ||
-    !existingPackage.difficulty
-  ) {
-    throw new CustomError(
-      "Package basics must be completed before publishing",
-      400,
-    );
-  }
-
-  if (existingPackage.itineraryDays.length === 0) {
-    throw new CustomError(
-      "Package itinerary is required before publishing",
       400,
     );
   }
