@@ -36,6 +36,24 @@ describe("my teams", () => {
   });
 });
 
+describe("active account", () => {
+  it("remembers a team the caller belongs to, or the personal account", async () => {
+    vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER"));
+    await expect(TeamService.setActiveAccountService("u1", "t1")).resolves.toEqual({ teamId: "t1" });
+    expect(Team.saveActiveTeamId).toHaveBeenLastCalledWith("u1", "t1");
+    await expect(TeamService.setActiveAccountService("u1", null)).resolves.toEqual({ teamId: null });
+  });
+
+  it("refuses another team, and forgets one the vendor has left", async () => {
+    vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER", "LEFT"));
+    await expect(TeamService.setActiveAccountService("u1", "t1")).rejects.toMatchObject({ statusCode: 403 });
+    vi.mocked(Team.findActiveTeamId).mockResolvedValue("t1");
+    await expect(TeamService.getActiveAccountService("u1")).resolves.toEqual({ teamId: null });
+    vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER"));
+    await expect(TeamService.getActiveAccountService("u1")).resolves.toEqual({ teamId: "t1" });
+  });
+});
+
 describe("membership changes", () => {
   it("a member can leave", async () => {
     vi.mocked(Team.findTeamMember).mockResolvedValue(member("MEMBER"));

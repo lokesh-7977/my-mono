@@ -87,6 +87,14 @@ export const searchApprovedVendors = async (
 };
 
 
+export const findActiveTeamId = async (userId: string) => {
+  return (await prisma.user.findUnique({ where: { id: userId }, select: { activeTeamId: true } }))?.activeTeamId ?? null;
+};
+
+export const saveActiveTeamId = async (userId: string, teamId: string | null) => {
+  await prisma.user.update({ where: { id: userId }, data: { activeTeamId: teamId } });
+};
+
 export const findTeamById = async (teamId: string) => {
   return prisma.team.findUnique({
     where: {

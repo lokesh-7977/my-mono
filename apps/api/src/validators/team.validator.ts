@@ -101,6 +101,13 @@ export const TeamIdParamSchema = z.object({
     }),
 });
 
+export const ActiveAccountSchema = z.object({
+  teamId: z.string().min(1).nullable().openapi({
+    description: "A team the caller is an active member of, or null for the personal account.",
+    example: "01a0c342-08b0-74c6-985d-3c384a5a17a8",
+  }),
+});
+
 export const UpdateTeamSchema = z.object({
   name: z
     .string()

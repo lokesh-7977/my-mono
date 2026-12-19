@@ -1,4 +1,4 @@
-import { findTeamOwnerContact, membershipImpact } from "../repositories/team.repository.js";
+import { findActiveTeamId, findTeamOwnerContact, membershipImpact, saveActiveTeamId } from "../repositories/team.repository.js";
 import { type TableQuery } from "../utils/table-page.js";
 import { notifyStaff, sendNotice, sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
@@ -647,6 +647,21 @@ const requireActiveMembership = async (teamId: string, userId: string) => {
   }
 
   return membership;
+};
+
+/** The account chosen last in the switcher (team-accounts-checklist.md §5); null is the personal one. */
+export const getActiveAccountService = async (userId: string): Promise<{ teamId: string | null }> => {
+  const teamId = await findActiveTeamId(userId);
+  const membership = teamId ? await findTeamMember(teamId, userId) : null;
+
+  return { teamId: membership?.status === "ACTIVE" ? teamId : null };
+};
+
+export const setActiveAccountService = async (userId: string, teamId: string | null): Promise<{ teamId: string | null }> => {
+  if (teamId) await requireActiveMembership(teamId, userId);
+  await saveActiveTeamId(userId, teamId);
+
+  return { teamId };
 };
 
 /**

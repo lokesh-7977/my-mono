@@ -2,9 +2,9 @@ import { previewMembershipImpact } from "../services/team.service.js";
 import { CustomError } from "../utils/custom-error.js";
 import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
-import { acceptTeamInvitationController, createTeam, getMyTeamInvitationsController, getTeamBookingsController, getTeamDashboardController, getTeamDetailsController, getTeamMembersController, getTeamPublicProfileController, inviteTeamVendorController, inviteVendorOnboardingController, rejectTeamInvitationController, searchTeamVendorsController, updateTeamController, getMyTeamsController, leaveTeamController, removeTeamMemberController, transferTeamOwnershipController } from "../controllers/team.controller.js";
+import { acceptTeamInvitationController, createTeam, getMyTeamInvitationsController, getTeamBookingsController, getTeamDashboardController, getTeamDetailsController, getTeamMembersController, getTeamPublicProfileController, inviteTeamVendorController, inviteVendorOnboardingController, rejectTeamInvitationController, searchTeamVendorsController, updateTeamController, getMyTeamsController, getActiveAccountController, setActiveAccountController, leaveTeamController, removeTeamMemberController, transferTeamOwnershipController } from "../controllers/team.controller.js";
 import { authMiddleware, requireRole } from "../middlewares/auth.middleware.js";
-import { CreateTeamSchema, InviteTeamVendorSchema, InviteVendorOnboardingSchema, SearchTeamVendorQuerySchema, TeamBookingsQuerySchema, TeamDashboardParamsSchema, TeamIdParamSchema, TeamInvitationParamSchema, UpdateTeamSchema, TeamMemberParamSchema, TransferTeamOwnershipSchema } from "../validators/team.validator.js";
+import { CreateTeamSchema, InviteTeamVendorSchema, InviteVendorOnboardingSchema, SearchTeamVendorQuerySchema, TeamBookingsQuerySchema, TeamDashboardParamsSchema, TeamIdParamSchema, TeamInvitationParamSchema, UpdateTeamSchema, TeamMemberParamSchema, TransferTeamOwnershipSchema, ActiveAccountSchema } from "../validators/team.validator.js";
 
 export const teamRoutes = new OpenAPIHono();
 
@@ -48,6 +48,42 @@ teamRoutes.openapi(
     middleware: [authMiddleware, requireRole("VENDOR")],
   }),
   getMyTeamsController as any,
+);
+
+// Registered before /{teamId} for the same reason.
+teamRoutes.openapi(
+  createRoute({
+    method: "get",
+    path: "/active-account",
+    tags: ["Team"],
+    summary: "The account the vendor acts as",
+    description: "teamId of the team chosen last, on any device, or null for the personal account. A team the vendor has left counts as null.",
+    security: [{ bearerAuth: [] }],
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Active account" },
+      ...errors({ 401: "Unauthorized", 403: "Not a vendor", 500: "Failed to fetch the active account" }),
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  getActiveAccountController as any,
+);
+
+teamRoutes.openapi(
+  createRoute({
+    method: "put",
+    path: "/active-account",
+    tags: ["Team"],
+    summary: "Switch account",
+    description: "Only remembers the choice. Lists and edits keep taking teamId and check membership themselves.",
+    security: [{ bearerAuth: [] }],
+    request: { body: { required: true, content: { "application/json": { schema: ActiveAccountSchema } } } },
+    responses: {
+      200: { content: { "application/json": { schema: SuccessSchema } }, description: "Account switched" },
+      ...errors({ 400: "Invalid body", 401: "Unauthorized", 403: "Not an active member of this team", 500: "Failed to switch account" }),
+    },
+    middleware: [authMiddleware, requireRole("VENDOR")],
+  }),
+  setActiveAccountController as any,
 );
 
 teamRoutes.openapi(

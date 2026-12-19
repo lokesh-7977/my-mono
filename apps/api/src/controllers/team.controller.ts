@@ -604,6 +604,18 @@ export const getMyTeamsController = (c: Context) =>
     data: await getMyTeamsService(c.get("userId")),
   }));
 
+export const getActiveAccountController = (c: Context) =>
+  teamAction(c, "Failed to fetch the active account", async () => ({
+    message: "Active account fetched successfully",
+    data: await TeamService.getActiveAccountService(c.get("userId")),
+  }));
+
+export const setActiveAccountController = (c: Context) =>
+  teamAction(c, "Failed to switch account", async () => {
+    const { teamId } = c.req.valid("json" as never) as { teamId: string | null };
+    return { message: "Account switched", data: await TeamService.setActiveAccountService(c.get("userId"), teamId) };
+  });
+
 export const leaveTeamController = (c: Context) =>
   teamAction(c, "Failed to leave the team", async () => ({
     message: "You left the team",
