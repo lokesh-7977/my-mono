@@ -4,6 +4,7 @@ import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
 import { resolveLocationAncestors } from "./location.service.js";
 import { namesFromChain } from "./onboarding.service.js";
+import { bookingEligibilityFor } from "./team-booking-eligibility.service.js";
 import { teamMaxDifficulty, vendorRoles } from "../utils/vendor-capability.js";
 
 import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, findMyTeams, endTeamMembership, transferTeamOwnership, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
@@ -420,7 +421,14 @@ export const getTeamPublicProfileService = async (
     );
   }
 
-  return team;
+  const eligibilities = await bookingEligibilityFor(
+    team.packages.map(({ id, masterTrek }) => ({ id, teamId, difficulty: masterTrek.difficulty })),
+  );
+
+  return {
+    ...team,
+    packages: team.packages.map(({ masterTrek: _masterTrek, ...pkg }) => ({ ...pkg, ...eligibilities.get(pkg.id)! })),
+  };
 };
 
 export const getTeamDashboardService = async (

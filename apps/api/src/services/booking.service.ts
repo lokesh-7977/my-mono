@@ -1,3 +1,4 @@
+import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
 import { createBooking, findBookingDetailById, findBookingForPaymentOptions, findBookingSummaryById, findScheduleForBooking, updateBookingContactInfo } from "../repositories/booking.repository.js";
 import type { BookingPaymentDisplayStatus, BookingSummary, CreateBookingInput, CreateBookingResponse, GetBookingDetailResponse, GetBookingPaymentOptionsResponse, UpdateBookingContactInfoInput, UpdateBookingContactInfoResponse } from "../types/booking.js";
 import { findTeamMember } from "../repositories/team.repository.js";
@@ -68,6 +69,8 @@ export const createBookingService = async (
       404,
     );
   }
+
+  await assertTeamBookingEligibility(schedule.package);
 
   const now = new Date();
 

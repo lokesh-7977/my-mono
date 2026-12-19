@@ -3,8 +3,8 @@ import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js"
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 import { uuidv7 } from "uuidv7";
-import type { CreateTeamInput, CreateTeamResponse, MyTeamInvitation, TeamBookingsQuery, TeamBookingsRepositoryData, TeamDashboardRepositoryData, TeamDetailsResponse, TeamInvitationActionResponse, TeamMemberResponse, TeamPublicProfileResponse, UpdateTeamInput, UpdateTeamResponse } from "../types/index.js";
-import type { TeamInvitation } from "@mono/database";
+import type { CreateTeamInput, CreateTeamResponse, MyTeamInvitation, TeamBookingsQuery, TeamBookingsRepositoryData, TeamDashboardRepositoryData, TeamDetailsResponse, TeamInvitationActionResponse, TeamMemberResponse, UpdateTeamInput, UpdateTeamResponse } from "../types/index.js";
+import type { TeamInvitation, VendorType } from "@mono/database";
 
 export const createTeam = async (
   data: Omit<CreateTeamInput, "locationId"> & {
@@ -436,7 +436,7 @@ export const updateTeam = async (
 
 export const findTeamPublicProfileById = async (
   teamId: string,
-): Promise<TeamPublicProfileResponse | null> => {
+) => {
   const team = await prisma.team.findFirst({
     where: {
       id: teamId,
@@ -558,6 +558,7 @@ userCertifications: {
           title: true,
           description: true,
           galleryImages: true,
+          masterTrek: { select: { difficulty: true } },
         },
       },
     },
@@ -1057,6 +1058,21 @@ export const findTeamLevelMemberTypes = async (teamId: string) => {
   });
 
   return members.flatMap((member) => vendorRoles(member.user.vendorProfile));
+};
+
+/** The same for several teams at once; a team without approved members has no entry. */
+export const findTeamsMemberRoles = async (teamIds: string[]) => {
+  const members = await prisma.teamMember.findMany({
+    where: { teamId: { in: teamIds }, ...levelMembersSelect.where },
+    select: { teamId: true, ...levelMembersSelect.select },
+  });
+  const roles = new Map<string, VendorType[]>();
+
+  for (const { teamId, user } of members) {
+    roles.set(teamId, [...(roles.get(teamId) ?? []), ...vendorRoles(user.vendorProfile)]);
+  }
+
+  return roles;
 };
 
 /** Ends a membership: LEFT when the member leaves, REMOVED when the owner removes them. */

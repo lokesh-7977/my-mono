@@ -16,6 +16,7 @@ export const findTrekPackageRows = async (filters: Prisma.PackageWhereInput = {}
     where: { ...filters, ...publicPackageWhere },
     select: {
       id: true,
+      teamId: true,
       title: true,
       galleryImages: true,
       durationDays: true,
@@ -27,7 +28,7 @@ export const findTrekPackageRows = async (filters: Prisma.PackageWhereInput = {}
       publishedAt: true,
       route: { select: { name: true } },
       tags: { select: { slug: true, label: true, kind: true, isActive: true } },
-      masterTrek: { select: { name: true, slug: true, coverImageUrl: true, maxAltitude: true, beginnerFriendly: true } },
+      masterTrek: { select: { name: true, slug: true, coverImageUrl: true, maxAltitude: true, beginnerFriendly: true, difficulty: true } },
       location: { select: { id: true, name: true, type: true, parentId: true, slug: true } },
       createdBy: { select: { id: true, name: true, avatarUrl: true } },
       schedules: {

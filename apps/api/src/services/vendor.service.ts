@@ -1,6 +1,7 @@
 import { toRupees } from "../utils/money.js";
 import { findVendorPublicProfileById, getVendorBookingsData, getVendorDashboardData } from "../repositories/vendor.repository.js";
 import type { VendorBookingsQuery, VendorBookingsResponse, VendorDashboardResponse, VendorPublicProfileResponse } from "../types/index.js";
+import { bookingEligibilityFor } from "./team-booking-eligibility.service.js";
 import { CustomError } from "../utils/custom-error.js";
 
 
@@ -17,7 +18,18 @@ export const getVendorPublicProfileService = async (
 		);
 	}
 
-	return vendor;
+	const eligibilities = await bookingEligibilityFor(
+		vendor.packages.map(({ id, teamId, trek }) => ({ id, teamId, difficulty: trek.difficulty })),
+	);
+
+	return {
+		...vendor,
+		packages: vendor.packages.map(({ teamId: _teamId, trek: { difficulty: _difficulty, ...trek }, ...pkg }) => ({
+			...pkg,
+			trek,
+			...eligibilities.get(pkg.id)!,
+		})),
+	};
 };
 
 

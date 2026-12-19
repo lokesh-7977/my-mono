@@ -19,6 +19,7 @@ const { createBalanceOrderService, createPaymentOrderService, handleRazorpayWebh
 const soon = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
 const schedule = {
+  package: { teamId: null, masterTrek: { difficulty: "EASY" } },
   id: "s1",
   status: "OPEN",
   startDate: soon,
@@ -94,7 +95,7 @@ describe("bookings", () => {
   it("show as paid with nothing left once deposit and balance are in", async () => {
     vi.mocked(BookingRepo.findBookingSummaryById).mockResolvedValue({
       ...booking,
-      schedule: { ...schedule, package: { id: "p", title: "T", createdBy: { id: "v" } } },
+      schedule: { package: { teamId: null, masterTrek: { difficulty: "EASY" } }, ...schedule, package: { id: "p", title: "T", createdBy: { id: "v" } } },
       payments: [{ amountPaise: 4498 }, { amountPaise: 1499 }],
     } as never);
     const { paymentSummary } = await getBookingSummaryService("b1", "u1");

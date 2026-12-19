@@ -1,3 +1,4 @@
+import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
 import { razorpay } from "../lib/razorpay.service.js";
 import { completePaymentAndConfirmBooking, createBalancePayment, createPendingPayment, findBookingForBalancePayment, findBookingForPayment, findPaymentByGatewayOrderId, findPaymentForVerification, findPendingPayment, markPaymentFailed, markPendingPaymentFailed, updateBookingBalanceDueDate, updatePaymentGatewayOrder } from "../repositories/payment.repository.js";
 import type { CreateBalanceOrderResponse, RazorpayWebhookPayload } from "../types/booking.js";
@@ -57,6 +58,7 @@ export const createPaymentOrderService = async (
     );
   }
 
+  await assertTeamBookingEligibility(booking.schedule.package);
   const schedule = booking.schedule;
   const now = new Date();
 
@@ -671,6 +673,8 @@ export const createBalanceOrderService = async (
       400,
     );
   }
+
+  await assertTeamBookingEligibility(booking.schedule.package);
 
   if (!booking.schedule.allowPartialPayment) {
     throw new CustomError(

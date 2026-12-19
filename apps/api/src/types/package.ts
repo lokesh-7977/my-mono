@@ -651,6 +651,9 @@ export type PublicPackageDetail = {
   currency: string | null;
 
   schedules: PublicPackageSchedule[];
+  /** False while the team has no member qualified for this trek. */
+  takingBookings: boolean;
+  bookingBlockReason: string | null;
 };
 
 export type LocationPackagesQuery = z.infer<

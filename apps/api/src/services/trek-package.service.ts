@@ -11,6 +11,7 @@ import { CustomError } from "../utils/custom-error.js";
 import { cursorPage, type PagePosition } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
 import { startingFare } from "../utils/starting-price.js";
+import { bookingEligibilityFor, type BookingEligibility } from "./team-booking-eligibility.service.js";
 import {
   activeTagSlugs,
   CARD_TAG_CAP,
@@ -56,7 +57,7 @@ function locationPath(location: TrekPackageRow["location"], nodes: Map<string, L
   return path;
 }
 
-const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolean, path: LocationNode[]): TrekPackageCard => {
+const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolean, path: LocationNode[]): Omit<TrekPackageCard, keyof BookingEligibility> => {
   const { startingPrice, currency } = startingFare(row.schedules);
   const reviewCount = row.reviews.length;
   const ratingSum = row.reviews.reduce((sum, review) => sum + review.rating, 0);
@@ -106,6 +107,9 @@ const toCard = (row: TrekPackageRow, bookingCount: number, isMostPopular: boolea
   };
 };
 
+const eligibilityFor = (rows: TrekPackageRow[]) =>
+  bookingEligibilityFor(rows.map(({ id, teamId, masterTrek }) => ({ id, teamId, difficulty: masterTrek.difficulty })));
+
 /** Missing values always sort last, whatever the direction. */
 const compareNullable = (a: number | null, b: number | null, direction: 1 | -1) => {
   if (a === null && b === null) return 0;
@@ -114,7 +118,7 @@ const compareNullable = (a: number | null, b: number | null, direction: 1 | -1) 
   return (a - b) * direction;
 };
 
-type Sortable = { card: TrekPackageCard; createdAt: Date };
+type Sortable = { card: ReturnType<typeof toCard>; row: TrekPackageRow; createdAt: Date };
 
 const newestFirst = (a: Sortable, b: Sortable) => b.createdAt.getTime() - a.createdAt.getTime() || a.card.id.localeCompare(b.card.id);
 
@@ -190,6 +194,7 @@ export async function listPublicPackages(query: TrekPackagesQuery, userId?: stri
     ].some((value) => value?.toLowerCase().includes(search)))
     .map(({ row, path }) => ({
       card: toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id), path),
+      row,
       createdAt: new Date(row.createdAt),
     }))
     .filter(({ card }) => {
@@ -209,9 +214,12 @@ export async function listPublicPackages(query: TrekPackagesQuery, userId?: stri
   const start = query.cursor
     ? (cursorIndex === -1 ? items.length : cursorIndex + 1)
     : (query.page - 1) * query.limit;
-  const packages = items.slice(start, start + query.limit).map((item) => item.card);
-  const saved = await findWishlistIds(userId, packages.map(({ id }) => id));
-  for (const card of packages) card.isWishlisted = saved.has(card.id);
+  const page = items.slice(start, start + query.limit);
+  const [saved, eligibilities] = await Promise.all([
+    findWishlistIds(userId, page.map(({ card }) => card.id)),
+    eligibilityFor(page.map(({ row }) => row)),
+  ]);
+  const packages = page.map(({ card }) => ({ ...card, ...eligibilities.get(card.id)!, isWishlisted: saved.has(card.id) }));
 
   return {
     packages,
@@ -233,11 +241,11 @@ export async function listWishlistPackages(userId: string, limit: number, cursor
     findTrekPackageRows({ id: { in: page.items.map(({ packageId }) => packageId) } }),
     getBookingCounts(),
   ]);
-  const nodes = await loadLocationNodes(rows);
+  const [nodes, eligibilities] = await Promise.all([loadLocationNodes(rows), eligibilityFor(rows)]);
   const popular = mostPopularPackageIds(byPackage);
   const cards = new Map(rows.map((row) => [
     row.id,
-    { ...toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id), locationPath(row.location, nodes)), isWishlisted: true },
+    { ...toCard(row, byPackage.get(row.id) ?? 0, popular.has(row.id), locationPath(row.location, nodes)), ...eligibilities.get(row.id)!, isWishlisted: true },
   ]));
   return {
     ...page,

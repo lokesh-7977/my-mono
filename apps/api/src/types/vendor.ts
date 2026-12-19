@@ -77,6 +77,8 @@ export type VendorPublicProfileResponse = {
     /** Lowest price across open, upcoming departures; null when none are open. */
     startingPrice: number | null;
     currency: string | null;
+    takingBookings: boolean;
+    bookingBlockReason: string | null;
   }[];
 };
 

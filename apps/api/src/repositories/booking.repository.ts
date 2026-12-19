@@ -37,6 +37,8 @@ export const findScheduleForBooking = async (
           id: true,
           status: true,
           visibility: true,
+          teamId: true,
+          masterTrek: { select: { difficulty: true } },
         },
       },
     },

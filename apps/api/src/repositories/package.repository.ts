@@ -1053,6 +1053,8 @@ export const searchPublicPackages = async (
         durationDays: true,
         durationHours: true,
         itineraryType: true,
+        teamId: true,
+        masterTrek: { select: { difficulty: true } },
 
         location: {
           select: {
@@ -1147,6 +1149,7 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
+      teamId: true,
       highlights: true,
       publishedAt: true,
       route: { select: { name: true } },
@@ -1272,6 +1275,7 @@ export const findPublicPackageDetail = async (
 
           bestSeason: true,
           beginnerFriendly: true,
+          difficulty: true,
 
           maxAltitude: true,
 
@@ -1315,6 +1319,8 @@ export const findPublicPackagesByLocationIds = async (
         durationDays: true,
         durationHours: true,
         itineraryType: true,
+        teamId: true,
+        masterTrek: { select: { difficulty: true } },
 
         location: {
           select: {
@@ -1477,6 +1483,7 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
           durationHours: true,
           itineraryType: true,
           distanceKm: true,
+          teamId: true,
           reviews: { select: { rating: true } },
 
           location: {
@@ -1503,6 +1510,7 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
               slug: true,
               distanceKm: true,
               maxAltitude: true,
+              difficulty: true,
             },
           },
         },

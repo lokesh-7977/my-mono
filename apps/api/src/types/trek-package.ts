@@ -1,4 +1,5 @@
 import type { Difficulty, ItineraryType } from "@mono/database";
+import type { BookingEligibility } from "../services/team-booking-eligibility.service.js";
 
 export type TrekPackagesSort =
   | "bookings_desc"
@@ -28,7 +29,7 @@ export type TrekPackagesQuery = {
   limit: number;
 };
 
-export type TrekPackageCard = {
+export type TrekPackageCard = BookingEligibility & {
   id: string;
   slug: string;
   masterTrek: { name: string; slug: string } | null;

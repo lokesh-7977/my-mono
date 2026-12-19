@@ -219,6 +219,8 @@ export type TeamPublicProfileResponse = {
     title: string | null;
     description: string | null;
     galleryImages: string[];
+    takingBookings: boolean;
+    bookingBlockReason: string | null;
   }[];
 
   createdAt: Date;

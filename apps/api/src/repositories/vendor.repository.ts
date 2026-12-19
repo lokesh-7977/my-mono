@@ -1,5 +1,5 @@
 import { findLanguagesByCodes } from "./language.repository.js";
-import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData, VendorPublicProfileResponse } from "../types/index.js";
+import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData } from "../types/index.js";
 import { startingFare } from "../utils/starting-price.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
@@ -7,7 +7,7 @@ import { prisma } from "../utils/prisma.js";
 
 export const findVendorPublicProfileById = async (
   vendorId: string,
-): Promise<VendorPublicProfileResponse | null> => {
+) => {
   const vendorProfile =
     await prisma.vendorProfile.findFirst({
       where: {
@@ -137,7 +137,8 @@ export const findVendorPublicProfileById = async (
                 itineraryType: true,
                 distanceKm: true,
                 difficulty: true,
-                masterTrek: { select: { name: true, slug: true, maxAltitude: true } },
+                teamId: true,
+                masterTrek: { select: { name: true, slug: true, maxAltitude: true, difficulty: true } },
                 schedules: {
                   where: { status: "OPEN", startDate: { gt: new Date() } },
                   select: { price: true, adultPrice: true, childPrice: true, currency: true },
@@ -198,7 +199,7 @@ export const findVendorPublicProfileById = async (
     packages: user.packages.map(({ schedules, masterTrek, ...pkg }) => {
       return {
         ...pkg,
-        trek: { name: masterTrek.name, slug: masterTrek.slug, maxAltitude: masterTrek.maxAltitude },
+        trek: masterTrek,
         ...startingFare(schedules),
       };
     }),

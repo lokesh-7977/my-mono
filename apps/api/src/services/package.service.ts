@@ -1,3 +1,4 @@
+import { assertPackageTakingBookings, bookingEligibilityFor, teamBookingEligibility } from "./team-booking-eligibility.service.js";
 import { startingFare } from "../utils/starting-price.js";
 import { tablePage, type TableQuery } from "../utils/table-page.js";
 import { cursorPage } from "../utils/cursor-page.js";
@@ -645,6 +646,7 @@ export const createPackageScheduleService = async (
   }
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
+  if (existingPackage.teamId) await assertPackageTakingBookings(packageId);
 
   // Missing price and seats come from the package's defaults
   // (package-create-checklist.md §3).
@@ -1019,6 +1021,7 @@ export const openPackageScheduleService = async (
   }
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
+  if (existingPackage.teamId) await assertPackageTakingBookings(packageId);
 
   const existingSchedule =
     await findPackageScheduleById(scheduleId);
@@ -1273,6 +1276,10 @@ export const getMyActivitiesService = async (
 
 
 
+const eligibilityKey = (pkg: { id: string; teamId: string | null; masterTrek: { difficulty: Difficulty | null } }) => ({
+  id: pkg.id, teamId: pkg.teamId, difficulty: pkg.masterTrek.difficulty,
+});
+
 export const searchPublicPackagesService = async (
   query: SearchPackagesQuery,
 ): Promise<SearchPackagesResponse> => {
@@ -1281,6 +1288,7 @@ export const searchPublicPackagesService = async (
   const { packages, total } =
     await searchPublicPackages(query, now);
 
+  const eligibilities = await bookingEligibilityFor(packages.map(eligibilityKey));
 
   const items: PublicPackageSearchItem[] = packages.map(
     (pkg) => {
@@ -1319,6 +1327,7 @@ export const searchPublicPackagesService = async (
         startingPrice,
         originalPrice: null,
         currency,
+        ...eligibilities.get(pkg.id)!,
       };
     },
   );
@@ -1349,9 +1358,10 @@ export const getPublicPackageDetailService = async (
     throw new CustomError("Package not found", 404);
   }
 
-  const [guideProfile, { byPackage }, locationContext] = await Promise.all([
+  const [guideProfile, { byPackage }, locationContext, eligibility] = await Promise.all([
     getGuideProfileService(pkg.createdBy.id), getBookingCounts(),
     getLocationContextService(pkg.location?.id ?? pkg.masterTrek?.locationId ?? null),
+    teamBookingEligibility(pkg.teamId, pkg.masterTrek?.difficulty),
   ]);
   const packageReviews = (pkg as { reviews?: { rating: number }[] }).reviews ?? [];
   const packageRating = packageReviews.length
@@ -1381,6 +1391,7 @@ export const getPublicPackageDetailService = async (
   const { startingPrice, currency } = startingFare(pkg.schedules);
 
   return {
+    ...eligibility,
     id: pkg.id,
 
     title: pkg.title,
@@ -1483,6 +1494,7 @@ export const getPackagesByLocationService = async (
       query,
     );
 
+  const eligibilities = await bookingEligibilityFor(packages.map(eligibilityKey));
 
   const items = packages.map((pkg) => {
     const { startingPrice, currency } = startingFare(pkg.schedules);
@@ -1518,6 +1530,7 @@ export const getPackagesByLocationService = async (
       originalPrice: null,
 
       currency,
+      ...eligibilities.get(pkg.id)!,
     };
   });
 
@@ -1539,6 +1552,7 @@ export const getPackagesByLocationService = async (
 
 export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuery) => {
   const schedules = await findUpcomingDepartures(query);
+  const eligibilities = await bookingEligibilityFor(schedules.map(({ package: pkg }) => eligibilityKey(pkg)));
   const rows = schedules.map((schedule) => {
     const pkg = schedule.package;
     const trek = pkg.masterTrek;
@@ -1568,6 +1582,7 @@ export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuer
       currency: schedule.currency,
       availableSeats: schedule.availableSeats,
       maxParticipants: schedule.maxParticipants,
+      ...eligibilities.get(pkg.id)!,
       trekLeader: {
         id: guide.id,
         name: guide.name,

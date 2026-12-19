@@ -31,6 +31,8 @@ export const findBookingForPayment = async (
       schedule: {
         select: {
           id: true,
+          packageId: true,
+          package: { select: { teamId: true, masterTrek: { select: { difficulty: true } } } },
 
           startDate: true,
           bookingStartDate: true,
@@ -374,6 +376,8 @@ export const findBookingForBalancePayment = async (
       schedule: {
         select: {
           id: true,
+          packageId: true,
+          package: { select: { teamId: true, masterTrek: { select: { difficulty: true } } } },
           startDate: true,
           allowPartialPayment: true,
         },
