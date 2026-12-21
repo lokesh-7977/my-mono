@@ -1,12 +1,15 @@
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
-import { CalendarDays, MapPin, Mountain } from "lucide-react";
+import { CalendarDays, MapPin, MoreVertical, Mountain } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@repo/ui/components/dropdown-menu";
 import type { MyActivity } from "@/api/package/package.types";
 import { activityHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
 import { activityFacts, plural } from "./activity-facts";
 import { ACTIVITY_STATUS } from "./activity-status";
+import { DeleteDraftDialog } from "./delete-draft-dialog";
 
 /** Drafts continue in the wizard; published packages open their own page. */
 const cardHref = ({ id, status }: MyActivity) => (status === "DRAFT" ? wizardHref(id) : activityHref(id));
@@ -27,6 +30,7 @@ export function ActivityCard({ activity }: { activity: MyActivity }) {
   const title = activity.title ?? "Untitled package";
 
   const image = activity.coverImageUrl;
+  const [deleting, setDeleting] = useState(false);
 
   return (
     <article className="relative flex flex-col rounded-xl border border-zinc-200 bg-white p-3 transition-colors focus-within:border-primary hover:border-primary">
@@ -35,7 +39,25 @@ export function ActivityCard({ activity }: { activity: MyActivity }) {
           {image ? <Image src={image} alt="" fill sizes="96px" className="object-cover" /> : <Mountain className="size-7" />}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <Badge className={className}>{label}</Badge>
+          <div className="flex items-start justify-between gap-2">
+            <Badge className={className}>{label}</Badge>
+            {/* To integrate shortly: published cards get the same menu with Deactivate (PATCH /api/package/{id}/deactivate,
+                reversible) and Close for good (PATCH /api/package/{id}/close; refused while a departure that has not ended has
+                bookings). Both confirm with ActionDialog, as DeleteDraftDialog does. */}
+            {activity.status === "DRAFT" && (
+              // Above the card's link, so it opens the menu instead.
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" aria-label={`Options for ${title}`} className="relative z-10 -mr-1 cursor-pointer rounded-md p-1 text-slate-400 transition-colors hover:bg-zinc-100 hover:text-slate-600">
+                    <MoreVertical className="size-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-fit">
+                  <DropdownMenuItem onSelect={() => setDeleting(true)} className="cursor-pointer text-red-600 focus:text-red-600">Delete draft</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
           <p className="mt-auto min-h-4 truncate text-xs text-foreground/60">{activityFacts(activity)}</p>
           <h2 className="truncate font-bold text-foreground">
             {/* The link covers the whole card. */}
@@ -53,6 +75,7 @@ export function ActivityCard({ activity }: { activity: MyActivity }) {
         </span>
         <span className="font-medium text-primary">{activityHint(activity)}</span>
       </div>
+      {deleting && <DeleteDraftDialog id={activity.id} title={title} onClose={() => setDeleting(false)} />}
     </article>
   );
 }

@@ -29,6 +29,11 @@ export async function getPackage(id: string, accessToken: string): Promise<Packa
   return apiRequest<PackageDraft>({ url: packageEndpoints.draft(id).endpoint, headers: auth(accessToken) });
 }
 
+/** Delete a draft for good. Refused (409) once it is published: deactivate or close it instead. */
+export async function deleteDraft(id: string, accessToken: string): Promise<void> {
+  await apiRequest<unknown>({ url: packageEndpoints.draft(id).endpoint, method: "DELETE", headers: auth(accessToken) });
+}
+
 /** The package's master trek routes (first page, max 20: treks have a handful). */
 export async function getPackageRoutes(id: string, accessToken: string): Promise<PackageRoute[]> {
   const page = await apiRequestPage<PackageRoute>({ url: packageEndpoints.routes(id).endpoint, params: { limit: 20 }, headers: auth(accessToken) });

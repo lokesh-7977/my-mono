@@ -7,6 +7,7 @@ import {
   cancelDeparture,
   cancelDepartures,
   createPackage,
+  deleteDraft,
   getBookingInsights,
   getDepartures,
   getMyActivities,
@@ -54,6 +55,19 @@ export function useMyActivities(query: MyActivitiesQuery) {
     queryFn: async () => getMyActivities(query, await getAccessToken()),
     placeholderData: keepPreviousData,
     staleTime: 0,
+  });
+}
+
+/** Delete a draft. My Activities is loaded again afterwards. */
+export function useDeleteDraft() {
+  const { getAccessToken } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation<void, Error, string>({
+    mutationFn: async (id) => deleteDraft(id, await getAccessToken()),
+    onSuccess: async (_, id) => {
+      queryClient.removeQueries({ queryKey: draftKey(id) });
+      await queryClient.invalidateQueries({ queryKey: [packageEndpoints.myActivities.key] });
+    },
   });
 }
 
