@@ -1,21 +1,21 @@
 import type { PackageDetail } from "@/api/package/package.types";
 
+/** With "all ages" there is no minimum, and a child is anyone up to this age (package-creation.md §4). */
+const ALL_AGES_MAX_CHILD_AGE = 18;
+
 /** Whether children can join a trek, and at what ages. */
 export interface ChildPolicy {
   allowed: boolean;
-  /** Years, both included; null when there is no limit, or we don't know it. */
+  /** Years, both included; null when there is no limit. */
   minAge: number | null;
   maxAge: number | null;
 }
 
-/**
- * Follows what the vendor chose. The API doesn't send that yet
- * (apps/docs/checklists/package/package-create-checklist.md §13), so until then a child price on any
- * open departure means the trek takes children, as on the vendor's calendar, and the ages stay unknown.
- */
-export function childPolicyOf({ participants, minChildAge, maxChildAge, schedules }: Pick<PackageDetail, "participants" | "minChildAge" | "maxChildAge" | "schedules">): ChildPolicy {
-  const allowed = participants ? participants !== "ADULTS_ONLY" : schedules.some((schedule) => schedule.price === null && schedule.childPrice !== null);
-  return { allowed, minAge: minChildAge ?? null, maxAge: maxChildAge ?? null };
+/** Follows the vendor's choice in the Pricing step. */
+export function childPolicyOf({ participants, minChildAge, maxChildAge }: Pick<PackageDetail, "participants" | "minChildAge" | "maxChildAge">): ChildPolicy {
+  if (participants === "ADULTS_ONLY") return { allowed: false, minAge: null, maxAge: null };
+  if (participants === "ALL_AGES") return { allowed: true, minAge: null, maxAge: ALL_AGES_MAX_CHILD_AGE };
+  return { allowed: true, minAge: minChildAge, maxAge: maxChildAge };
 }
 
 /** "Ages 5–12", "From 5 years", "Up to 12 years", or null when unknown. */
