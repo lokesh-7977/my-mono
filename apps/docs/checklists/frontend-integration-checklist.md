@@ -176,6 +176,7 @@ The backend's part is in [`package/public-pages-speed-checklist.md`](./package/p
 - [x] The calendar saves in one request, `PUT /api/package/{id}/schedules` (2026-12-21). New packages no longer get an extra request to clear the trek's description. The calendar follows the package's `participants` instead of guessing from saved child prices.
 - [x] My Activities (2026-12-21): the API filters by `state` (Active, Inactive, Draft, and the new Closed) and sends each card's photo, place, distance and height, so a page of cards is one request. A team package without a qualified guide says why on its card (`bookingBlockReason`).
 - [x] The itinerary saves in one request, `PUT /api/package/{id}/itinerary` (2026-12-21): all or nothing, and the route and the type (multi-day or single-day) can change after saving.
+- [x] Delete a draft from My Activities (2026-12-21): a menu on draft cards, then a confirm (`DELETE /api/package/{id}`; published packages can't be deleted).
 - [ ] Difficulty and duration filters in My Activities (the API takes `difficulty`, `minDays`, `maxDays`): the design has them, the page has only Status so far.
 - [ ] Ask to cancel a departure with bookings (`POST /api/package/{id}/schedules/{scheduleId}/cancellation-request`); show `cancellationRequest` and `recoveryDeadline` in the departures table.
 - [ ] Close a package for good (`PATCH /api/package/{id}/close`). My Activities already shows the `CLOSED` state.
