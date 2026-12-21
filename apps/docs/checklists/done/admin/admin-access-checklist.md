@@ -146,7 +146,7 @@ Left open in [`../../admin/admin-access-checklist.md`](../../admin/admin-access-
 
 ### 8. Team logo as a media id, and media cleanup
 
-Every other image field takes media ids now (see [`../done/admin/admin-access-checklist.md`](../done/admin/admin-access-checklist.md), §8). `POST`/`PATCH /api/team` still take `logoUrl` as any URL, with no upload check.
+Every other image field takes media ids now (§8 above). `POST`/`PATCH /api/team` still take `logoUrl` as any URL, with no upload check.
 
 - [x] Decide the logo's upload `purpose` (`ICON`, or a new `TEAM_LOGO`), then accept `logoMediaId` like the other fields (a confirmed upload of the caller with that purpose; owners may keep the current logo).
 - [x] Optional cleanup (2026-12-19): `pnpm --filter api media:cleanup [--days=30] [--apply]` deletes uploads older than 30 days that no record uses. A dry run unless `--apply`. It compares every image field in the Prisma schema with the uploads instead of storing a relation, so nothing has to be kept in sync. Review the dry run before the first `--apply`: deleted files can't be restored.
