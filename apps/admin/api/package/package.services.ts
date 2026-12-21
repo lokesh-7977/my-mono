@@ -7,7 +7,6 @@ import {
   addPackageItineraryDay,
   cancelDeparture,
   cancelDepartures,
-  createDeparture,
   createPackage,
   createPackageItinerary,
   deletePackageItineraryDay,
@@ -20,11 +19,14 @@ import {
   getRouteTemplate,
   openDeparture,
   publishPackage,
+  saveDepartures,
   updateDeparture,
   updatePackageBasics,
   updatePackageInclusions,
   updatePackageItineraryDay,
+  type CalendarErrors,
 } from "./package.api";
+import { ApiError } from "../service/api-handler";
 import type { ActivityState, Departure, DepartureUpdate, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, MyActivity, NewDeparture, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 import { packageEndpoints } from "./package.endpoints";
 
@@ -118,19 +120,11 @@ export function usePackageDraft(id: string | null) {
 
 /**
  * POST /api/package: a draft on the chosen master trek. Returns its id; usePackageDraft loads it.
- * The API copies the trek's description into it, but the intro must be the vendor's own, so it is
- * cleared here until the API stops copying it (package-create-checklist.md §12).
  */
 export function useCreatePackage() {
   const { getAccessToken } = useAuth();
   return useMutation<{ id: string }, Error, string>({
-    mutationFn: async (masterTrekId) => {
-      const token = await getAccessToken();
-      const created = await createPackage(masterTrekId, token);
-      // The draft exists by now: failing here would only make the vendor create a second one.
-      await updatePackageBasics(created.id, { description: "" }, token).catch(() => undefined);
-      return created;
-    },
+    mutationFn: async (masterTrekId) => createPackage(masterTrekId, await getAccessToken()),
   });
 }
 
@@ -277,39 +271,48 @@ export interface DeparturesSave {
   open: Departure[];
 }
 
-/** Dates saved at the same time. */
+/** Saved but never opened, a few at a time (left by the calendar before it saved in one request). */
 const DATES_AT_ONCE = 5;
 
+const dayOf = (startDate: string) => new Date(startDate).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+
+/** "Could not save 18 Jan 2027: …", naming each date the API refused. */
+function calendarError(err: unknown, { create, update }: DeparturesSave): Error {
+  const reason = err instanceof Error ? err.message : "try again.";
+  const errors = err instanceof ApiError ? (err.details as { errors?: CalendarErrors } | undefined)?.errors : undefined;
+  if (!errors?.length) return new Error(`Could not save the calendar: ${reason}`);
+  const dates = errors.map(({ list, index, message }) => {
+    const startDate = list === "create" ? create[index]?.startDate : update[index]?.departure.startDate;
+    return startDate ? `${dayOf(startDate)}: ${message}` : message;
+  });
+  return new Error(`Nothing was saved. Could not save ${dates.join("; ")}`);
+}
+
 /**
- * Save the calendar: new departures are created and opened for booking. The API takes one departure
- * per request, and opening is another, so dates are sent a few at a time (my-activities-checklist.md
- * §5 asks for one request). The departures are loaded again after a failure too, so a retry only
- * redoes the rest.
+ * Save the calendar in one request: new departures are created open for booking, and changed ones
+ * updated. All or nothing, so after a failure the vendor fixes the dates named and saves again. The
+ * departures are loaded again either way.
  */
 export function useSaveDepartures(id: string) {
   const { getAccessToken } = useAuth();
   const refresh = useRefreshDepartures(id);
   return useMutation<void, Error, DeparturesSave>({
-    mutationFn: async ({ create, update, open }) => {
-      const run = async <T,>(startDate: string, request: (token: string) => Promise<T>) => {
+    mutationFn: async (save) => {
+      const { create, update, open } = save;
+      if (create.length > 0 || update.length > 0) {
         try {
-          return await request(await getAccessToken());
+          // The API refuses a second live departure on one day, so a retry after a lost response can't double one.
+          await saveDepartures(id, { create, update: update.map(({ departure, input }) => ({ id: departure.id, ...input })) }, await getAccessToken());
         } catch (err) {
-          const day = new Date(startDate).toLocaleDateString("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-          throw new Error(`Could not save ${day}: ${err instanceof Error ? err.message : "try again."}`);
+          throw calendarError(err, save);
         }
-      };
-      await runInParallel(update, DATES_AT_ONCE, ({ departure, input }) => run(departure.startDate, (token) => updateDeparture(id, departure.id, input, token)));
-      await runInParallel(open, DATES_AT_ONCE, ({ id: scheduleId, startDate }) => run(startDate, (token) => openDeparture(id, scheduleId, token)));
-      if (create.length === 0) return;
-
-      // The API allows several departures on one day. Check what is saved, so a retry after a lost response can't double one.
-      const saved = await getDepartures(id, await getAccessToken());
-      await runInParallel(create, DATES_AT_ONCE, async (input) => {
-        const existing = saved.find((departure) => departure.status !== "CANCELLED" && departure.startDate === input.startDate);
-        if (existing && existing.status !== "DRAFT") return;
-        const { id: scheduleId } = existing ?? (await run(input.startDate, (token) => createDeparture(id, input, token)));
-        await run(input.startDate, (token) => openDeparture(id, scheduleId, token));
+      }
+      await runInParallel(open, DATES_AT_ONCE, async ({ id: scheduleId, startDate }) => {
+        try {
+          await openDeparture(id, scheduleId, await getAccessToken());
+        } catch (err) {
+          throw new Error(`Could not open ${dayOf(startDate)} for booking: ${err instanceof Error ? err.message : "try again."}`);
+        }
       });
     },
     onSettled: refresh,

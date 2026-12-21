@@ -10,7 +10,6 @@ import {
     DialogFooter,
     DialogClose,
 } from "@repo/ui/components/dialog";
-import { CAN_CHANGE_GROUP_SIZE } from "@/components/activities/insights/departure-utils";
 import { isGroupSizeText, isPriceText, type ScheduleUpdates } from "./schedule-utils";
 
 type BulkEditDialogProps = {
@@ -108,7 +107,6 @@ export default function BulkEditDialog({ open, onOpenChange, selectedCount, onSa
                             />
                             <Users className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                         </div>
-                        {!CAN_CHANGE_GROUP_SIZE && <p className="text-xs text-slate-500">Only changes new dates, not saved departures.</p>}
                     </div>
                 </div>
                 <DialogFooter>

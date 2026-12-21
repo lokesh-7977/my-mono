@@ -12,7 +12,6 @@ import type { Departure } from "@/api/package/package.types";
 import { FormField } from "@/components/shared/form-field";
 import FormInput from "@/components/shared/form-input";
 import FormTextArea from "@/components/shared/form-textarea";
-import { CAN_CHANGE_GROUP_SIZE } from "./departure-utils";
 import { cancelSchema, departureSchema, departureValues, hasSplitPrice, REASON_MAX, toDepartureUpdate, type CancelValues, type DepartureValues } from "./departure.schema";
 
 interface DepartureDialogProps {
@@ -94,11 +93,9 @@ export function EditDepartureDialog({ packageId, departure, onClose }: Departure
           {(field) => <FormInput label="Child price (₹)" type="number" required {...field} />}
         </FormField>
       )}
-      {CAN_CHANGE_GROUP_SIZE && (
-        <FormField control={control} name="groupSize">
-          {(field) => <FormInput label="Group size" type="number" required {...field} />}
-        </FormField>
-      )}
+      <FormField control={control} name="groupSize">
+        {(field) => <FormInput label="Group size" type="number" required {...field} />}
+      </FormField>
     </ChangeDialog>
   );
 }

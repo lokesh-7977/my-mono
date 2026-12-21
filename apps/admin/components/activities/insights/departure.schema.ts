@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Departure, DepartureUpdate } from "@/api/package/package.types";
-import { bookedSeats, CAN_CHANGE_GROUP_SIZE } from "./departure-utils";
+import { bookedSeats } from "./departure-utils";
 
 export const REASON_MAX = 500;
 
@@ -39,7 +39,7 @@ export const departureValues = (departure: Departure): DepartureValues => ({
 
 /** Clears the other kind of price: the API refuses a departure with both. */
 export const toDepartureUpdate = (values: DepartureValues, split: boolean): DepartureUpdate => ({
-  ...(CAN_CHANGE_GROUP_SIZE && { maxParticipants: Number(values.groupSize) }),
+  maxParticipants: Number(values.groupSize),
   ...(split ? { price: null, adultPrice: Number(values.price), childPrice: Number(values.childPrice) } : { price: Number(values.price), adultPrice: null, childPrice: null }),
 });
 

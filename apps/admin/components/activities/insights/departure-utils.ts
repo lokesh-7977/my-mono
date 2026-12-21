@@ -18,20 +18,13 @@ export function formatPrice({ price, adultPrice, childPrice }: Departure) {
   return "—";
 }
 
-/**
- * Whether a saved departure's group size can be changed. Off until the API moves the seats left with
- * it (my-activities-checklist.md §3): today extra places could never be booked. Everything else is
- * ready, so turning this on is the only change needed.
- */
-export const CAN_CHANGE_GROUP_SIZE: boolean = false;
-
 /** Seats taken by paid bookings. */
 export const bookedSeats = (departure: Departure) => departure.maxParticipants - departure.availableSeats;
 
 /** Not left yet, and not cancelled. */
 export const isUpcoming = ({ startDate, status }: Departure) => new Date(startDate) > new Date() && status !== "CANCELLED" && status !== "COMPLETED";
 
-/** Why a departure can't be cancelled here, or null. `pending`: its unpaid bookings. The API neither refunds nor tells trekkers (my-activities-checklist.md §3). */
+/** Why a departure can't be cancelled here, or null. `pending`: its unpaid bookings. The API refuses one with bookings (409): staff must approve that cancellation, which refunds the trekkers. */
 export function cancelBlocker(departure: Departure, pending: number | undefined) {
   if (pending === undefined) return "its bookings aren't loaded";
   return bookedSeats(departure) > 0 || pending > 0 ? "it has bookings" : null;

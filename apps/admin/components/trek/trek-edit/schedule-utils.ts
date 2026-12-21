@@ -1,7 +1,7 @@
 import type { Departure, DepartureState, DepartureUpdate, PackageDraft } from "@/api/package/package.types";
 import type { DeparturesSave } from "@/api/package/package.services";
 import { GROUP_SIZE_MAX } from "@/components/activities/insights/departure.schema";
-import { bookedSeats, CAN_CHANGE_GROUP_SIZE } from "@/components/activities/insights/departure-utils";
+import { bookedSeats } from "@/components/activities/insights/departure-utils";
 
 export const STATUS = {
     new: { label: "New", value: "new" },
@@ -40,24 +40,12 @@ export interface ChildPricing {
     byDefault: boolean;
     /** "0" when children join for free. */
     baseChildPrice: string;
-    /** A child price of 0 is accepted. */
-    freeAllowed: boolean;
 }
 
-/**
- * Follows the Pricing step's choice. The API doesn't store it yet (package-create-checklist.md §13), so
- * until then the saved departures tell: a trek with a child price on any of them charges children
- * differently, and new dates start with the latest one. Without any, new dates have one price, and a
- * child price can still be added. Free children need the same API update.
- */
-export function childPricingOf({ participants, defaultChildPrice }: Pick<PackageDraft, "participants" | "defaultChildPrice">, departures: Departure[]): ChildPricing {
-    if (participants === undefined) {
-        // Earliest first from the API, so the last one found is the latest date.
-        const childPrice = departures.filter(({ status, price, childPrice }) => status !== "CANCELLED" && price === null && childPrice !== null).at(-1)?.childPrice;
-        return { offered: true, byDefault: childPrice != null, baseChildPrice: asText(childPrice ?? null), freeAllowed: false };
-    }
+/** Follows the Pricing step's choice: separate child prices when children may join and have their own default price. */
+export function childPricingOf({ participants, defaultChildPrice }: Pick<PackageDraft, "participants" | "defaultChildPrice">): ChildPricing {
     const split = participants !== "ADULTS_ONLY" && defaultChildPrice != null;
-    return { offered: split, byDefault: split, baseChildPrice: split ? String(defaultChildPrice) : "", freeAllowed: true };
+    return { offered: split, byDefault: split, baseChildPrice: split ? String(defaultChildPrice) : "" };
 }
 
 const STATUS_OF: Record<DepartureState, ScheduleStatus> = {
@@ -105,7 +93,6 @@ const hasSamePrices = (a: Schedule, b: Schedule) => a.split === b.split && isSam
 export function applyEdit(schedule: Schedule, edit: ScheduleUpdates | undefined): Schedule {
     if (!edit) return schedule;
     const edited = { ...schedule, ...edit };
-    if (!CAN_CHANGE_GROUP_SIZE) edited.maxGroupSize = schedule.maxGroupSize;
     const unchanged = hasSamePrices(edited, schedule) && isSameNumber(edited.maxGroupSize, schedule.maxGroupSize);
     // Kept even when nothing that counts changed, e.g. a child price typed before unticking its box.
     return { ...edited, isEdited: !unchanged };
@@ -119,11 +106,9 @@ export const isGroupSizeText = (value: string) => /^\d*$/.test(value) && Number(
 export const needsSaving = ({ status, isEdited }: Schedule) => status !== "cancelled" && (!status || status === "new" || isEdited === true);
 
 /** What a date still needs, or null. */
-export function scheduleProblem(schedule: Schedule, { freeAllowed }: Pick<ChildPricing, "freeAllowed">): string | null {
+export function scheduleProblem(schedule: Schedule): string | null {
     if (!(Number(schedule.price) > 0)) return schedule.split ? "needs an adult price" : "needs a price";
-    if (schedule.split && (schedule.childPrice === "" || (Number(schedule.childPrice) === 0 && !freeAllowed))) {
-        return freeAllowed ? "needs a child price (0 if children join for free)" : "needs a child price above 0";
-    }
+    if (schedule.split && schedule.childPrice === "") return "needs a child price (0 if children join for free)";
     if (!(Number(schedule.maxGroupSize) > 0)) return "needs a group size";
     const booked = schedule.departure ? bookedSeats(schedule.departure) : 0;
     if (Number(schedule.maxGroupSize) < booked) return `has ${booked} booked seats, so its group size can't be lower`;

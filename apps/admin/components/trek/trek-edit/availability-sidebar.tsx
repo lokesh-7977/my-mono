@@ -13,7 +13,7 @@ import BulkEditDialog from "./bulk-edit-dialog";
 import ScheduleStatusDropdown from "./schedule-status-dropdown";
 import MultiSelectFilter from "./multi-select-filter";
 import { StatusBadge } from "./status-badge";
-import { bookedSeats, CAN_CHANGE_GROUP_SIZE } from "@/components/activities/insights/departure-utils";
+import { bookedSeats } from "@/components/activities/insights/departure-utils";
 import { format } from "date-fns";
 import { getDateId } from "@/lib/dates";
 
@@ -238,7 +238,6 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
     const { childPricing } = useSchedule();
     const childrenFree = childPricing.baseChildPrice === "0" && schedule.childPrice === "0";
     const isCancelled = schedule.status === 'cancelled';
-    const groupSizeLocked = schedule.departure !== undefined && !CAN_CHANGE_GROUP_SIZE;
     // Focus price input when card expands
     useEffect(() => {
         if (isExpanded) {
@@ -354,15 +353,13 @@ function ScheduleCard({ schedule, isExpanded, focusTrigger, isChecked, onToggleC
                                         type="text"
                                         inputMode="numeric"
                                         aria-label={`Group size on ${formatDate(schedule.date)}`}
-                                        disabled={groupSizeLocked}
-                                        title={groupSizeLocked ? "Changing the group size of a saved departure isn't available yet." : undefined}
                                         className="w-full border border-border rounded-lg pl-3 pr-8 py-2 text-sm focus:outline-none focus:border-primary bg-surface focus:bg-white disabled:cursor-not-allowed disabled:text-slate-500"
                                         value={schedule.maxGroupSize}
                                         onChange={(e) => isGroupSizeText(e.target.value) && onUpdate({ maxGroupSize: e.target.value })}
                                     />
                                     <Users className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2" />
                                 </div>
-                                {schedule.departure && !groupSizeLocked && bookedSeats(schedule.departure) > 0 && (
+                                {schedule.departure && bookedSeats(schedule.departure) > 0 && (
                                     <p className="text-caption text-slate-500 mt-1">{bookedSeats(schedule.departure)} booked. It can&apos;t go lower than that.</p>
                                 )}
                             </div>

@@ -23,14 +23,14 @@ interface EditHeaderProps {
 
 export function EditHeader({ packageId, title, durationDays }: EditHeaderProps) {
     const router = useRouter();
-    const { schedules, childPricing, setExpandedId, setSidebarOpen, setStatusFilter, setMonthFilter, triggerFocus } = useSchedule();
+    const { schedules, setExpandedId, setSidebarOpen, setStatusFilter, setMonthFilter, triggerFocus } = useSchedule();
     const save = useSaveDepartures(packageId);
     const unsaved = schedules.filter(needsSaving);
 
     const saveAll = () => {
-        const invalid = unsaved.find((schedule) => scheduleProblem(schedule, childPricing));
+        const invalid = unsaved.find((schedule) => scheduleProblem(schedule));
         if (invalid) {
-            toastValidation(`${format(invalid.date, "MMM d, yyyy")} ${scheduleProblem(invalid, childPricing)}.`);
+            toastValidation(`${format(invalid.date, "MMM d, yyyy")} ${scheduleProblem(invalid)}.`);
             // Filters could hide it.
             setStatusFilter([]);
             setMonthFilter([]);

@@ -35,7 +35,7 @@ export default function ScheduleEditor({ packageId }: { packageId: string }) {
     return (
         <ScheduleProvider
             basePrice={asText(pkg.data.defaultAdultPrice ?? pkg.data.defaultPrice)}
-            childPricing={childPricingOf(pkg.data, departures.data)}
+            childPricing={childPricingOf(pkg.data)}
             baseMaxGroupSize={asText(pkg.data.defaultGroupSize)}
             departures={departures.data}
             pendingByDeparture={insights.data?.pendingByDeparture}

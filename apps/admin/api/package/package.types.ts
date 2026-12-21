@@ -59,8 +59,7 @@ export interface PackageDraft {
   /** Estimates that prefill each departure: rupees per trekker, and trekkers. */
   defaultPrice: number | null;
   defaultGroupSize: number | null;
-  /** The next five aren't in the API yet (package-create-checklist.md §13), so they are missing for now. */
-  participants?: Participants;
+  participants: Participants;
   /** Years, both included. */
   minChildAge?: number | null;
   maxChildAge?: number | null;
@@ -115,7 +114,6 @@ export interface UpdatePackageInclusionsInput {
   /** null clears them. */
   defaultPrice?: number | null;
   defaultGroupSize?: number | null;
-  /** Not in the API yet (package-create-checklist.md §13). */
   participants?: Participants;
   /** Years, both included. */
   minChildAge?: number | null;

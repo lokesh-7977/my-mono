@@ -85,6 +85,17 @@ export async function updateDeparture(id: string, scheduleId: string, input: Dep
   await apiRequest<unknown>({ url: packageEndpoints.schedule(id, scheduleId).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
 }
 
+/** PUT /api/package/{id}/schedules: departures that failed, by list and position. */
+export type CalendarErrors = Array<{ list: "create" | "update"; index: number; message: string }>;
+
+/**
+ * Create and change departures in one transaction: if one is refused, nothing is saved, and the error's
+ * details carry `errors` (CalendarErrors). New ones are open for booking. Returns every departure.
+ */
+export async function saveDepartures(id: string, input: { create: NewDeparture[]; update: Array<DepartureUpdate & { id: string }> }, accessToken: string): Promise<Departure[]> {
+  return apiRequest<Departure[]>({ url: packageEndpoints.schedules(id).endpoint, method: "PUT", data: input, headers: auth(accessToken) });
+}
+
 /** Create a departure. It can't be booked until openDeparture. */
 export async function createDeparture(id: string, input: NewDeparture, accessToken: string): Promise<{ id: string }> {
   return apiRequest<{ id: string }>({ url: packageEndpoints.schedules(id).endpoint, method: "POST", data: input, headers: auth(accessToken) });

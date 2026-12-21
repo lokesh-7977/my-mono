@@ -12,6 +12,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public statusCode: number,
+    /** The response body, for endpoints that say more than a message (e.g. which entries failed). */
+    public details?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -53,6 +55,7 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
       throw new ApiError(
         errorMessage(err.response?.data) ?? "Request failed",
         err.response?.status ?? 500,
+        err.response?.data,
       );
     }
 
