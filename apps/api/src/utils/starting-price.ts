@@ -1,14 +1,8 @@
 type Fare = { price: number | null; adultPrice: number | null; childPrice: number | null };
 
-/**
- * What a departure costs "from": its single price, else the lower of the adult
- * and child price. A free child is ignored, or the trek would look free.
- */
-export const scheduleDisplayPrice = ({ price, adultPrice, childPrice }: Fare): number | null => {
-  if (price !== null) return price;
-  const paid = [adultPrice, childPrice || null].filter((value): value is number => value !== null);
-  return paid.length ? Math.min(...paid) : null;
-};
+/** The advertised fare for one adult on this departure. */
+export const scheduleDisplayPrice = ({ price, adultPrice }: Fare): number | null =>
+  price ?? adultPrice;
 
 /** The cheapest departure's price and currency. */
 export const startingFare = (schedules: Array<Fare & { currency: string }>) => {

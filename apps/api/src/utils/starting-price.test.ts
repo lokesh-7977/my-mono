@@ -1,4 +1,3 @@
-// package-creation-checklist.md: a free child must not advertise the trek as free.
 import { describe, expect, it } from "vitest";
 import { scheduleDisplayPrice, startingFare } from "./starting-price.js";
 import { normalizeSchedule } from "./schedule-input.js";
@@ -8,7 +7,9 @@ const fare = (price: number | null, adultPrice: number | null, childPrice: numbe
 describe("scheduleDisplayPrice", () => {
   it.each([
     ["single price", fare(9000, null, null), 9000],
-    ["lower of adult and child", fare(null, 9000, 5000), 5000],
+    ["adult price when children pay less", fare(null, 999, 799), 999],
+    ["single price when both are set", fare(800, 999, 799), 800],
+    ["no advertised price for a child-only fare", fare(null, null, 799), null],
     ["adult price when children go free", fare(null, 9000, 0), 9000],
     ["adult price alone", fare(null, 9000, null), 9000],
     ["nothing set", fare(null, null, null), null],

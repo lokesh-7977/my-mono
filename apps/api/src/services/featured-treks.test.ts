@@ -57,7 +57,7 @@ describe("toTrekCard", () => {
       distanceKm: 26,
       maxAltitude: 4270,
       maxAltitudeFt: 14009,
-      startingPrice: 7500,
+      startingPrice: 9800,
       currency: "INR",
       rating: 4.3,
       reviewCount: 3,

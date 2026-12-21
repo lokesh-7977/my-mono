@@ -79,3 +79,8 @@ Product decision (2026-12-16): the package intro is **not** prefilled from the m
 - [x] `POST /api/booking` takes `guardianConfirmed: true`, required when `childCount` is above 0 (400 without it), and stores it with the time. The booking popup already asks: "I'm the legal guardian of all the children on this booking and will be with them throughout the trek. They meet the vendor's age requirements." Show it to the vendor on the booking.
 - [x] Finding child-friendly treks (a filter and a badge) builds on these fields: [`all-packages-listing-checklist.md`](../done/package/all-packages-listing-checklist.md) §2.
 - [x] Each child's age is **optional** (2026-12-19): `childAges: [5, 8]` on `POST /api/booking`. When sent, there must be one for each child, within the package's ages; stored and shown to the vendor. Without it the trekker only confirms, as today.
+### Website starting prices
+
+- [x] API starting prices use the cheapest departure with a single or adult fare and return its currency. A departure with only a child fare contributes no starting price.
+
+- [x] On the package page and in Popular Upcoming Departures, show the single fare when present and the adult fare for split pricing. For an adult fare of ₹999 and a child fare of ₹799, both views show “from ₹999” (2026-12-21).
