@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { CalendarDays, Check, Phone } from "lucide-react";
 import DatePicker from "@repo/ui/components/date-picker";
 import { Button } from "@repo/ui/components/button";
@@ -12,6 +12,7 @@ import {
     DialogTrigger,
 } from "@repo/ui/components/dialog";
 import WhatsApp from "@/components/icons/whatsapp";
+import { FloatingField, PHONE_PATTERN } from "@/components/shared/floating-field";
 import { submitPackageEnquiry } from "@/api/package/package.api";
 import { useSession } from "@/lib/auth/auth-context";
 import { cn } from "@repo/ui/lib/utils";
@@ -21,9 +22,6 @@ interface EnquiryModalProps {
     packageId: string;
 }
 
-// Same rule as the API (CreatePackageEnquirySchema), so the form never accepts what the server rejects.
-const PHONE_PATTERN = /^\+?[0-9\s-]{7,20}$/;
-
 /** YYYY-MM-DD in the visitor's own calendar (toISOString would shift to UTC). */
 const toIsoDate = (date: Date) =>
     `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -32,53 +30,6 @@ const formatDate = (date: Date) =>
     date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 const WHATSAPP_URL = `https://wa.me/${process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? ""}`;
-
-interface FloatingFieldProps {
-    label: string;
-    name: string;
-    type?: string;
-    required?: boolean;
-    autoComplete?: string;
-    multiline?: boolean;
-    defaultValue?: string;
-    min?: string | number;
-    max?: string | number;
-}
-
-// Only transform properties animate (no layout work), so the label glides instead of jittering.
-// The label is anchored at its floated spot (top-1.75); at rest it is pushed down to the field's middle
-// (8.25px for one line, 9px for the textarea) and floats by returning to 0 while shrinking 15px -> 11px.
-const FLOATED_LABEL =
-    "peer-focus:translate-y-0 peer-focus:scale-[0.7333] " +
-    "peer-[:not(:placeholder-shown)]:translate-y-0 peer-[:not(:placeholder-shown)]:scale-[0.7333] " +
-    "peer-autofill:translate-y-0 peer-autofill:scale-[0.7333]";
-
-// The label sits inside the field until it is focused or has a value, then shrinks to the top.
-function FloatingField({ label, name, type = "text", required, autoComplete, multiline, defaultValue, min, max }: FloatingFieldProps) {
-    const id = useId();
-    const controlClass =
-        "peer block w-full bg-transparent px-3 pt-5.25 pb-2 text-base font-semibold text-foreground outline-none placeholder:text-transparent";
-
-    return (
-        <div className="relative rounded-md border border-zinc-200 transition-colors focus-within:border-primary">
-            {multiline ? (
-                <textarea id={id} name={name} rows={4} placeholder=" " className={cn(controlClass, "resize-none")} />
-            ) : (
-                <input id={id} name={name} type={type} required={required} autoComplete={autoComplete} defaultValue={defaultValue} min={min} max={max} placeholder=" " className={controlClass} />
-            )}
-            <label
-                htmlFor={id}
-                className={cn(
-                    "pointer-events-none absolute left-3 top-1.75 max-w-[calc(100%-2rem)] origin-top-left truncate text-body leading-normal font-medium text-foreground/50 transition-transform duration-200 ease-out",
-                    multiline ? "translate-y-2.25" : "translate-y-[8.25px]",
-                    FLOATED_LABEL,
-                )}
-            >
-                {label}
-            </label>
-        </div>
-    );
-}
 
 export function EnquiryModal({ packageId }: EnquiryModalProps) {
     const session = useSession();
@@ -215,7 +166,7 @@ export function EnquiryModal({ packageId }: EnquiryModalProps) {
                             </DatePicker>
                             <FloatingField label="Group size" name="groupSize" type="number" min={1} max={50} />
                         </div>
-                        <FloatingField label="Any questions or special requirements?" name="message" multiline />
+                        <FloatingField label="Any questions or special requirements?" name="message" rows={4} />
 
                         {error && <p className="text-xs font-medium text-destructive">{error}</p>}
 
