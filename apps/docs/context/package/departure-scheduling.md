@@ -24,7 +24,7 @@ Vendors plan in bulk: 30 dates for a season, then 20 more. Working one date at a
 | **Add and edit** | One working copy. The vendor picks new dates and changes existing ones **together**, then presses **Save** once. |
 | **Cancel** | A separate action with its own dialog and a reason, for **one or several** departures. Nothing can be added or edited while it is open. |
 
-- Save should be one request, and all or nothing (checklist §5). Until that exists, the portal sends each date separately, five at a time, and a failed save keeps what was already saved.
+- Save is **one request, all or nothing** (`PUT /api/package/{id}/schedules`, 2026-12-21). If one date is refused, nothing is saved and the message names each refused date, so the vendor fixes those and saves again.
 - New departures open for booking as soon as they are saved. There is no separate "open" step for the vendor.
 - The vendor can select several dates and set their price and group size in one go.
 - One departure per package per day.
@@ -43,7 +43,7 @@ Vendors plan in bulk: 30 dates for a season, then 20 more. Working one date at a
 - **Lower it only by seats nobody has booked.** With 15 of 20 booked it can go down to 15, not 14. Lowering has little real use; the rule only keeps it safe.
 - Existing bookings are never affected.
 
-**Not built in the API yet** (checklist §3): it changes the group size but not the seats left. Until then the portal keeps the group size of saved departures locked (`CAN_CHANGE_GROUP_SIZE`).
+The API moves the seats left with the group size (2026-12-19), and the portal lets vendors change it on saved departures (2026-12-21), on the calendar and on the package's page.
 
 ## 4. Price
 
@@ -55,7 +55,7 @@ Vendors plan in bulk: 30 dates for a season, then 20 more. Working one date at a
   - Children join for free: the adult price, with a note.
   - Adults only, or one price for everyone: one price, nothing about children.
   - A **"Children pay the same price"** box, unticked by default, makes a single date an exception with one price. Dates saved with one price show it ticked.
-  - **For now** the API doesn't store the Pricing step's choices ([`package-create-checklist.md`](../../checklists/package/package-create-checklist.md) §13), so the saved dates tell: once any of them has a child price, new dates start with the latest one and the box unticked. Before that, new dates have one price and the box ticked; unticking it adds a child price. A free child (0) needs that update too. The calendar follows the Pricing step by itself once the API returns `participants` (`childPricingOf` in `schedule-utils.ts`).
+  - The choice comes from the package (`participants` and `defaultChildPrice`, `childPricingOf` in `schedule-utils.ts`). A child price of 0 means children join for free.
 - Trekkers pay exactly the price entered. No platform fee is added today.
 
 ## 5. Seats and bookings

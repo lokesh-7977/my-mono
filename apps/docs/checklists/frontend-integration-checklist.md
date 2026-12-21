@@ -172,7 +172,8 @@ The backend's part is in [`package/public-pages-speed-checklist.md`](./package/p
 
 ### Vendor portal
 
-- [ ] Set `CAN_CHANGE_GROUP_SIZE` to `true` in `components/activities/insights/departure-utils.ts`.
+- [x] Group size of saved departures can be changed (2026-12-21); the switch is removed.
+- [x] The calendar saves in one request, `PUT /api/package/{id}/schedules` (2026-12-21). New packages no longer get an extra request to clear the trek's description. The calendar follows the package's `participants` instead of guessing from saved child prices.
 - [ ] Ask to cancel a departure with bookings (`POST /api/package/{id}/schedules/{scheduleId}/cancellation-request`); show `cancellationRequest` and `recoveryDeadline` in the departures table.
 - [ ] Close a package for good (`PATCH /api/package/{id}/close`) and the `CLOSED` state in My Activities.
 - [ ] Ask for a trek role (`/api/vendor/trek-role-requests`); show `trekRole` next to `vendorType`.
