@@ -174,8 +174,11 @@ The backend's part is in [`package/public-pages-speed-checklist.md`](./package/p
 
 - [x] Group size of saved departures can be changed (2026-12-21); the switch is removed.
 - [x] The calendar saves in one request, `PUT /api/package/{id}/schedules` (2026-12-21). New packages no longer get an extra request to clear the trek's description. The calendar follows the package's `participants` instead of guessing from saved child prices.
+- [x] My Activities (2026-12-21): the API filters by `state` (Active, Inactive, Draft, and the new Closed) and sends each card's photo, place, distance and height, so a page of cards is one request. A team package without a qualified guide says why on its card (`bookingBlockReason`).
+- [x] The itinerary saves in one request, `PUT /api/package/{id}/itinerary` (2026-12-21): all or nothing, and the route and the type (multi-day or single-day) can change after saving.
+- [ ] Difficulty and duration filters in My Activities (the API takes `difficulty`, `minDays`, `maxDays`): the design has them, the page has only Status so far.
 - [ ] Ask to cancel a departure with bookings (`POST /api/package/{id}/schedules/{scheduleId}/cancellation-request`); show `cancellationRequest` and `recoveryDeadline` in the departures table.
-- [ ] Close a package for good (`PATCH /api/package/{id}/close`) and the `CLOSED` state in My Activities.
+- [ ] Close a package for good (`PATCH /api/package/{id}/close`). My Activities already shows the `CLOSED` state.
 - [ ] Ask for a trek role (`/api/vendor/trek-role-requests`); show `trekRole` next to `vendorType`.
 - [ ] Account switcher: `GET` and `PUT /api/team/active-account`. Before someone leaves or is removed, show `GET /api/team/{teamId}/members/{userId}/removal-impact`.
 
