@@ -36,7 +36,9 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${bricolageGrotesque.variable} ${lato.variable} h-full antialiased`}
+      // Smooth scrolling to anchors on the page ("Check Popular Options"); Next turns it off while changing pages.
+      data-scroll-behavior="smooth"
+      className={`${bricolageGrotesque.variable} ${lato.variable} h-full antialiased motion-safe:scroll-smooth`}
     >
       <body className="min-h-full flex flex-col">
         <GoogleOAuthProvider

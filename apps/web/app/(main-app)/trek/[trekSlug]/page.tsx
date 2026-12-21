@@ -32,6 +32,9 @@ interface TrekPageProps {
 // an admin, or this session's seed scripts) would never show up.
 export const revalidate = 300;
 
+/** The packages carousel (most booked first), where "Check Popular Options" scrolls to. */
+const POPULAR_PACKAGES_ID = "popular-packages";
+
 export async function generateMetadata({ params }: TrekPageProps): Promise<Metadata> {
     const { trekSlug } = await params;
     const trek = await getTrekBySlug(trekSlug);
@@ -108,7 +111,12 @@ export default async function TrekPage({ params }: TrekPageProps) {
                         </div>
                         <div className="lg:col-span-1">
                             <StickySidebar >
-                                <BookingCTA startingPrice={trek.startingPrice} currency={trek.currency} />
+                                <BookingCTA
+                                    startingPrice={trek.startingPrice}
+                                    currency={trek.currency}
+                                    allOptionsHref={`/trek/${trek.slug}/packages`}
+                                    popularOptionsHref={`#${POPULAR_PACKAGES_ID}`}
+                                />
                                 <NeedHelpCard />
                             </StickySidebar>
                         </div>
@@ -117,7 +125,7 @@ export default async function TrekPage({ params }: TrekPageProps) {
                 <Divider className="mt-9.5" />
                 {packageCards.length > 0 && (
                     <>
-                        <FeaturedPackages packages={packageCards} viewAllHref={`/trek/${trek.slug}/packages`} />
+                        <FeaturedPackages id={POPULAR_PACKAGES_ID} packages={packageCards} viewAllHref={`/trek/${trek.slug}/packages`} />
                         <Divider className="mt-9.5" />
                     </>
                 )}

@@ -1,9 +1,14 @@
+import Link from "next/link";
 import { Button } from "@repo/ui/components/button";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
 
 interface BookingCTAProps {
     startingPrice?: number | null;
     currency?: string | null;
+    /** "Check All Options": the trek's packages page. */
+    allOptionsHref: string;
+    /** "Check Popular Options": the most booked packages on this page. */
+    popularOptionsHref: string;
 }
 
 const CURRENCY_SYMBOL: Record<string, string> = {
@@ -11,7 +16,7 @@ const CURRENCY_SYMBOL: Record<string, string> = {
     USD: "$",
 };
 
-export default function BookingCTA({ startingPrice = null, currency = null }: BookingCTAProps) {
+export default function BookingCTA({ startingPrice = null, currency = null, allOptionsHref, popularOptionsHref }: BookingCTAProps) {
     const symbol = currency ? (CURRENCY_SYMBOL[currency] ?? `${currency} `) : "₹";
 
     return (
@@ -38,12 +43,26 @@ export default function BookingCTA({ startingPrice = null, currency = null }: Bo
                 </div>
 
                 <div className="flex flex-col gap-2 mt-2">
-                    <Button disabled={startingPrice === null} className="w-full h-13.5 rounded-xl text-base font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
-                        Check All Options
-                    </Button>
-                    <Button disabled={startingPrice === null} variant="ghost" className="w-full h-11 rounded-xl text-base font-bold hover:bg-transparent text-primary cursor-pointer disabled:cursor-not-allowed disabled:opacity-50">
-                        Check Popular Options
-                    </Button>
+                    {startingPrice !== null ? (
+                        <>
+                            <Button asChild className="w-full h-13.5 rounded-xl text-base font-bold">
+                                <Link href={allOptionsHref}>Check All Options</Link>
+                            </Button>
+                            <Button asChild variant="ghost" className="w-full h-11 rounded-xl text-base font-bold hover:bg-transparent text-primary">
+                                <a href={popularOptionsHref}>Check Popular Options</a>
+                            </Button>
+                        </>
+                    ) : (
+                        // Nothing to book yet, so there is nothing to show.
+                        <>
+                            <Button disabled className="w-full h-13.5 rounded-xl text-base font-bold disabled:cursor-not-allowed disabled:opacity-50">
+                                Check All Options
+                            </Button>
+                            <Button disabled variant="ghost" className="w-full h-11 rounded-xl text-base font-bold text-primary disabled:cursor-not-allowed disabled:opacity-50">
+                                Check Popular Options
+                            </Button>
+                        </>
+                    )}
                 </div>
 
                 {/* Footer Info */}

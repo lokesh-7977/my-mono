@@ -18,13 +18,15 @@ interface CarouselSectionProps {
   showViewAll?: boolean;
   /** Where "View All" goes. With a destination it always shows; without one it only shows when the row scrolls. */
   viewAllHref?: string;
+  /** For links to the section, e.g. "#popular-packages". */
+  id?: string;
 }
 
-export function CarouselSection({ title, subtitle, scrollAmount = 350, children, className, showViewAll = true, viewAllHref }: CarouselSectionProps) {
+export function CarouselSection({ title, subtitle, scrollAmount = 350, children, className, showViewAll = true, viewAllHref, id }: CarouselSectionProps) {
   const { scrollRef, isAtStart, isAtEnd, canScroll, scrollLeft, scrollRight, checkScrollPosition } = useCarouselScroll(scrollAmount);
 
   return (
-    <section className={cn("w-full max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-10 overflow-hidden", className)}>
+    <section id={id} className={cn("w-full max-w-360 mx-auto px-4 sm:px-6 lg:px-8 py-10 overflow-hidden", className)}>
       <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
         <div>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
