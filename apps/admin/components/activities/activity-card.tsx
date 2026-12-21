@@ -6,13 +6,17 @@ import { CalendarDays, MapPin, MoreVertical, Mountain } from "lucide-react";
 import { Badge } from "@repo/ui/components/badge";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@repo/ui/components/dropdown-menu";
 import type { MyActivity } from "@/api/package/package.types";
-import { activityHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
+import { activityHref, departuresHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
 import { activityFacts, plural } from "./activity-facts";
 import { ACTIVITY_STATUS } from "./activity-status";
 import { DeleteDraftDialog } from "./delete-draft-dialog";
 
 /** Drafts continue in the wizard; published packages open their own page. */
 const cardHref = ({ id, status }: MyActivity) => (status === "DRAFT" ? wizardHref(id) : activityHref(id));
+
+/** A published package that can be booked but has no departure yet: its hint goes straight to the calendar. */
+const needsDepartures = ({ status, state, takingBookings, nextSchedule }: MyActivity) =>
+  status === "PUBLISHED" && state !== "CLOSED" && takingBookings && !nextSchedule;
 
 /** The card's bottom right: what is left to do, or the seats. */
 function activityHint({ status, state, takingBookings, bookingBlockReason, nextSchedule }: MyActivity) {
@@ -73,7 +77,12 @@ export function ActivityCard({ activity }: { activity: MyActivity }) {
           <CalendarDays className="size-3.5" />
           {next ? format(new Date(next.startDate), "MMM d, yyyy") : "No departures yet"}
         </span>
-        <span className="font-medium text-primary">{activityHint(activity)}</span>
+        {needsDepartures(activity) ? (
+          // Above the card's link, which opens the package's page.
+          <Link href={departuresHref(activity.id)} className="relative z-10 font-medium text-primary underline-offset-2 hover:underline">{activityHint(activity)}</Link>
+        ) : (
+          <span className="font-medium text-primary">{activityHint(activity)}</span>
+        )}
       </div>
       {deleting && <DeleteDraftDialog id={activity.id} title={title} onClose={() => setDeleting(false)} />}
     </article>
