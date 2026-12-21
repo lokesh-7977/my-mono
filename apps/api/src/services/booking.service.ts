@@ -1,9 +1,11 @@
+import { assertNotUnderCancellation } from "../utils/departure-review.js";
+import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
 import { createBooking, findBookingDetailById, findBookingForPaymentOptions, findBookingSummaryById, findScheduleForBooking, updateBookingContactInfo } from "../repositories/booking.repository.js";
 import type { BookingPaymentDisplayStatus, BookingSummary, CreateBookingInput, CreateBookingResponse, GetBookingDetailResponse, GetBookingPaymentOptionsResponse, UpdateBookingContactInfoInput, UpdateBookingContactInfoResponse } from "../types/booking.js";
 import { findTeamMember } from "../repositories/team.repository.js";
 import { CustomError } from "../utils/custom-error.js";
 import { depositPaise, toRupees } from "../utils/money.js";
-import type { UserRole } from "@mono/database";
+import type { RefundStatus, UserRole } from "@mono/database";
 
 const canViewBooking = async (
   userId: string,
@@ -68,6 +70,20 @@ export const createBookingService = async (
       404,
     );
   }
+
+  if (input.childCount > 0) {
+    if (schedule.package.participants === "ADULTS_ONLY") throw new CustomError("This package is for adults only", 400);
+    if (!input.guardianConfirmed) throw new CustomError("Guardian confirmation is required when booking children", 400);
+  }
+  if (input.childAges) {
+    const { minChildAge, maxChildAge } = schedule.package;
+    if (input.childAges.length !== input.childCount) throw new CustomError("Send one age for each child", 400);
+    if (minChildAge != null && maxChildAge != null && input.childAges.some((age) => age < minChildAge || age > maxChildAge)) {
+      throw new CustomError(`This trek takes children from ${minChildAge} to ${maxChildAge} years`, 400);
+    }
+  }
+  await assertTeamBookingEligibility(schedule.package);
+  assertNotUnderCancellation(schedule);
 
   const now = new Date();
 
@@ -205,6 +221,8 @@ export const getBookingDetailService = async (
     id: booking.id,
     status: booking.status,
 
+    guardianConfirmed: booking.guardianConfirmed,
+    guardianConfirmedAt: booking.guardianConfirmedAt,
     personalInfo: {
       // Booking snapshot always wins once saved.
       firstName:
@@ -283,6 +301,9 @@ export const getBookingDetailService = async (
 
       childCount:
         booking.childCount,
+
+      childAges:
+        booking.childAges,
 
       subtotal:
         booking.subtotal,
@@ -428,7 +449,7 @@ export const getBookingPaymentOptionsService = async (
     );
   }
 
-  if (schedule.availableSeats <= 0) {
+  if (schedule.availableSeats < booking.adultCount + booking.childCount) {
     throw new CustomError(
       "No seats are available for this schedule",
       400,
@@ -507,6 +528,23 @@ export const getBookingPaymentOptionsService = async (
 };
 
 
+/** A failed attempt is retried by the jobs, so to the trekker it is still on its way. */
+const refundSummary = (
+  payments: Array<{ refundStatus: RefundStatus | null; refundAmountPaise: number | null; refundedAt: Date | null }>,
+): BookingSummary["paymentSummary"]["refund"] => {
+  const refunds = payments.filter(({ refundStatus }) => refundStatus);
+  if (!refunds.length) return null;
+
+  const done = refunds.every(({ refundStatus }) => refundStatus === "PROCESSED");
+  const latest = Math.max(...refunds.map(({ refundedAt }) => refundedAt?.getTime() ?? 0));
+
+  return {
+    status: done ? "REFUNDED" : "IN_PROGRESS",
+    amount: toRupees(refunds.reduce((sum, { refundAmountPaise }) => sum + (refundAmountPaise ?? 0), 0)),
+    refundedAt: done ? new Date(latest) : null,
+  };
+};
+
 export const getBookingSummaryService = async (
   bookingId: string,
   userId: string,
@@ -549,6 +587,8 @@ export const getBookingSummaryService = async (
     bookingStatus: booking.status,
     bookedAt: booking.bookedAt,
 
+    guardianConfirmed: booking.guardianConfirmed,
+    guardianConfirmedAt: booking.guardianConfirmedAt,
     personalInfo: {
       firstName: booking.firstName,
       lastName: booking.lastName,
@@ -575,6 +615,7 @@ export const getBookingSummaryService = async (
       endDate: booking.schedule.endDate,
       adultCount: booking.adultCount,
       childCount: booking.childCount,
+      childAges: booking.childAges,
       cancellationPolicy:
         booking.schedule.cancellationPolicy,
     },
@@ -597,6 +638,7 @@ export const getBookingSummaryService = async (
       paymentGateway:
         latestSuccessfulPayment?.paymentGateway ?? null,
       paidAt: latestSuccessfulPayment?.paidAt ?? null,
+      refund: refundSummary(booking.payments),
     },
   };
 };

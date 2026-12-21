@@ -1,9 +1,10 @@
+import { reaches, teamMaxDifficulty, vendorRoles } from "../utils/vendor-capability.js";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 import { uuidv7 } from "uuidv7";
-import type { CreateTeamInput, CreateTeamResponse, MyTeamInvitation, TeamBookingsQuery, TeamBookingsRepositoryData, TeamDashboardRepositoryData, TeamDetailsResponse, TeamInvitationActionResponse, TeamMemberResponse, TeamPublicProfileResponse, UpdateTeamInput, UpdateTeamResponse } from "../types/index.js";
-import type { TeamInvitation } from "@mono/database";
+import type { CreateTeamInput, CreateTeamResponse, MyTeamInvitation, TeamBookingsQuery, TeamBookingsRepositoryData, TeamDashboardRepositoryData, TeamDetailsResponse, TeamInvitationActionResponse, TeamMemberResponse, UpdateTeamInput, UpdateTeamResponse } from "../types/index.js";
+import type { TeamInvitation, VendorType } from "@mono/database";
 
 export const createTeam = async (
   data: Omit<CreateTeamInput, "locationId"> & {
@@ -73,6 +74,7 @@ export const searchApprovedVendors = async (
       vendorProfile: {
         select: {
           vendorType: true,
+          trekRole: true,
           experienceYears: true,
         },
       },
@@ -84,6 +86,14 @@ export const searchApprovedVendors = async (
   });
 };
 
+
+export const findActiveTeamId = async (userId: string) => {
+  return (await prisma.user.findUnique({ where: { id: userId }, select: { activeTeamId: true } }))?.activeTeamId ?? null;
+};
+
+export const saveActiveTeamId = async (userId: string, teamId: string | null) => {
+  await prisma.user.update({ where: { id: userId }, data: { activeTeamId: teamId } });
+};
 
 export const findTeamById = async (teamId: string) => {
   return prisma.team.findUnique({
@@ -270,15 +280,12 @@ export const acceptTeamInvitation = async (
   userId: string,
 ): Promise<TeamInvitationActionResponse> => {
   return prisma.$transaction(async (tx) => {
-    await tx.teamMember.create({
-      data: {
-        id:uuidv7(),
-        teamId,
-        userId,
-        role: "MEMBER",
-        status: "ACTIVE",
-        joinedAt: new Date(),
-      },
+    // A former member keeps their (teamId, userId) row, so coming back reactivates it.
+    const membership = { role: "MEMBER" as const, status: "ACTIVE" as const, joinedAt: new Date() };
+    await tx.teamMember.upsert({
+      where: { teamId_userId: { teamId, userId } },
+      create: { id: uuidv7(), teamId, userId, ...membership },
+      update: membership,
     });
 
     const invitation =
@@ -347,6 +354,7 @@ export const getActiveTeamMembers = async (
           vendorProfile: {
             select: {
               vendorType: true,
+              trekRole: true,
               experienceYears: true,
             },
           },
@@ -436,7 +444,7 @@ export const updateTeam = async (
 
 export const findTeamPublicProfileById = async (
   teamId: string,
-): Promise<TeamPublicProfileResponse | null> => {
+) => {
   const team = await prisma.team.findFirst({
     where: {
       id: teamId,
@@ -463,6 +471,7 @@ export const findTeamPublicProfileById = async (
       },
 
       members: {
+        where: { status: "ACTIVE" },
         orderBy: {
           joinedAt: "asc",
         },
@@ -503,16 +512,14 @@ export const findTeamPublicProfileById = async (
 userCertifications: {
   where: {
     verificationStatus: "APPROVED",
+                documentType: { in: ["PROFESSIONAL_CERTIFICATION", "SAFETY_TRAINING", "PROFESSIONAL_LICENSE"] },
   },
   select: {
     id: true,
     title: true,
     issuingOrganization: true,
-    certificateNumber: true,
-    certificateUrl: true,
     issuedAt: true,
     expiresAt: true,
-    verificationStatus: true,
   },
 },
             },
@@ -559,6 +566,7 @@ userCertifications: {
           title: true,
           description: true,
           galleryImages: true,
+          masterTrek: { select: { difficulty: true } },
         },
       },
     },
@@ -852,6 +860,7 @@ export const getTeamBookingsData = async (
         id: true,
         adultCount: true,
         childCount: true,
+        childAges: true,
         totalAmount: true,
         currency: true,
         status: true,
@@ -957,6 +966,9 @@ export const getTeamBookingsData = async (
         childCount:
           booking.childCount,
 
+        childAges:
+          booking.childAges,
+
         participantCount:
           booking.adultCount +
           booking.childCount,
@@ -1027,7 +1039,7 @@ const levelMembersSelect = {
       vendorProfile: { is: { verificationStatus: "APPROVED" as const } },
     },
   },
-  select: { user: { select: { vendorProfile: { select: { vendorType: true } } } } },
+  select: { user: { select: { vendorProfile: { select: { vendorType: true, trekRole: true } } } } },
 };
 
 /** Teams the user is an active member of, for the account switcher (team-accounts-checklist.md §3). */
@@ -1057,7 +1069,22 @@ export const findTeamLevelMemberTypes = async (teamId: string) => {
     select: levelMembersSelect.select,
   });
 
-  return members.map((member) => member.user.vendorProfile?.vendorType ?? null);
+  return members.flatMap((member) => vendorRoles(member.user.vendorProfile));
+};
+
+/** The same for several teams at once; a team without approved members has no entry. */
+export const findTeamsMemberRoles = async (teamIds: string[]) => {
+  const members = await prisma.teamMember.findMany({
+    where: { teamId: { in: teamIds }, ...levelMembersSelect.where },
+    select: { teamId: true, ...levelMembersSelect.select },
+  });
+  const roles = new Map<string, VendorType[]>();
+
+  for (const { teamId, user } of members) {
+    roles.set(teamId, [...(roles.get(teamId) ?? []), ...vendorRoles(user.vendorProfile)]);
+  }
+
+  return roles;
 };
 
 /** Ends a membership: LEFT when the member leaves, REMOVED when the owner removes them. */
@@ -1080,3 +1107,27 @@ export const transferTeamOwnership = async (fromMemberId: string, toMemberId: st
     });
   });
 };
+
+/** Who to write to about a team: its current owner. */
+export const findTeamOwnerContact = async (teamId: string) => {
+  const team = await prisma.team.findUnique({
+    where: { id: teamId },
+    select: {
+      name: true,
+      createdBy: { select: { email: true } },
+      members: { where: { role: "OWNER", status: "ACTIVE" }, select: { user: { select: { email: true } } }, take: 1 },
+    },
+  });
+
+  return team && { teamName: team.name, email: team.members[0]?.user.email ?? team.createdBy.email };
+};
+
+export async function membershipImpact(teamId: string, leavingUserId: string) {
+  const [members, packages] = await Promise.all([
+    prisma.teamMember.findMany({ where: { teamId, ...levelMembersSelect.where }, select: { userId: true, ...levelMembersSelect.select } }),
+    prisma.package.findMany({ where: { teamId, status: "PUBLISHED" }, select: { id: true, title: true, masterTrek: { select: { difficulty: true } } } }),
+  ]);
+  const before = teamMaxDifficulty(members.flatMap(m => vendorRoles(m.user.vendorProfile)));
+  const after = teamMaxDifficulty(members.filter(m => m.userId !== leavingUserId).flatMap(m => vendorRoles(m.user.vendorProfile)));
+  return packages.filter(pkg => before && reaches(before.maxDifficulty, pkg.masterTrek.difficulty) && (!after || !reaches(after.maxDifficulty, pkg.masterTrek.difficulty))).map(({ id, title }) => ({ id, title }));
+}

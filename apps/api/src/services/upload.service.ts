@@ -52,13 +52,14 @@ export const presignUploadService = async (
     key,
     input.mimeType,
     input.size,
+    input.purpose === "CERTIFICATE",
   );
 
   const media = await createMedia({
     id,
     ownerId: userId,
     key,
-    url: R2Service.publicUrl(key),
+    url: input.purpose === "CERTIFICATE" ? `private://${key}` : R2Service.publicUrl(key),
     purpose: input.purpose,
     mimeType: input.mimeType,
     size: input.size,
@@ -88,7 +89,7 @@ export const confirmUploadService = async (
     return media;
   }
 
-  const object = await R2Service.headObject(media.key);
+  const object = await R2Service.headObject(media.key, media.url.startsWith("private://"));
 
   if (!object) {
     throw new CustomError("File not uploaded yet", 400);
@@ -111,12 +112,13 @@ export const confirmUploadService = async (
   return markMediaUploaded(media.id);
 };
 
-export const getMediaService = (
+export const getMediaService = async (
   userId: string,
   role: UserRole,
   mediaId: string,
 ): Promise<MediaResponse> => {
-  return findAccessibleMedia(userId, role, mediaId, true);
+  const media = await findAccessibleMedia(userId, role, mediaId, true);
+  return media.url.startsWith("private://") ? { ...media, url: await R2Service.presignPrivateGet(media.key) } : media;
 };
 
 export const deleteMediaService = async (
@@ -126,6 +128,6 @@ export const deleteMediaService = async (
 ): Promise<void> => {
   const media = await findAccessibleMedia(userId, role, mediaId, true);
 
-  await R2Service.deleteObject(media.key);
+  await R2Service.deleteObject(media.key, media.url.startsWith("private://"));
   await deleteMediaById(media.id);
 };

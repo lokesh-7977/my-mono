@@ -76,6 +76,14 @@ enum PaymentStatus {
   REFUNDED
 }
 
+/// Progress of returning a captured payment; null when no refund is due.
+enum RefundStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
 enum PaymentType {
   FULL
   DEPOSIT
@@ -230,13 +238,20 @@ sentTeamInvitations TeamInvitation[] @relation("TeamInviter")
   media               Media[]
   reviews             Review[]
   enquiries          PackageEnquiry[]
+  // Account a vendor acts as, on every device: a team, or null for the personal one.
+  activeTeamId String?
+
+  trekRoleRequests   TrekRoleRequest[]
 }
 
 model VendorProfile {
   id     String @id @map("_id")
   userId String @unique
 
+  // The role approved at onboarding. An approved trek role upgrade is added in
+  // trekRole, so an experience-role vendor keeps both (trek-access-checklist.md §3).
   vendorType VendorType?
+  trekRole   VendorType?
 
   experienceYears Int?
   treksLed        Int?
@@ -267,6 +282,29 @@ model VendorProfile {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([verificationStatus])
+}
+
+/// A vendor asking for a (higher) trek role, with that role's certificates.
+/// Its status is the trek role's own; VendorProfile.verificationStatus stays
+/// the onboarding role's.
+model TrekRoleRequest {
+  id            String     @id @map("_id")
+  userId        String
+  requestedRole VendorType
+
+  status           VerificationStatus @default(PENDING)
+  rejectionReason  String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  certifications UserCertification[]
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }
 
 model Team {
@@ -427,11 +465,14 @@ model UserCertification {
   expiresAt           DateTime?
   verificationStatus  VerificationStatus @default(PENDING)
   verifiedAt          DateTime?
+  // Set when the document was sent with a trek role upgrade request.
+  trekRoleRequestId   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trekRoleRequest TrekRoleRequest? @relation(fields: [trekRoleRequestId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([userId, verificationStatus])
 }
@@ -742,7 +783,20 @@ model Activity {
   updatedAt DateTime @updatedAt
 }
 
+enum ParticipantPolicy {
+  ADULTS_ONLY
+  ADULTS_AND_CHILDREN
+  ALL_AGES
+}
+
 model Package {
+  participants ParticipantPolicy @default(ADULTS_ONLY)
+  minChildAge Int?
+  maxChildAge Int?
+  defaultAdultPricePaise Int? @db.Long
+  defaultChildPricePaise Int? @db.Long
+  // Staff-set sustainability score, 1 to 5; null = not rated (all-packages-listing-checklist.md §1).
+  ecoRating Int?
   id String @id @map("_id")
 
   locationId String?
@@ -881,6 +935,10 @@ model PackageSchedule {
   publishedAt        DateTime?
   cancelledAt        DateTime?
   cancellationReason String?
+  // Set while a team is under-qualified for this booked departure: if it has
+  // not recovered by then, the departure is cancelled and refunded
+  // (team-accounts-checklist.md §6).
+  recoveryDeadline   DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -901,12 +959,39 @@ model PackageSchedule {
 
   package  Package          @relation(fields: [packageId], references: [id], onDelete: Cascade)
   bookings PackageBooking[]
+  cancellationRequests DepartureCancellationRequest[]
 
   @@index([packageId, startDate])
   @@index([status, startDate])
 }
 
+/// A vendor asking staff to cancel a departure that has bookings; approval
+/// cancels it and refunds every trekker (my-activities-checklist.md §3).
+model DepartureCancellationRequest {
+  id                String @id @map("_id")
+  scheduleId        String
+  requestedByUserId String
+  reason            String
+
+  status           VerificationStatus @default(PENDING)
+  reviewNote       String?
+  reviewedByUserId String?
+  reviewedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  schedule PackageSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([scheduleId, status])
+}
+
 model PackageBooking {
+  // One age per child, when the client collects them.
+  childAges Int[]
+  guardianConfirmed Boolean @default(false)
+  guardianConfirmedAt DateTime?
   id         String @id @map("_id")
   userId     String
   scheduleId String
@@ -939,6 +1024,8 @@ model PackageBooking {
   bookedAt           DateTime  @default(now())
   cancelledAt        DateTime?
   cancellationReason String?
+  // Set when the trekker still has to be told their departure was cancelled.
+  cancelNoticeDueAt  DateTime?
   review             Review?
 
   createdAt DateTime @default(now())
@@ -952,6 +1039,7 @@ model PackageBooking {
   @@index([userId])
   @@index([scheduleId])
   @@index([status, bookedAt])
+  @@index([cancelNoticeDueAt])
 }
 
 model Payment {
@@ -972,6 +1060,9 @@ model Payment {
   failedAt     DateTime?
   refundedAt   DateTime?
   refundAmountPaise Int? @db.Long
+  refundStatus      RefundStatus?
+  refundAttemptedAt DateTime?
+  gatewayRefundId   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -981,6 +1072,7 @@ model Payment {
   @@index([bookingId])
   // Also unique when set: a partial index created by db:post-push.
   @@index([gatewayOrderId])
+  @@index([refundStatus])
 }
 
 model Media {

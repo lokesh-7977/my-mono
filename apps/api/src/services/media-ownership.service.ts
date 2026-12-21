@@ -24,7 +24,7 @@ export const assertOwnUploads = async (
 
   // Loaded lazily so modules that import this one don't need env to load.
   const { default: config } = await import("../config/index.js");
-  const foreign = toCheck.filter((url) => !url.startsWith(`${config.R2_PUBLIC_URL}/`));
+  const foreign = toCheck.filter((url) => !url.startsWith(`${config.R2_PUBLIC_URL}/`) && !(purpose === "CERTIFICATE" && url.startsWith("private://")));
 
   if (foreign.length > 0) {
     throw new CustomError("Images must be uploaded through /api/upload", 400);

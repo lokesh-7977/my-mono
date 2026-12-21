@@ -143,7 +143,7 @@ describe("getMediaService / deleteMediaService", () => {
 
     await deleteMediaService("admin", "ADMIN", mediaId);
 
-    expect(R2.deleteObject).toHaveBeenCalledWith(key);
+    expect(R2.deleteObject).toHaveBeenCalledWith(key, false);
     expect(store.has(mediaId)).toBe(false);
   });
 });

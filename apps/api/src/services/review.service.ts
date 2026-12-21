@@ -54,7 +54,8 @@ export const createReviewService = async (
     "REVIEW_IMAGE",
   ) ?? [];
 
-  return createReview({
+  try {
+    return await createReview({
     userId,
     packageId,
     bookingId: booking.id,
@@ -69,7 +70,13 @@ export const createReviewService = async (
     title: input.title,
     comment: input.comment,
     imageUrls,
-  });
+    });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      throw new CustomError("Review already submitted for this booking", 409);
+    }
+    throw error;
+  }
 };
 
 

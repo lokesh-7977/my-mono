@@ -70,6 +70,7 @@ const vendorProfileSelect = {
   id: true,
   userId: true,
   vendorType: true,
+  trekRole: true,
   experienceYears: true,
   companyName: true,
   website: true,

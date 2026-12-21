@@ -2,6 +2,7 @@ import z from "zod";
 
 
 export const CreateBookingSchema = z.object({
+  guardianConfirmed: z.boolean().optional(),
   scheduleId: z
     .string()
     .min(1, "Schedule ID is required")
@@ -23,6 +24,15 @@ export const CreateBookingSchema = z.object({
     .min(0)
     .openapi({
       example: 1,
+    }),
+
+  childAges: z
+    .array(z.number().int().min(0).max(18))
+    .max(100)
+    .optional()
+    .openapi({
+      description: "Optional: the age of each child on the day of the trek. Checked against the package's child ages when sent.",
+      example: [8],
     }),
 });
 

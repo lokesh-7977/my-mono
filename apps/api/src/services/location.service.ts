@@ -163,6 +163,7 @@ type LocationNode = {
  */
 export const resolveLocationAncestors = async (
   locationId: string | null | undefined,
+  loaded?: LocationNode,
 ): Promise<LocationAncestor[]> => {
   const chain: LocationAncestor[] = [];
   const seen = new Set<string>();
@@ -172,7 +173,7 @@ export const resolveLocationAncestors = async (
   // (location-lookup-checklist.md §5). Falls back to the walk below when the
   // row is not backfilled or an ancestor is missing.
   if (nextId) {
-    const self = (await findLocationByIdRepo(nextId)) as (LocationNode & { ancestorIds?: string[]; depth?: number | null }) | null;
+    const self = (loaded ?? await findLocationByIdRepo(nextId)) as (LocationNode & { ancestorIds?: string[]; depth?: number | null }) | null;
 
     if (!self) {
       return [];
@@ -450,7 +451,7 @@ export const getLocationContextService = async (
     return { locationAncestors: [], nearbyLocations: [] };
   }
 
-  const locationAncestors = await resolveLocationAncestors(location.id);
+  const locationAncestors = await resolveLocationAncestors(location.id, location);
   const nearbyLocations = await findNearbyLocations(
     location,
     NEARBY_LIMIT,

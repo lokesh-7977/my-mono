@@ -1,7 +1,12 @@
+import { findSchedulesWithTrek } from "./booking-stats.repository.js";
+import { findTeamLevelMemberTypes } from "./team.repository.js";
+import { teamMaxDifficulty, reaches, DIFFICULTY_ORDER } from "../utils/vendor-capability.js";
+import { normalizeSchedule } from "../utils/schedule-input.js";
+import { CustomError } from "../utils/custom-error.js";
 import { ScheduleStatus } from "@mono/database";
 import { tableWindow, textMatch, type TableQuery } from "../utils/table-page.js";
 import type { ItineraryType, MasterTrek, ScheduleType } from "@mono/database";
-import { durationDaysFor } from "../utils/itinerary-type.js";
+import { itineraryDuration } from "../utils/itinerary-type.js";
 import { uuidv7 } from "uuidv7";
 import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageScheduleInput, GetMyActivitiesQuery, SearchPackagesQuery, UpdatePackageBasicsInput, UpdatePackageInclusionsInput, UpdatePackageItineraryDayInput, UpdatePackageScheduleInput } from "../types/package.js";
 import { toPaise } from "../utils/money.js";
@@ -22,10 +27,12 @@ export const createPackage = async (
       masterTrekId: data.masterTrekId,
 
       title: masterTrek.name,
-      description: masterTrek.description,
+      description: null,
       locationId: masterTrek.locationId,
       difficulty: masterTrek.difficulty,
       durationDays: masterTrek.durationDays,
+      // Single-day treks show hours, on the cards and in the duration tag.
+      durationHours: masterTrek.durationHours,
       distanceKm: masterTrek.distanceKm,
     },
 
@@ -67,6 +74,7 @@ export const getVendorPackageCreationProfile = async (
       vendorProfile: {
         select: {
           vendorType: true,
+          trekRole: true,
           verificationStatus: true,
         },
       },
@@ -112,6 +120,7 @@ export const getVendorActiveTeamsForPackageCreation = async (
                   vendorProfile: {
                     select: {
                       vendorType: true,
+                      trekRole: true,
                     },
                   },
                 },
@@ -267,7 +276,7 @@ export const createPackageItinerary = async (
       data: {
         ...(routeId && { route: { connect: { id: routeId } } }),
         itineraryType,
-        durationDays: durationDaysFor(itineraryType, days.length),
+        ...itineraryDuration(itineraryType, days.length),
         ...stats,
       },
     });
@@ -545,6 +554,10 @@ export const updatePackageInclusions = async (
     },
 
     data: {
+      participants: data.participants,
+      minChildAge: data.minChildAge, maxChildAge: data.maxChildAge,
+      defaultAdultPricePaise: data.defaultAdultPrice === undefined ? undefined : toPaise(data.defaultAdultPrice),
+      defaultChildPricePaise: data.defaultChildPrice === undefined ? undefined : toPaise(data.defaultChildPrice),
       ...(data.highlights !== undefined && {
         highlights: data.highlights,
       }),
@@ -585,6 +598,8 @@ export const updatePackageInclusions = async (
       fitnessAndExperienceRequirement: true,
 
       defaultPricePaise: true,
+      defaultAdultPricePaise: true, defaultChildPricePaise: true,
+      participants: true, minChildAge: true, maxChildAge: true,
       defaultGroupSize: true,
 
       updatedAt: true,
@@ -640,7 +655,7 @@ export const findPackageSchedules = async (
   query: TableQuery,
 ) => {
   const status = Object.values(ScheduleStatus).find((value) => value === query.search?.toUpperCase());
-  return prisma.packageSchedule.findMany({
+  const schedules = await prisma.packageSchedule.findMany({
     where: {
       packageId,
       ...(query.search && { OR: [{ id: textMatch(query.search) }, ...(status ? [{ status }] : [])] }),
@@ -649,6 +664,37 @@ export const findPackageSchedules = async (
     ...tableWindow(query),
     orderBy: [{ startDate: "asc" }, { id: "asc" }],
   });
+  return withDepartureFigures(schedules);
+};
+
+/** Adds what the departure calendar shows: unpaid bookings, revenue and the latest cancellation request. */
+export const withDepartureFigures = async <T extends { id: string }>(schedules: T[]) => {
+  const scheduleId = { in: schedules.map(row => row.id) };
+  const [bookings, requests] = await Promise.all([
+    prisma.packageBooking.findMany({
+      where: { scheduleId, status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] } },
+      select: { scheduleId: true, status: true, payments: { where: { status: "SUCCESS" }, select: { amountPaise: true } } },
+    }),
+    prisma.departureCancellationRequest.findMany({
+      where: { scheduleId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, scheduleId: true, status: true, reason: true, reviewNote: true, createdAt: true },
+    }),
+  ]);
+  const latestRequest = new Map(requests.map(({ scheduleId: id, ...request }) => [id, request]));
+  const figures = new Map<string, { pending: number; paise: number }>();
+  for (const booking of bookings) {
+    const totals = figures.get(booking.scheduleId) ?? { pending: 0, paise: 0 };
+    if (booking.status === "PENDING") totals.pending++;
+    for (const payment of booking.payments) totals.paise += payment.amountPaise;
+    figures.set(booking.scheduleId, totals);
+  }
+  return schedules.map(row => ({
+    ...row,
+    unpaidBookings: figures.get(row.id)?.pending ?? 0,
+    revenue: (figures.get(row.id)?.paise ?? 0) / 100,
+    cancellationRequest: latestRequest.get(row.id) ?? null,
+  }));
 };
 
 export const findPackageScheduleById = async (
@@ -661,89 +707,24 @@ export const findPackageScheduleById = async (
   });
 };
 
-export const updatePackageSchedule = async (
-  scheduleId: string,
-  input: UpdatePackageScheduleInput,
-) => {
-  const paymentPolicyData =
-    input.allowPartialPayment === false
-      ? {
-          allowPartialPayment: false,
-          depositType: null,
-          depositValue: null,
-          balanceDueDaysBeforeStart: null,
-        }
-      : {
-          ...(input.allowPartialPayment !== undefined && {
-            allowPartialPayment: input.allowPartialPayment,
-          }),
-          ...(input.depositType !== undefined && {
-            depositType: input.depositType,
-          }),
-          ...(input.depositValue !== undefined && {
-            depositValue: input.depositValue,
-          }),
-          ...(input.balanceDueDaysBeforeStart !== undefined && {
-            balanceDueDaysBeforeStart:
-              input.balanceDueDaysBeforeStart,
-          }),
-        };
-
-  return prisma.packageSchedule.update({
-    where: {
-      id: scheduleId,
-    },
-
-    data: {
-      ...paymentPolicyData,
-
-      ...(input.startDate !== undefined && {
-        startDate: input.startDate,
-      }),
-
-      ...(input.endDate !== undefined && {
-        endDate: input.endDate,
-      }),
-
-      ...(input.bookingStartDate !== undefined && {
-        bookingStartDate: input.bookingStartDate,
-      }),
-
-      ...(input.bookingEndDate !== undefined && {
-        bookingEndDate: input.bookingEndDate,
-      }),
-
-     ...(input.price !== undefined && {
-  pricePaise: toPaise(input.price),
-}),
-
-...(input.adultPrice !== undefined && {
-  adultPricePaise: toPaise(input.adultPrice),
-}),
-
-...(input.childPrice !== undefined && {
-  childPricePaise: toPaise(input.childPrice),
-}),
-
-      ...(input.currency !== undefined && {
-        currency: input.currency,
-      }),
-
-      ...(input.minParticipants !== undefined && {
-        minParticipants: input.minParticipants,
-      }),
-
-      ...(input.maxParticipants !== undefined && {
-        maxParticipants: input.maxParticipants,
-      }),
-
-      ...(input.cancellationPolicy !== undefined && {
-        cancellationPolicy: input.cancellationPolicy,
-      }),
-    },
+export const updatePackageSchedule = async (scheduleId: string, input: UpdatePackageScheduleInput) => {
+  return prisma.$transaction(async tx => {
+    const old = await tx.packageSchedule.findUnique({ where: { id: scheduleId } });
+    if (!old) throw new CustomError("Schedule not found", 404);
+    let data;
+    try { data = normalizeSchedule(input, old); }
+    catch (error) { throw new CustomError((error as Error).message, 400); }
+    // Lock the parent too, so calendar creates cannot race a moved departure.
+    await tx.package.update({ where: { id: old.packageId }, data: { updatedAt: new Date() } });
+    const day = new Date(data.startDate); day.setUTCHours(0, 0, 0, 0);
+    const next = new Date(day.getTime() + 86400000);
+    if (await tx.packageSchedule.count({ where: { packageId: old.packageId, id: { not: scheduleId }, status: { not: "CANCELLED" }, startDate: { gte: day, lt: next } } })) throw new CustomError("A live departure already exists on this day", 409);
+    const delta = data.maxParticipants - old.maxParticipants;
+    const claim = await tx.packageSchedule.updateMany({ where: { id: scheduleId, updatedAt: old.updatedAt, status: { notIn: ["CANCELLED", "COMPLETED"] }, startDate: { gt: new Date() }, availableSeats: { gte: Math.max(0, -delta) } }, data: { ...data, availableSeats: { increment: delta } } });
+    if (claim.count !== 1) throw new CustomError("Departure was booked or changed; reload and retry", 409);
+    return (await tx.packageSchedule.findUniqueOrThrow({ where: { id: scheduleId } }));
   });
 };
-
 
 export const updatePackageScheduleType = async (
   packageId: string,
@@ -771,7 +752,12 @@ export const cancelPackageSchedule = async (
   scheduleId: string,
   cancellationReason: string,
 ) => {
-  return prisma.packageSchedule.update({
+  return prisma.$transaction(async tx => {
+    const blocked = await tx.packageBooking.count({ where: { scheduleId: { in: [scheduleId] }, status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] } } });
+    if (blocked) throw new CustomError("Departures with bookings require staff cancellation and refunds", 409);
+    const schedules = await tx.packageSchedule.findMany({ where: { id: { in: [scheduleId] } } });
+    if (schedules.some(s => s.startDate <= new Date() || ["CANCELLED", "COMPLETED"].includes(s.status))) throw new CustomError("Started, completed or cancelled departures cannot be cancelled", 409);
+    return tx.packageSchedule.update({
     where: {
       id: scheduleId,
     },
@@ -790,6 +776,7 @@ export const cancelPackageSchedule = async (
       cancellationReason: true,
       updatedAt: true,
     },
+  });
   });
 };
 
@@ -812,7 +799,12 @@ export const bulkCancelPackageSchedules = async (
   scheduleIds: string[],
   cancellationReason: string,
 ) => {
-  return prisma.packageSchedule.updateMany({
+  return prisma.$transaction(async tx => {
+    const blocked = await tx.packageBooking.count({ where: { scheduleId: { in: scheduleIds }, status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] } } });
+    if (blocked) throw new CustomError("Departures with bookings require staff cancellation and refunds", 409);
+    const schedules = await tx.packageSchedule.findMany({ where: { id: { in: scheduleIds } } });
+    if (schedules.some(s => s.startDate <= new Date() || ["CANCELLED", "COMPLETED"].includes(s.status))) throw new CustomError("Started, completed or cancelled departures cannot be cancelled", 409);
+    return tx.packageSchedule.updateMany({
     where: {
       packageId,
       id: {
@@ -825,6 +817,7 @@ export const bulkCancelPackageSchedules = async (
       cancelledAt: new Date(),
       cancellationReason,
     },
+  });
   });
 };
 
@@ -888,6 +881,10 @@ export const publishPackage = async (
 };
 
 
+export const updatePackageEcoRating = async (packageId: string, ecoRating: number | null) => {
+  return prisma.package.update({ where: { id: packageId }, data: { ecoRating }, select: { id: true, ecoRating: true } });
+};
+
 export const deactivatePackage = async (
   packageId: string,
 ) => {
@@ -916,21 +913,25 @@ export const findVendorPackages = async (
 
   // Account scope (team-accounts-checklist.md §2): a team's packages, or the
   // caller's personal ones (teamId null or unset).
+  const now = new Date();
+  const level = query.teamId ? teamMaxDifficulty(await findTeamLevelMemberTypes(query.teamId)) : null;
+  const active = {
+    status: "PUBLISHED" as const,
+    ...(query.teamId && { masterTrek: { difficulty: { in: DIFFICULTY_ORDER.filter(d => level && reaches(level.maxDifficulty, d)) } } }),
+    schedules: { some: { status: "OPEN" as const, startDate: { gt: now }, availableSeats: { gt: 0 }, AND: [
+      { OR: [{ bookingStartDate: null }, { bookingStartDate: { isSet: false } }, { bookingStartDate: { lte: now } }] },
+      { OR: [{ bookingEndDate: null }, { bookingEndDate: { isSet: false } }, { bookingEndDate: { gte: now } }] },
+    ] } },
+  };
   const where = {
-    ...(query.teamId
-      ? { teamId: query.teamId }
-      : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] }),
-
-    ...(query.status && {
-      status: query.status,
-    }),
-
-    ...(query.search && {
-      title: {
-        contains: query.search,
-        mode: "insensitive" as const,
-      },
-    }),
+    AND: [
+      query.teamId ? { teamId: query.teamId } : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] },
+      ...(query.status ? [{ status: query.status }] : []),
+      ...(query.difficulty ? [{ difficulty: query.difficulty }] : []),
+      ...(query.minDays || query.maxDays ? [{ durationDays: { ...(query.minDays && { gte: query.minDays }), ...(query.maxDays && { lte: query.maxDays }) } }] : []),
+      ...(query.search ? [{ OR: [{ title: textMatch(query.search) }, { location: { name: textMatch(query.search) } }] }] : []),
+      ...(query.state === "ACTIVE" ? [active] : query.state === "DRAFT" ? [{ status: "DRAFT" as const }] : query.state === "CLOSED" ? [{ status: "CANCELLED" as const }] : query.state === "INACTIVE" ? [{ status: { in: ["PUBLISHED" as const, "INACTIVE" as const] }, NOT: active }] : []),
+    ],
   };
 
   const [packages, total] = await Promise.all([
@@ -940,6 +941,12 @@ export const findVendorPackages = async (
       select: {
         id: true,
         title: true,
+        teamId: true,
+        galleryImages: true,
+        location: { select: { id: true, name: true } },
+        distanceKm: true,
+        difficulty: true,
+        masterTrek: { select: { coverImageUrl: true, maxAltitude: true, difficulty: true } },
         status: true,
         durationDays: true,
         durationHours: true,
@@ -964,6 +971,9 @@ export const findVendorPackages = async (
             startDate: true,
             endDate: true,
             availableSeats: true,
+            maxParticipants: true,
+            bookingStartDate: true,
+            bookingEndDate: true,
           },
         },
       },
@@ -1018,7 +1028,8 @@ export const searchPublicPackages = async (
                 ...(minPrice !== undefined
                   ? [
                       { adultPricePaise: { gte: toPaise(minPrice) } },
-                      { childPricePaise: { gte: toPaise(minPrice) } },
+                      // A free child does not count as the price (utils/starting-price.ts).
+                      { OR: [{ childPricePaise: { gte: toPaise(minPrice) } }, { childPricePaise: 0 }] },
                     ]
                   : []),
                 ...(maxPrice !== undefined
@@ -1026,7 +1037,7 @@ export const searchPublicPackages = async (
                       {
                         OR: [
                           { adultPricePaise: { lte: toPaise(maxPrice) } },
-                          { childPricePaise: { lte: toPaise(maxPrice) } },
+                          { childPricePaise: { gt: 0, lte: toPaise(maxPrice) } },
                         ],
                       },
                     ]
@@ -1113,6 +1124,8 @@ export const searchPublicPackages = async (
         durationDays: true,
         durationHours: true,
         itineraryType: true,
+        teamId: true,
+        masterTrek: { select: { difficulty: true } },
 
         location: {
           select: {
@@ -1171,26 +1184,46 @@ export const searchPublicPackages = async (
   };
 };
 
-const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
+const openDepartureWhere = (now: Date) => ({
+  status: "OPEN" as const, availableSeats: { gt: 0 }, startDate: { gt: now },
+  // Staff are deciding whether to cancel it, so it takes no bookings.
+  cancellationRequests: { none: { status: "PENDING" as const } },
+  OR: [{ bookingEndDate: null }, { bookingEndDate: { isSet: false } }, { bookingEndDate: { gte: now } }],
+});
+const publicDepartureFields = {
+          id: true,
 
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
+          startDate: true,
+          endDate: true,
 
-  return null;
+          bookingStartDate: true,
+          bookingEndDate: true,
+
+          price: true,
+          adultPrice: true,
+          childPrice: true,
+          currency: true,
+
+
+          minParticipants: true,
+          maxParticipants: true,
+          availableSeats: true,
+
+          cancellationPolicy: true,
+        } as const;
+
+export const publicDeparturePage = async (packageId: string, from: string | undefined, months: number) => {
+  const now = new Date();
+  const start = from ? new Date(from + "T00:00:00Z") : now;
+  const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1));
+  const pkg = await prisma.package.findFirst({ where: { id: packageId, status: "PUBLISHED", visibility: "PUBLIC" }, select: { id: true } });
+  if (!pkg) return null;
+  const where = { ...openDepartureWhere(now), packageId, package: { status: "PUBLISHED" as const, visibility: "PUBLIC" as const } };
+  const [schedules, next] = await Promise.all([
+    prisma.packageSchedule.findMany({ where: { ...where, startDate: { gt: now, gte: start, lt: end } }, select: publicDepartureFields, orderBy: [{ startDate: "asc" }, { id: "asc" }] }),
+    prisma.packageSchedule.findFirst({ where: { ...where, startDate: { gt: now, gte: end } }, select: { startDate: true }, orderBy: { startDate: "asc" } }),
+  ]);
+  return { schedules, nextFrom: next ? next.startDate.toISOString().slice(0, 7) + "-01" : null };
 };
 
 export const findPublicPackageDetail = async (
@@ -1207,6 +1240,7 @@ export const findPublicPackageDetail = async (
 
     select: {
       id: true,
+      teamId: true, participants: true, minChildAge: true, maxChildAge: true, ecoRating: true,
       highlights: true,
       publishedAt: true,
       route: { select: { name: true } },
@@ -1278,43 +1312,9 @@ export const findPublicPackageDetail = async (
       },
 
       schedules: {
-        where: {
-          status: "OPEN",
-
-          startDate: {
-            gt: now,
-          },
-
-          availableSeats: {
-            gt: 0,
-          },
-        },
-
-        orderBy: {
-          startDate: "asc",
-        },
-
-        select: {
-          id: true,
-
-          startDate: true,
-          endDate: true,
-
-          bookingStartDate: true,
-          bookingEndDate: true,
-
-          price: true,
-          adultPrice: true,
-          childPrice: true,
-          currency: true,
-          
-
-          minParticipants: true,
-          maxParticipants: true,
-          availableSeats: true,
-
-          cancellationPolicy: true,
-        },
+        where: openDepartureWhere(now),
+        orderBy: [{ startDate: "asc" }, { id: "asc" }],
+        select: publicDepartureFields,
       },
 
       masterTrek: {
@@ -1332,6 +1332,7 @@ export const findPublicPackageDetail = async (
 
           bestSeason: true,
           beginnerFriendly: true,
+          difficulty: true,
 
           maxAltitude: true,
 
@@ -1375,6 +1376,8 @@ export const findPublicPackagesByLocationIds = async (
         durationDays: true,
         durationHours: true,
         itineraryType: true,
+        teamId: true,
+        masterTrek: { select: { difficulty: true } },
 
         location: {
           select: {
@@ -1476,12 +1479,42 @@ export const findLocationAndDescendantIds = async (
 };
 
 
+type EarliestDeparture = { packageId: string; startDate: Date };
+
+/** "Popular": most confirmed bookings on departures in the next 60 days, then soonest. */
+const POPULAR_DEPARTURE_DAYS = 60;
+
+const byPopularity = async (departures: EarliestDeparture[], now: Date) => {
+  const until = new Date(now.getTime() + POPULAR_DEPARTURE_DAYS * 24 * 60 * 60 * 1000);
+  const counts = await prisma.packageBooking.groupBy({
+    by: ["scheduleId"],
+    where: { status: "CONFIRMED", schedule: { startDate: { gte: now, lte: until } } },
+    _count: { _all: true },
+  });
+  const packageOf = new Map(
+    (await findSchedulesWithTrek(counts.map(({ scheduleId }) => scheduleId))).map(({ id, packageId }) => [id, packageId]),
+  );
+  const bookings = new Map<string, number>();
+  for (const { scheduleId, _count } of counts) {
+    const packageId = packageOf.get(scheduleId);
+    if (packageId) bookings.set(packageId, (bookings.get(packageId) ?? 0) + _count._all);
+  }
+
+  return [...departures].sort((a, b) =>
+    (bookings.get(b.packageId) ?? 0) - (bookings.get(a.packageId) ?? 0) ||
+    a.startDate.getTime() - b.startDate.getTime() ||
+    a.packageId.localeCompare(b.packageId));
+};
+
 export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => {
   const nameFilter = { contains: query.search, mode: "insensitive" as const };
+  const now = new Date();
+  const popular = query.sort === "popular";
   const where = {
     status: "OPEN" as const,
-    startDate: { gte: new Date() },
+    startDate: { gte: now },
     availableSeats: { gt: 0 },
+    cancellationRequests: { none: { status: "PENDING" as const } },
     package: {
       status: "PUBLISHED" as const,
       visibility: "PUBLIC" as const,
@@ -1501,19 +1534,28 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
     by: ["packageId"],
     where,
     _min: { startDate: true },
-    ...(query.cursor && { having: { OR: [
+    // Popularity ranks every package, so it can only be paged after ranking.
+    ...(query.cursor && !popular && { having: { OR: [
       { startDate: { _min: { gt: cursorDate } } },
       { startDate: { _min: { equals: cursorDate } }, packageId: { gt: query.cursor.id } },
     ] } }),
     orderBy: [{ _min: { startDate: "asc" } }, { packageId: "asc" }],
-    take: query.limit + 1,
+    ...(!popular && { take: query.limit + 1 }),
   });
-  if (!groups.length) return [];
 
-  return prisma.packageSchedule.findMany({
-    where: { ...where, OR: groups.map((group) => ({
-      packageId: group.packageId, startDate: group._min!.startDate!,
-    })) },
+  let departures: EarliestDeparture[] = groups.map((group) => ({
+    packageId: group.packageId, startDate: group._min!.startDate!,
+  }));
+  if (popular && departures.length) {
+    departures = await byPopularity(departures, now);
+    const last = query.cursor ? departures.findIndex(({ packageId }) => packageId === query.cursor!.id) : -1;
+    if (query.cursor && last === -1) return [];
+    departures = departures.slice(last + 1, last + 2 + query.limit);
+  }
+  if (!departures.length) return [];
+
+  const schedules = await prisma.packageSchedule.findMany({
+    where: { ...where, OR: departures },
     distinct: ["packageId"],
     orderBy: [{ startDate: "asc" }, { packageId: "asc" }, { id: "asc" }],
     select: {
@@ -1537,6 +1579,7 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
           durationHours: true,
           itineraryType: true,
           distanceKm: true,
+          teamId: true,
           reviews: { select: { rating: true } },
 
           location: {
@@ -1563,12 +1606,16 @@ export const findUpcomingDepartures = async (query: UpcomingDeparturesQuery) => 
               slug: true,
               distanceKm: true,
               maxAltitude: true,
+              difficulty: true,
             },
           },
         },
       },
     },
   });
+  const rank = new Map(departures.map(({ packageId }, index) => [packageId, index]));
+
+  return schedules.sort((a, b) => rank.get(a.package.id)! - rank.get(b.package.id)!);
 };
 
 
@@ -1774,7 +1821,7 @@ export const syncPackageDurationDays = async (packageId: string, itineraryType: 
 
   return prisma.package.update({
     where: { id: packageId },
-    data: { durationDays: durationDaysFor(itineraryType, days) },
+    data: itineraryDuration(itineraryType, days),
     select: { id: true, durationDays: true },
   });
 };
@@ -1830,6 +1877,8 @@ export const findPackageForOwner = async (packageId: string) => {
       packingList: true,
       fitnessAndExperienceRequirement: true,
       defaultPricePaise: true,
+      defaultAdultPricePaise: true, defaultChildPricePaise: true,
+      participants: true, minChildAge: true, maxChildAge: true,
       defaultGroupSize: true,
       publishedAt: true,
       createdAt: true,

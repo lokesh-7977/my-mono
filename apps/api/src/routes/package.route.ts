@@ -1,3 +1,8 @@
+import { publicDeparturePage } from "../repositories/package.repository.js";
+import { registerPackageBulkRoutes } from "./package-bulk.route.js";
+import type { Context } from "hono";
+import { requestDepartureCancellationService } from "../services/departure-cancellation.service.js";
+import { runAction } from "../utils/run-action.js";
 import { TableQuerySchema } from "../utils/table-page.js";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
@@ -6,7 +11,7 @@ import {
   requireRole,
 } from "../middlewares/auth.middleware.js";
 import { createPackageEnquiryController, listTrekPackagesController, addPackageItineraryDayController, bulkCancelPackageSchedulesController, cancelPackageScheduleController, completePackageScheduleController, createPackage, createPackageItineraryController, createPackageScheduleController, deactivatePackageController, deletePackageItineraryDayController, getMyActivitiesController, getPackageCreationContextsController, getPackageForOwnerController, getPackageItinerary, getPackageRoutes, getPackagesByLocationController, getPackageSchedulesController, getPublicPackageDetailController, getUpcomingDeparturesController, openPackageScheduleController, publishPackageController, searchPublicPackagesController, updatePackageBasics, updatePackageInclusionsController, updatePackageItineraryDayController, updatePackageScheduleController, updatePackageScheduleTypeController } from "../controllers/package.controller.js";
-import { TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
+import { PublicPackageDetailQuerySchema, TrekPackagesParamSchema, TrekPackagesQuerySchema, BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CompletePackageScheduleParamsSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, CreatePackageSchema, DeletePackageItineraryDayParamsSchema, GetMyActivitiesQuerySchema, GetPackageRoutesParamsSchema, LocationIdParamSchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, PublicPackageDetailParamSchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 
 
 import { optionalAuthMiddleware } from "../middlewares/auth.middleware.js";
@@ -17,6 +22,7 @@ import { setVendorPackageTagsController } from "../controllers/tag.controller.js
 import { SetPackageTagsSchema } from "../validators/tag.validator.js";
 
 export const PackageRoutes = new OpenAPIHono();
+registerPackageBulkRoutes(PackageRoutes);
 
 const ErrorSchema = z
   .object({
@@ -32,6 +38,31 @@ const SuccessSchema = z
     data: z.any().optional(),
   })
   .openapi("PackageSuccessResponse");
+
+PackageRoutes.openapi(createRoute({
+  method: "post",
+  path: "/{id}/schedules/{scheduleId}/cancellation-request",
+  tags: ["Package"],
+  summary: "Ask staff to cancel a departure that has bookings",
+  description: "While staff decide, the departure takes no bookings or payments. Approval cancels it, refunds every payment in full and emails the trekkers. A departure without bookings is cancelled directly (PATCH .../cancel).",
+  security: [{ bearerAuth: [] }],
+  middleware: [authMiddleware, requireRole("VENDOR", "ADMIN")],
+  request: {
+    params: z.object({ id: z.string().min(1), scheduleId: z.string().min(1) }),
+    body: { required: true, content: { "application/json": { schema: CancelPackageScheduleSchema } } },
+  },
+  responses: {
+    201: { content: { "application/json": { schema: SuccessSchema } }, description: "Request sent" },
+    ...Object.fromEntries(Object.entries({
+      400: "Invalid reason", 401: "Unauthorized", 403: "Not an editor of this package", 404: "Departure not found",
+      409: "Started, finished or cancelled, without bookings, or already under review",
+    }).map(([status, description]) => [status, { content: { "application/json": { schema: ErrorSchema } }, description }])),
+  },
+}), ((c: Context) => runAction(c, "Failed to request the cancellation", async () => ({
+  message: "Cancellation requested",
+  data: await requestDepartureCancellationService(c.get("userId"), c.req.param("id")!, c.req.param("scheduleId")!, c.req.valid("json" as never)),
+  status: 201,
+}))) as any);
 
 PackageRoutes.openapi(createRoute({
   method: "get",
@@ -72,7 +103,7 @@ PackageRoutes.openapi(
 
     summary: "Create package draft",
     description:
-      "Creates a draft on a master trek, copying its title, description, location, difficulty, duration and distance. Trek roles only, up to their level (Local Trail Guide Easy, Trek Leader Moderate, Mountaineer Pro); with teamId, up to the team's best trek-role member. Experience roles get 403. ADMIN may create on any trek (owned by the admin). Editable afterwards by the creator, every active member of the team, or ADMIN.",
+      "Creates a draft on a master trek, copying its title, location, difficulty, duration and distance. Trek roles only, up to their level (Local Trail Guide Easy, Trek Leader Moderate, Mountaineer Pro); with teamId, up to the team's best trek-role member. Experience roles get 403. ADMIN may create on any trek (owned by the admin). Editable afterwards by the creator, every active member of the team, or ADMIN.",
 
     security: [
       {
@@ -2150,9 +2181,11 @@ PackageRoutes.openapi(
     middleware: [optionalAuthMiddleware],
     tags: ["Package"],
     summary: "Get public package detail",
+    description: "startingPrice covers every open departure. Pass months to receive only the first months of schedules; nextFrom is then the from of GET /public/{id}/departures.",
 
     request: {
       params: PublicPackageDetailParamSchema,
+      query: PublicPackageDetailQuerySchema,
     },
 
     responses: {
@@ -2439,3 +2472,14 @@ PackageRoutes.openapi(
   }),
   getPackageForOwnerController as any,
 );
+
+PackageRoutes.openapi(createRoute({
+  method: "get", path: "/public/{id}/departures", tags: ["Package"],
+  summary: "List available departures by UTC calendar month",
+  request: { params: z.object({ id: z.string().min(1) }), query: z.object({ from: z.iso.date().optional(), months: z.coerce.number().int().min(1).max(12).default(6) }) },
+  responses: { 200: { description: "Available schedules and nextFrom", content: { "application/json": { schema: SuccessSchema } } }, 404: { description: "Package not found" } },
+}), async c => {
+  const { from, months } = c.req.valid("query");
+  const data = await publicDeparturePage(c.req.valid("param").id, from, months);
+  return data ? c.json({ success: true, data }, 200) : c.json({ success: false, message: "Package not found" }, 404);
+});

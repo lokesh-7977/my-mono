@@ -67,7 +67,7 @@ export const UpdatePackageBasicsSchema = z.object({
     }),
 
   // No difficulty: a package always has its master trek's difficulty
-  // (package-create-checklist.md Â§2). A difficulty sent here is ignored.
+  // (package-create-checklist.md §2). A difficulty sent here is ignored.
 
   durationDays: z
     .coerce
@@ -163,7 +163,7 @@ export const PackageItineraryDaySchema = z.object({
       example: "Trek through dense pine forest to Juda Ka Talab.",
     }),
 
-  // Start, end and duration are optional (package-create-checklist.md Â§6).
+  // Start, end and duration are optional (package-create-checklist.md §6).
   startLocation: z
     .string()
     .trim()
@@ -356,6 +356,11 @@ export const AddPackageItineraryDaySchema =
 
 
    export const UpdatePackageInclusionsSchema = z.object({
+  participants: z.enum(["ADULTS_ONLY", "ADULTS_AND_CHILDREN", "ALL_AGES"]).optional(),
+  minChildAge: z.number().int().min(1).max(18).nullable().optional(),
+  maxChildAge: z.number().int().min(1).max(18).nullable().optional(),
+  defaultAdultPrice: RupeeAmountSchema.nullable().optional(),
+  defaultChildPrice: z.number().nonnegative().refine(isWholePaise).nullable().optional(),
   highlights: z
     .array(z.string().trim().min(1, "Highlight cannot be empty").max(160, "Each highlight must be at most 160 characters"))
     .max(6, "At most 6 highlights")
@@ -403,7 +408,7 @@ export const AddPackageItineraryDaySchema =
       "Participants must be able to jog 5 km in 30 minutes. Previous high-altitude experience is recommended but not mandatory.",
   }),
 
-  // Estimates that prefill new departures (package-create-checklist.md Â§3).
+  // Estimates that prefill new departures (package-create-checklist.md §3).
   defaultPrice: RupeeAmountSchema.nullable().optional().openapi({
     description: "Base price per trekker in rupees; prefills each new departure's price. null clears it.",
     example: 16500,
@@ -440,7 +445,7 @@ export const CreatePackageScheduleSchema = z.object({
     example: 16500,
   }),
 
-  childPrice: RupeeAmountSchema.optional().openapi({
+  childPrice: z.number().nonnegative().refine(isWholePaise).optional().openapi({
     example: 12000,
   }),
 
@@ -504,7 +509,7 @@ adultPrice: RupeeAmountSchema.nullable().optional().openapi({
   example: 18000,
 }),
 
-childPrice: RupeeAmountSchema.nullable().optional().openapi({
+childPrice: z.number().nonnegative().refine(isWholePaise).nullable().optional().openapi({
   example: 13000,
 }),
 
@@ -547,6 +552,11 @@ export const UpdatePackageScheduleTypeSchema = z.object({
 });
 
 
+/** Staff only. null removes the rating. */
+export const EcoRatingSchema = z.object({
+  ecoRating: z.number().int().min(1).max(5).nullable().openapi({ example: 4 }),
+});
+
 export const CancelPackageScheduleSchema = z.object({
   reason: z
     .string()
@@ -581,6 +591,12 @@ export const BulkCancelPackageSchedulesSchema = z.object({
 
 
 export const GetMyActivitiesQuerySchema = TableQuerySchema.extend({
+  state: z.enum(["ACTIVE", "INACTIVE", "DRAFT", "CLOSED"]).optional().openapi({
+    description: "ACTIVE: trekkers can book it. INACTIVE: published without a bookable departure, or deactivated. CLOSED: closed for good (PATCH /{id}/close).",
+  }),
+  difficulty: z.enum(["EASY", "MODERATE", "DIFFICULT", "PRO"]).optional(),
+  minDays: z.coerce.number().int().positive().optional(),
+  maxDays: z.coerce.number().int().positive().optional(),
 
   teamId: z
     .string()
@@ -741,7 +757,18 @@ export const LocationIdParamSchema = z.object({
 });
 
 
-export const UpcomingDeparturesQuerySchema = pageQuery(z.string().datetime());
+export const UpcomingDeparturesQuerySchema = pageQuery(z.string().datetime()).extend({
+  sort: z.enum(["soonest", "popular"]).default("soonest").openapi({
+    description: "soonest (default): earliest departure first. popular: most confirmed bookings on departures in the next 60 days, then earliest. Keep the same sort when passing cursor.",
+  }),
+});
+
+export const PublicPackageDetailQuerySchema = z.object({
+  months: z.coerce.number().int().min(1).max(12).optional().openapi({
+    description: "Return only the departures of the first months (1-12), counted from the first open departure, with nextFrom for GET /public/{id}/departures. Without it, every open departure.",
+    example: 6,
+  }),
+});
 
 export const CompletePackageScheduleParamsSchema = z.object({
   packageId: z.string().min(1, "Package ID is required").openapi({
@@ -767,6 +794,8 @@ export const TrekPackagesParamSchema = z.object({
 });
 
 export const TrekPackagesQuerySchema = TableQuerySchema.extend({
+  childFriendly: z.enum(["true", "false"]).transform(value => value === "true").optional(),
+  childAge: z.coerce.number().int().min(1).max(18).optional(),
   masterTrekId: z.string().min(1).optional(),
   locationId: z.string().min(1).optional(),
   difficulty: z.union([z.nativeEnum(Difficulty), z.array(z.nativeEnum(Difficulty))])
@@ -788,6 +817,10 @@ export const TrekPackagesQuerySchema = TableQuerySchema.extend({
   minRating: z.coerce.number().min(1).max(5).optional().openapi({
     description: "Minimum average review rating (1-5). Packages without reviews are excluded when set.",
     example: 4,
+  }),
+  minEcoRating: z.coerce.number().int().min(1).max(5).optional().openapi({
+    description: "Minimum eco rating (1-5), set by staff. Unrated packages are excluded when set.",
+    example: 3,
   }),
   tag: z
     .union([z.string(), z.array(z.string())])

@@ -82,6 +82,12 @@ export const trekMaxDifficulty = (
   return best;
 };
 
+/** Every role a vendor holds: the onboarding role, and an approved trek role upgrade (trek-access-checklist.md §3). */
+export const vendorRoles = (
+  profile: { vendorType?: VendorType | null; trekRole?: VendorType | null } | null | undefined,
+): VendorType[] =>
+  [profile?.vendorType, profile?.trekRole].filter((role): role is VendorType => Boolean(role));
+
 /** Best trek level among members, ignoring experience roles; null when none. */
 export const teamMaxDifficulty = (
   memberVendorTypes: Array<VendorType | null | undefined>,

@@ -1,4 +1,5 @@
 import type { Difficulty, ItineraryType } from "@mono/database";
+import type { BookingEligibility } from "../services/team-booking-eligibility.service.js";
 
 export type TrekPackagesSort =
   | "bookings_desc"
@@ -9,6 +10,8 @@ export type TrekPackagesSort =
   | "departure_asc";
 
 export type TrekPackagesQuery = {
+  childFriendly?: boolean;
+  childAge?: number;
   cursor?: string;
   search?: string;
   masterTrekId?: string;
@@ -21,6 +24,7 @@ export type TrekPackagesQuery = {
   minDuration?: number;
   maxDuration?: number;
   minRating?: number;
+  minEcoRating?: number;
   /** Vendor or platform tag slugs; a package matches if it has any of them. */
   tag?: string[];
   sort: TrekPackagesSort;
@@ -28,7 +32,7 @@ export type TrekPackagesQuery = {
   limit: number;
 };
 
-export type TrekPackageCard = {
+export type TrekPackageCard = BookingEligibility & {
   id: string;
   slug: string;
   masterTrek: { name: string; slug: string } | null;
@@ -54,6 +58,8 @@ export type TrekPackageCard = {
   guide: { id: string; name: string | null; avatarUrl: string | null };
   /** Resolved badges and labels, at most 3 (package-tagging-checklist.md). */
   tags: import("../services/package-tags.service.js").ResolvedTag[];
+  /** 1-5, set by staff; null when not rated. */
+  ecoRating: number | null;
 };
 
 export type TrekPackageList = {

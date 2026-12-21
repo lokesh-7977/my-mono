@@ -15,10 +15,12 @@ export type VendorPublicProfileResponse = {
     country: string | null;
   };
 
-  languages: string[];
+  languages: { code: string; name: string }[];
 
   professionalInfo: {
     vendorType: string | null;
+    /** Trek role added by an approved upgrade, next to the onboarding role. */
+    trekRole: string | null;
     experienceYears: number | null;
     treksLed: number | null;
     regionsWorkedIn: string[];
@@ -49,11 +51,8 @@ export type VendorPublicProfileResponse = {
     id: string;
     title: string;
     issuingOrganization: string;
-    certificateNumber: string | null;
-    certificateUrl: string;
     issuedAt: Date | null;
     expiresAt: Date | null;
-    verificationStatus: string;
   }[];
 
   badges: {
@@ -78,6 +77,8 @@ export type VendorPublicProfileResponse = {
     /** Lowest price across open, upcoming departures; null when none are open. */
     startingPrice: number | null;
     currency: string | null;
+    takingBookings: boolean;
+    bookingBlockReason: string | null;
   }[];
 };
 
@@ -154,6 +155,7 @@ export type VendorBookingListItem = {
   };
   adultCount: number;
   childCount: number;
+  childAges: number[];
   participantCount: number;
   totalAmount: number;
   currency: string;
@@ -164,6 +166,8 @@ export type VendorBookingListItem = {
 export type VendorBookingsSummary = {
   totalBookings: number;
   pendingBookings: number;
+  revenueLast30Days: number;
+  revenueChangePercent: number | null;
   confirmedRevenue: number;
   upcomingTreks: number;
 };
@@ -194,6 +198,8 @@ export type VendorBookingsRepositoryData = {
   bookings: VendorBookingListItem[];
   totalBookings: number;
   pendingBookings: number;
+  revenueLast30Days: number;
+  revenueChangePercent: number | null;
   confirmedRevenue: number;
   upcomingTreks: number;
 };

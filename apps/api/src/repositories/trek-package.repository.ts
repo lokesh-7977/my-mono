@@ -3,7 +3,7 @@ import { prisma } from "../utils/prisma.js";
 
 export const findActiveTrekById = async (masterTrekId: string) => {
   return prisma.masterTrek.findFirst({
-    where: { id: masterTrekId, status: "ACTIVE" },
+    where: { OR: [{ id: masterTrekId }, { slug: masterTrekId }], status: "ACTIVE" },
     select: { id: true },
   });
 };
@@ -16,18 +16,21 @@ export const findTrekPackageRows = async (filters: Prisma.PackageWhereInput = {}
     where: { ...filters, ...publicPackageWhere },
     select: {
       id: true,
+      teamId: true,
+      ecoRating: true,
       title: true,
       galleryImages: true,
       durationDays: true,
       durationHours: true,
       itineraryType: true,
+      participants: true,
       distanceKm: true,
       difficulty: true,
       createdAt: true,
       publishedAt: true,
       route: { select: { name: true } },
       tags: { select: { slug: true, label: true, kind: true, isActive: true } },
-      masterTrek: { select: { name: true, slug: true, coverImageUrl: true, maxAltitude: true, beginnerFriendly: true } },
+      masterTrek: { select: { name: true, slug: true, coverImageUrl: true, maxAltitude: true, beginnerFriendly: true, difficulty: true } },
       location: { select: { id: true, name: true, type: true, parentId: true, slug: true } },
       createdBy: { select: { id: true, name: true, avatarUrl: true } },
       schedules: {

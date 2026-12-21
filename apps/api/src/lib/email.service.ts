@@ -1,5 +1,7 @@
 import { Resend } from "resend";
 import "dotenv/config";
+import { logger } from "../utils/logger.js";
+
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 export const sendVendorOnboardingInvitationEmail = async (
@@ -99,4 +101,30 @@ export const sendEnquiryNotificationEmail = async (
   if (error) {
     throw new Error(error.message);
   }
+};
+
+/** A short plain notice: one paragraph per line. Throws when the provider refuses it. */
+export const sendNotice = async (to: string, subject: string, paragraphs: string[]) => {
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM!,
+    to,
+    subject: subject.replace(/[\r\n]+/g, " "),
+    html: [...paragraphs, "— Scoutripper"].map((text) => `<p>${escapeHtml(text)}</p>`).join("\n"),
+  });
+
+  if (error) {
+    throw new Error(error.message);
+  }
+};
+
+/** Tells the Scoutripper team; only logged when no staff address is configured. */
+export const notifyStaff = async (subject: string, paragraphs: string[]) => {
+  const to = process.env.STAFF_NOTIFY_EMAIL || process.env.ENQUIRY_NOTIFY_EMAIL;
+
+  if (!to) {
+    logger.warn({ subject }, "STAFF_NOTIFY_EMAIL not set; staff not notified");
+    return;
+  }
+
+  await sendNotice(to, subject, paragraphs);
 };

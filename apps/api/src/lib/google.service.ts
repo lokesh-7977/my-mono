@@ -18,7 +18,6 @@ export const verifyGoogleToken = async (
     if (!payload || !payload.email) {
         throw new Error("Invalid Google ID token");
     }
-    console.log("payload data :", payload);
 
     return {
         id: payload.sub,

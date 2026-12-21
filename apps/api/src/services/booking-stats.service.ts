@@ -41,10 +41,24 @@ export const rollUpBookings = (
 };
 
 /** Computed live on each request; booking volume is small enough for now. */
-export const getBookingCounts = async (now: Date = new Date()): Promise<BookingRollup> => {
+const loadBookingCounts = async (now: Date): Promise<BookingRollup> => {
   const since = new Date(now.getTime() - POPULAR_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const counts = await countBookingsBySchedule(QUALIFYING_BOOKING_STATUSES, since);
   const schedules = await findSchedulesWithTrek(counts.map((c) => c.scheduleId));
 
   return rollUpBookings(counts, schedules);
+};
+
+let cached: { expires: number; result: Promise<BookingRollup> } | undefined;
+export const invalidateBookingCounts = () => { cached = undefined; };
+export const getBookingCounts = (now?: Date): Promise<BookingRollup> => {
+  if (now) return loadBookingCounts(now);
+  const time = Date.now();
+  if (cached && time < cached.expires) return cached.result;
+  const result = loadBookingCounts(new Date(time)).catch(error => {
+    if (cached?.result === result) cached = undefined;
+    throw error;
+  });
+  cached = { expires: time + 180000, result };
+  return result;
 };

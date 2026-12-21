@@ -1,16 +1,27 @@
+import { findActiveTeamId, findTeamOwnerContact, membershipImpact, saveActiveTeamId } from "../repositories/team.repository.js";
+import { resolveImageField } from "./media-ownership.service.js";
 import { type TableQuery } from "../utils/table-page.js";
-import { sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
+import { notifyStaff, sendNotice, sendVendorOnboardingInvitationEmail } from "../lib/email.service.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findVendorProfileByUserId } from "../repositories/onboarding.repository.js";
 import { resolveLocationAncestors } from "./location.service.js";
 import { namesFromChain } from "./onboarding.service.js";
-import { teamMaxDifficulty } from "../utils/vendor-capability.js";
+import { bestEffort } from "../utils/best-effort.js";
+import { syncTeamRecovery } from "./team-recovery.service.js";
+import { bookingEligibilityFor } from "./team-booking-eligibility.service.js";
+import { teamMaxDifficulty, vendorRoles } from "../utils/vendor-capability.js";
 
 import { acceptTeamInvitation, createOnboardingTeamInvitation, createTeam, createTeamInvitation, findApprovedVendorById, findPendingTeamInvitation, findPendingTeamInvitationByEmail, findTeamById, findTeamInvitationById, findTeamMember, findTeamPublicProfileById, findUserByEmail, findMyTeams, endTeamMembership, transferTeamOwnership, getActiveTeamMembers, getMyPendingTeamInvitations, getTeamBookingsData, getTeamDashboardData, getTeamDetailsById, rejectTeamInvitation, searchApprovedVendors, updateTeam } from "../repositories/team.repository.js";
-import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, MyTeam, TeamMembershipChange, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
+import type { CreateTeamInput, CreateTeamResponse, GetReviewsResponse, InviteTeamVendorInput, InviteVendorOnboardingInput, MyTeamInvitation, ReviewPaginationQuery, TeamBookingsQuery, TeamBookingsResponse, TeamDashboardResponse, TeamDetailsResponse, TeamInvitationActionResponse, MyTeam, TeamMembershipChange, TeamMembershipEnded, TeamInvitationResponse, TeamMemberResponse, TeamPublicProfileResponse, TeamVendorSearchResult, UpdateTeamInput, UpdateTeamResponse, VendorOnboardingInvitationResponse } from "../types/index.js";
 import { CustomError } from "../utils/custom-error.js";
 import { toRupees } from "../utils/money.js";
 import { logger } from "../utils/logger.js";
+
+async function teamLogo(userId: string, data: { logoUrl?: string; logoMediaId?: string }, current?: string | null) {
+  if (data.logoUrl && data.logoMediaId) throw new CustomError("Send logoUrl or logoMediaId", 400);
+  const urls = await resolveImageField(userId, { urls: data.logoUrl ? [data.logoUrl] : undefined, mediaIds: data.logoMediaId ? [data.logoMediaId] : undefined }, "ICON", [current]);
+  return urls?.[0];
+}
 
 export const createTeamService = async (
   userId: string,
@@ -44,7 +55,9 @@ export const createTeamService = async (
     location = { locationId: data.locationId, ...namesFromChain(chain) };
   }
 
-  return createTeam({ ...data, ...location }, userId);
+  const logoUrl = await teamLogo(userId, data);
+  const { logoMediaId, ...fields } = data;
+  return createTeam({ ...fields, ...(logoUrl && { logoUrl }), ...location }, userId);
 };
 
 
@@ -65,6 +78,7 @@ export const searchTeamVendorsService = async (
     state: vendor.state,
 
     vendorType: vendor.vendorProfile?.vendorType ?? null,
+    trekRole: vendor.vendorProfile?.trekRole ?? null,
     experienceYears:
       vendor.vendorProfile?.experienceYears ?? null,
   }));
@@ -293,11 +307,15 @@ export const acceptTeamInvitationService = async (
     );
   }
 
-  return acceptTeamInvitation(
+  const accepted = await acceptTeamInvitation(
     invitationId,
     invitation.teamId,
     userId,
   );
+  // A qualified guide may have joined in time to save booked departures.
+  await bestEffort("Team recovery check failed", () => syncTeamRecovery(invitation.teamId));
+
+  return accepted;
 };
 
 
@@ -400,7 +418,9 @@ export const updateTeamService = async (
     throw new CustomError("Location not found", 404);
   }
 
-  return updateTeam(teamId, data);
+  const logoUrl = await teamLogo(userId, data, team.logoUrl);
+  const { logoMediaId, ...fields } = data;
+  return updateTeam(teamId, { ...fields, ...(logoUrl && { logoUrl }) });
 };
 
 
@@ -419,7 +439,14 @@ export const getTeamPublicProfileService = async (
     );
   }
 
-  return team;
+  const eligibilities = await bookingEligibilityFor(
+    team.packages.map(({ id, masterTrek }) => ({ id, teamId, difficulty: masterTrek.difficulty })),
+  );
+
+  return {
+    ...team,
+    packages: team.packages.map(({ masterTrek: _masterTrek, ...pkg }) => ({ ...pkg, ...eligibilities.get(pkg.id)! })),
+  };
 };
 
 export const getTeamDashboardService = async (
@@ -428,20 +455,12 @@ export const getTeamDashboardService = async (
 ): Promise<TeamDashboardResponse> => {
 
 
-  console.log("TEAM ACCESS CHECK:", {
-  teamId,
-  userId,
-});
-
-
   
   const member =
     await findTeamMember(
       teamId,
       userId,
     );
-
-    console.log("TEAM MEMBER FOUND:", member);
 
   if (
     !member ||
@@ -617,7 +636,7 @@ export const getMyTeamsService = async (userId: string): Promise<MyTeam[]> => {
   const memberships = await findMyTeams(userId);
 
   return memberships.map(({ role, joinedAt, team }) => {
-    const level = teamMaxDifficulty(team.members.map((member) => member.user.vendorProfile?.vendorType));
+    const level = teamMaxDifficulty(team.members.flatMap((member) => vendorRoles(member.user.vendorProfile)));
 
     return {
       id: team.id,
@@ -641,19 +660,61 @@ const requireActiveMembership = async (teamId: string, userId: string) => {
   return membership;
 };
 
+/** The account chosen last in the switcher (team-accounts-checklist.md §5); null is the personal one. */
+export const getActiveAccountService = async (userId: string): Promise<{ teamId: string | null }> => {
+  const teamId = await findActiveTeamId(userId);
+  const membership = teamId ? await findTeamMember(teamId, userId) : null;
+
+  return { teamId: membership?.status === "ACTIVE" ? teamId : null };
+};
+
+export const setActiveAccountService = async (userId: string, teamId: string | null): Promise<{ teamId: string | null }> => {
+  if (teamId) await requireActiveMembership(teamId, userId);
+  await saveActiveTeamId(userId, teamId);
+
+  return { teamId };
+};
+
+/**
+ * Ends a membership and deals with what the team can no longer lead: the owner
+ * and staff are told which published packages stopped taking bookings, and
+ * booked departures get their deadline (team-accounts-checklist.md §6).
+ */
+const endMembership = async (teamId: string, member: { id: string; userId: string }, status: "LEFT" | "REMOVED"): Promise<TeamMembershipEnded> => {
+  const affectedPackages = await membershipImpact(teamId, member.userId);
+  const result = await endTeamMembership(member.id, status);
+
+  if (affectedPackages.length) {
+    await bestEffort("Paused packages email failed", async () => {
+      const owner = await findTeamOwnerContact(teamId);
+      if (!owner) return;
+
+      const lines = [
+        `A member ${status === "LEFT" ? "left" : "was removed from"} ${owner.teamName}. These packages stay visible but take no bookings until a qualified guide joins:`,
+        ...affectedPackages.map(({ id, title }) => title ?? id),
+      ];
+      await bestEffort("Paused packages staff email failed", () => notifyStaff(`${owner.teamName}: packages stopped taking bookings`, lines));
+      await sendNotice(owner.email, "Some of your packages stopped taking bookings", lines);
+    });
+  }
+  await bestEffort("Team recovery check failed", () => syncTeamRecovery(teamId));
+
+  return { ...result, affectedPackages };
+};
+
 /**
  * A member leaves a team (§4). The owner must hand over ownership first.
- * The team's level follows its remaining members; its published packages
- * stay published (decided 2026-12-11).
+ * The team's level follows its remaining members: packages above it stay
+ * visible but take no bookings until the team qualifies again (§6).
  */
-export const leaveTeamService = async (userId: string, teamId: string): Promise<TeamMembershipChange> => {
+export const leaveTeamService = async (userId: string, teamId: string): Promise<TeamMembershipEnded> => {
   const membership = await requireActiveMembership(teamId, userId);
 
   if (membership.role === "OWNER") {
     throw new CustomError("Hand over ownership to another member before leaving the team", 409);
   }
 
-  const result = await endTeamMembership(membership.id, "LEFT");
+  const result = await endMembership(teamId, { id: membership.id, userId }, "LEFT");
   logger.info({ userId, teamId }, "Team member left");
 
   return result;
@@ -664,7 +725,7 @@ export const removeTeamMemberService = async (
   userId: string,
   teamId: string,
   memberUserId: string,
-): Promise<TeamMembershipChange> => {
+): Promise<TeamMembershipEnded> => {
   const owner = await requireActiveMembership(teamId, userId);
 
   if (owner.role !== "OWNER") {
@@ -681,7 +742,7 @@ export const removeTeamMemberService = async (
     throw new CustomError("Team member not found", 404);
   }
 
-  const result = await endTeamMembership(member.id, "REMOVED");
+  const result = await endMembership(teamId, { id: member.id, userId: memberUserId }, "REMOVED");
   logger.info({ userId, teamId, memberUserId }, "Team member removed");
 
   return result;
@@ -714,3 +775,10 @@ export const transferTeamOwnershipService = async (
 
   return result;
 };
+
+export async function previewMembershipImpact(userId: string, teamId: string, leavingUserId: string) {
+  const member = await requireActiveMembership(teamId, userId);
+  if (userId !== leavingUserId && member.role !== "OWNER") throw new CustomError("Only the owner can preview removal of another member", 403);
+  await requireActiveMembership(teamId, leavingUserId);
+  return { affectedPackages: await membershipImpact(teamId, leavingUserId) };
+}

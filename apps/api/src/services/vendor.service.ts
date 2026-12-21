@@ -1,6 +1,8 @@
+import { findTeamMember } from "../repositories/team.repository.js";
 import { toRupees } from "../utils/money.js";
 import { findVendorPublicProfileById, getVendorBookingsData, getVendorDashboardData } from "../repositories/vendor.repository.js";
 import type { VendorBookingsQuery, VendorBookingsResponse, VendorDashboardResponse, VendorPublicProfileResponse } from "../types/index.js";
+import { bookingEligibilityFor } from "./team-booking-eligibility.service.js";
 import { CustomError } from "../utils/custom-error.js";
 
 
@@ -17,7 +19,18 @@ export const getVendorPublicProfileService = async (
 		);
 	}
 
-	return vendor;
+	const eligibilities = await bookingEligibilityFor(
+		vendor.packages.map(({ id, teamId, trek }) => ({ id, teamId, difficulty: trek.difficulty })),
+	);
+
+	return {
+		...vendor,
+		packages: vendor.packages.map(({ teamId: _teamId, trek: { difficulty: _difficulty, ...trek }, ...pkg }) => ({
+			...pkg,
+			trek,
+			...eligibilities.get(pkg.id)!,
+		})),
+	};
 };
 
 
@@ -91,6 +104,7 @@ export const getVendorBookingsService = async (
 	userId: string,
 	query: VendorBookingsQuery,
 ): Promise<VendorBookingsResponse> => {
+	if (query.teamId && (await findTeamMember(query.teamId, userId))?.status !== "ACTIVE") throw new CustomError("Active team membership required", 403);
 	const data = await getVendorBookingsData(
 		userId,
 		query,
@@ -107,6 +121,8 @@ export const getVendorBookingsService = async (
 			totalBookings: data.totalBookings,
 			pendingBookings: data.pendingBookings,
 			confirmedRevenue: data.confirmedRevenue,
+			revenueLast30Days: data.revenueLast30Days,
+			revenueChangePercent: data.revenueChangePercent,
 			upcomingTreks: data.upcomingTreks,
 		},
 		bookings,

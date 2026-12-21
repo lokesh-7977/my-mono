@@ -1,12 +1,13 @@
-import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData, VendorPublicProfileResponse } from "../types/index.js";
-import { scheduleDisplayPrice } from "../services/trek-card.service.js";
+import { findLanguagesByCodes } from "./language.repository.js";
+import type { VendorBookingsQuery, VendorBookingsRepositoryData, VendorDashboardRepositoryData } from "../types/index.js";
+import { startingFare } from "../utils/starting-price.js";
 import { toRupees } from "../utils/money.js";
 import { prisma } from "../utils/prisma.js";
 
 
 export const findVendorPublicProfileById = async (
   vendorId: string,
-): Promise<VendorPublicProfileResponse | null> => {
+) => {
   const vendorProfile =
     await prisma.vendorProfile.findFirst({
       where: {
@@ -26,6 +27,7 @@ export const findVendorPublicProfileById = async (
         id: true,
 
         vendorType: true,
+        trekRole: true,
         experienceYears: true,
         treksLed: true,
         regionsWorkedIn: true,
@@ -79,6 +81,7 @@ export const findVendorPublicProfileById = async (
             userCertifications: {
               where: {
                 verificationStatus: "APPROVED",
+                documentType: { in: ["PROFESSIONAL_CERTIFICATION", "SAFETY_TRAINING", "PROFESSIONAL_LICENSE"] },
               },
 
               orderBy: {
@@ -89,11 +92,8 @@ export const findVendorPublicProfileById = async (
                 id: true,
                 title: true,
                 issuingOrganization: true,
-                certificateNumber: true,
-                certificateUrl: true,
                 issuedAt: true,
                 expiresAt: true,
-                verificationStatus: true,
               },
             },
 
@@ -137,7 +137,8 @@ export const findVendorPublicProfileById = async (
                 itineraryType: true,
                 distanceKm: true,
                 difficulty: true,
-                masterTrek: { select: { name: true, slug: true, maxAltitude: true } },
+                teamId: true,
+                masterTrek: { select: { name: true, slug: true, maxAltitude: true, difficulty: true } },
                 schedules: {
                   where: { status: "OPEN", startDate: { gt: new Date() } },
                   select: { price: true, adultPrice: true, childPrice: true, currency: true },
@@ -171,10 +172,11 @@ export const findVendorPublicProfileById = async (
       country: user.country,
     },
 
-    languages: user.languages,
+    languages: (await findLanguagesByCodes(user.languages)).map(({ code, name }) => ({ code, name })),
 
     professionalInfo: {
       vendorType: vendorProfile.vendorType,
+      trekRole: vendorProfile.trekRole,
 
       experienceYears:
         vendorProfile.experienceYears,
@@ -195,14 +197,10 @@ export const findVendorPublicProfileById = async (
     ),
 
     packages: user.packages.map(({ schedules, masterTrek, ...pkg }) => {
-      const prices = schedules
-        .map((schedule) => scheduleDisplayPrice(schedule))
-        .filter((price): price is number => price !== null);
       return {
         ...pkg,
-        trek: { name: masterTrek.name, slug: masterTrek.slug, maxAltitude: masterTrek.maxAltitude },
-        startingPrice: prices.length ? Math.min(...prices) : null,
-        currency: schedules[0]?.currency ?? null,
+        trek: masterTrek,
+        ...startingFare(schedules),
       };
     }),
   };
@@ -390,22 +388,14 @@ export const getVendorBookingsData = async (
   query: VendorBookingsQuery,
   now: Date,
 ): Promise<VendorBookingsRepositoryData> => {
- const packageFilter = {
-  createdByUserId: userId,
-
-  OR: [
-    { teamId: null },
-    {
-      teamId: {
-        isSet: false,
-      },
-    },
-  ],
-
-  ...(query.packageId && {
-    id: query.packageId,
-  }),
-};
+  const packageFilter = {
+    ...(query.teamId ? { teamId: query.teamId } : { createdByUserId: userId, OR: [{ teamId: null }, { teamId: { isSet: false } }] }),
+    ...(query.packageId && { id: query.packageId }),
+  };
+  const revenueBetween = (startDays: number, endDays: number) => prisma.payment.aggregate({
+    where: { status: "SUCCESS", paidAt: { gte: new Date(now.getTime() - startDays * 86400000), lt: new Date(now.getTime() - endDays * 86400000) }, booking: { schedule: { package: packageFilter } } },
+    _sum: { amountPaise: true },
+  });
 
   const where = {
     ...(query.status && { status: query.status }),
@@ -442,7 +432,7 @@ export const getVendorBookingsData = async (
     },
   };
 
-  const [bookings, totalBookings, pendingBookings, revenue, upcomingTreks] =
+  const [bookings, totalBookings, pendingBookings, revenue, upcomingTreks, current, previous] =
     await Promise.all([
       prisma.packageBooking.findMany({
         where,
@@ -463,6 +453,7 @@ export const getVendorBookingsData = async (
           id: true,
           adultCount: true,
           childCount: true,
+          childAges: true,
           totalAmount: true,
           currency: true,
           status: true,
@@ -525,6 +516,7 @@ export const getVendorBookingsData = async (
           },
         },
       }),
+      revenueBetween(30, 0), revenueBetween(60, 30),
     ]);
 
   return {
@@ -539,6 +531,7 @@ export const getVendorBookingsData = async (
       },
       adultCount: booking.adultCount,
       childCount: booking.childCount,
+      childAges: booking.childAges,
       participantCount:
         booking.adultCount + booking.childCount,
       totalAmount: booking.totalAmount,
@@ -548,6 +541,8 @@ export const getVendorBookingsData = async (
     })),
     totalBookings,
     pendingBookings,
+    revenueLast30Days: toRupees(current._sum.amountPaise ?? 0),
+    revenueChangePercent: previous._sum.amountPaise ? Math.round(((current._sum.amountPaise ?? 0) / previous._sum.amountPaise - 1) * 100) : null,
     confirmedRevenue: toRupees(revenue._sum.amountPaise ?? 0),
     upcomingTreks,
   };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { durationDaysFor, itineraryProblems } from "./itinerary-type.js";
+import { durationDaysFor, itineraryDuration, itineraryProblems } from "./itinerary-type.js";
 import { TrekRouteInputSchema } from "../validators/master-trek.validator.js";
 
 describe("itinerary type rules", () => {
@@ -7,6 +7,12 @@ describe("itinerary type rules", () => {
     expect(durationDaysFor("SINGLE_DAY", 4)).toBe(1);
     expect(durationDaysFor("MULTI_DAY", 4)).toBe(4);
     expect(durationDaysFor("MULTI_DAY", 0)).toBeNull();
+  });
+
+  it("a multi-day itinerary clears the hours of a single-day trek; timed stops and an empty itinerary keep them", () => {
+    expect(itineraryDuration("MULTI_DAY", 2)).toEqual({ durationDays: 2, durationHours: null });
+    expect(itineraryDuration("SINGLE_DAY", 4)).toEqual({ durationDays: 1 });
+    expect(itineraryDuration("MULTI_DAY", 0)).toEqual({ durationDays: null });
   });
 
   it("stops need ordered times", () => {

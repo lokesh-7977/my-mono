@@ -5,6 +5,7 @@ vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
 vi.mock("../repositories/trek-package.repository.js");
 vi.mock("../repositories/location.repository.js", () => ({ findPickerParents: vi.fn() }));
 vi.mock("../repositories/package.repository.js", () => ({ findLocationAndDescendantIds: vi.fn() }));
+vi.mock("../repositories/team.repository.js", () => ({ findTeamsMemberRoles: vi.fn() }));
 vi.mock("../repositories/wishlist.repository.js", () => ({ findWishlistIds: vi.fn(), findWishlistPage: vi.fn() }));
 vi.mock("./booking-stats.service.js", async (orig) => ({
   ...(await orig<object>()),
@@ -15,6 +16,7 @@ const Repo = await import("../repositories/trek-package.repository.js");
 const Locations = await import("../repositories/location.repository.js");
 const PackageRepo = await import("../repositories/package.repository.js");
 const Wishlist = await import("../repositories/wishlist.repository.js");
+const Teams = await import("../repositories/team.repository.js");
 const Stats = await import("./booking-stats.service.js");
 const { listTrekPackagesService, listPublicPackages, listWishlistPackages } = await import("./trek-package.service.js");
 const { TrekPackagesQuerySchema } = await import("../validators/package.validator.js");
@@ -30,7 +32,9 @@ const pkg = (id: string, o: { price?: number | null; ratings?: number[]; days?: 
   distanceKm: 26,
   difficulty: o.difficulty ?? "MODERATE",
   createdAt: new Date(o.created ?? "2026-01-01"),
-  masterTrek: { name: "Triund", slug: "triund", coverImageUrl: "https://img/trek.jpg", maxAltitude: 4270 },
+  ecoRating: null,
+  teamId: null,
+  masterTrek: { name: "Triund", slug: "triund", coverImageUrl: "https://img/trek.jpg", maxAltitude: 4270, difficulty: "MODERATE" },
   location: null,
   createdBy: { id: `g-${id}`, name: `Guide ${id}`, avatarUrl: null },
   schedules:
@@ -93,7 +97,25 @@ describe("listTrekPackagesService", () => {
       nextDepartureDate: expect.any(Date),
       guide: { id: "g-a", name: "Guide a", avatarUrl: null },
       tags: [{ key: "duration", label: "5 Days", source: "derived" }],
+      takingBookings: true,
+      bookingBlockReason: null,
+      ecoRating: null,
     });
+  });
+
+  it("marks an under-qualified team's package, reading the page's teams once", async () => {
+    vi.mocked(Repo.findTrekPackageRows).mockResolvedValue([{ ...pkg("a"), teamId: "team" }, { ...pkg("b"), teamId: "team" }, pkg("c")] as never);
+    vi.mocked(Teams.findTeamsMemberRoles).mockResolvedValue(new Map([["team", ["LOCAL_TRAIL_GUIDE"]]]) as never);
+    const { packages } = await listTrekPackagesService("t1", query());
+    expect(Object.fromEntries(packages.map((p) => [p.id, p.takingBookings]))).toEqual({ a: false, b: false, c: true });
+    expect(packages.find((p) => p.id === "a")!.bookingBlockReason).toBe("Needs an approved Trek Leader");
+    expect(Teams.findTeamsMemberRoles).toHaveBeenCalledOnce();
+  });
+
+  it("filters by the staff eco rating", async () => {
+    vi.mocked(Repo.findTrekPackageRows).mockResolvedValue([{ ...pkg("a"), ecoRating: 4 }, { ...pkg("b"), ecoRating: 2 }, pkg("c")] as never);
+    const { packages } = await listTrekPackagesService("t1", query({ minEcoRating: "3" }));
+    expect(packages.map((p) => [p.id, p.ecoRating])).toEqual([["a", 4]]);
   });
 
   it("falls back to the trek cover when a package has no images", async () => {

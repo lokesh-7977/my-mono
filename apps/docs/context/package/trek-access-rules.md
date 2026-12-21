@@ -6,7 +6,7 @@
 
 **Builds on:** [`../onboarding/document-rules.md`](../onboarding/document-rules.md), which lists the certificates each role must upload during onboarding.
 
-**Backend:** where the API differs today, see [`../../checklists/package/trek-access-checklist.md`](../../checklists/package/trek-access-checklist.md). The plan is for staff to manage this rule later, so the config is shaped like an API response.
+**Backend:** where the API differs today, see [`../../checklists/package/trek-access-checklist.md`](../../checklists/done/package/trek-access-checklist.md). The plan is for staff to manage this rule later, so the config is shaped like an API response.
 
 ---
 
@@ -49,7 +49,7 @@ A level includes every easier one: a Mountaineer can offer Easy and Moderate tre
 
 A vendor acts either as **themselves** or as **a team** they belong to, and access follows the **active account**: personal uses the vendor's own trek role; a team uses its **best trek-role member's** level (experience-role members don't count). So a Local Trail Guide can't offer a Pro trek personally, but can from a team that employs a Mountaineer. The full model is in [`../team/team-accounts.md`](../team/team-accounts.md).
 
-The level is not only checked when a package is created. If a team's level **drops below** a trek it already published (for example its only Mountaineer leaves), it must stop taking bookings for that package until it qualifies again (decided 2026-12-16; not enforced by the API yet, see [`../../checklists/team/team-accounts-checklist.md`](../../checklists/team/team-accounts-checklist.md) §6).
+The level is not only checked when a package is created. If a team's level **drops below** a trek it already published (for example its only Mountaineer leaves), it must stop taking bookings for that package until it qualifies again (decided 2026-12-16; not enforced by the API yet, see [`../../checklists/team/team-accounts-checklist.md`](../../checklists/done/team/team-accounts-checklist.md) §6).
 
 Teams aren't built in the admin yet: every package is the vendor's own, and the select step uses only the vendor's own role.
 
@@ -95,4 +95,4 @@ The admin would fall back to its built-in config if the request fails. Certifica
 ## 7. Open questions
 
 1. Should Difficult and Pro differ later (for example Pro also needing an expedition certificate)? Today they need the same set.
-2. Trek role upgrade: what does the request contain (the trek role's required certificates, uploaded through the same document step?), and who approves it?
+2. ~~Trek role upgrade: what does the request contain, and who approves it?~~ Decided (2026-12-19): the role's required certificates that staff have not approved before; staff approve it.

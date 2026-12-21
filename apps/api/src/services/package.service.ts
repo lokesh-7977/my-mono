@@ -1,7 +1,11 @@
+import { assertPackageTakingBookings, bookingEligibilityFor, teamBookingEligibility } from "./team-booking-eligibility.service.js";
+import { scheduleDisplayStatus } from "../utils/schedule-status.js";
+import { startingFare } from "../utils/starting-price.js";
 import { tablePage, type TableQuery } from "../utils/table-page.js";
 import { cursorPage } from "../utils/cursor-page.js";
 import { getBookingCounts } from "./booking-stats.service.js";
 import {
+  LIMITED_SEATS_THRESHOLD,
   mostPopularPackageIds,
   resolvePackageTags,
   tagFactsFor,
@@ -21,6 +25,7 @@ import {
   createPackageItinerary,
   createPackageSchedule,
   deactivatePackage,
+  updatePackageEcoRating,
   deletePackageItineraryDay,
   findLocationAndDescendantIds,
   findMasterTrekById,
@@ -55,7 +60,7 @@ import {
   updatePackageSchedule,
   updatePackageScheduleType,
 } from "../repositories/package.repository.js";
-import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageOwnerResponse, PackageScheduleDisplayStatus, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
+import type { UpcomingDeparturesQuery, AddPackageItineraryDayInput, AddPackageItineraryDayResponse, BulkCancelPackageSchedulesInput, BulkCancelPackageSchedulesResponse, CancelPackageScheduleInput, CancelPackageScheduleResponse, CompletePackageScheduleResponse, CreatePackageInput, CreatePackageItineraryInput, CreatePackageItineraryResponse, CreatePackageResponse, CreatePackageScheduleInput, CreatePackageScheduleResponse, DeactivatePackageResponse, DeletePackageItineraryDayResponse, GetMyActivitiesQuery, GetMyActivitiesResponse, GetPackageItineraryResponse, GetPackageRoutesResponse, GetPackageSchedulesResponse, LocationPackagesQuery, OpenPackageScheduleResponse, PackageCreationContext, PackageOwnerResponse, PublicPackageDetail, PublicPackageSearchItem, PublishPackageResponse, SearchPackagesQuery, SearchPackagesResponse, UpdatePackageBasicsInput, UpdatePackageBasicsResponse, UpdatePackageInclusionsInput, UpdatePackageInclusionsResponse, UpdatePackageItineraryDayInput, UpdatePackageItineraryDayResponse, UpdatePackageScheduleInput, UpdatePackageScheduleResponse, UpdatePackageScheduleTypeInput, UpdatePackageScheduleTypeResponse } from "../types/package.js";
 import { CustomError } from "../utils/custom-error.js";
 import { toRupees } from "../utils/money.js";
 import { resolveImageField } from "./media-ownership.service.js";
@@ -64,7 +69,7 @@ import {
   ADMIN_MAX_DIFFICULTY,
   reaches,
   teamMaxDifficulty,
-  trekMaxDifficulty,
+  vendorRoles,
 } from "../utils/vendor-capability.js";
 import { findLocationByIdRepo } from "../repositories/location.repository.js";
 import { findLocationById } from "../repositories/master-trek.repository.js";
@@ -78,12 +83,26 @@ export const MIN_GALLERY_IMAGES = 5;
 
 /** Inclusions-step fields publish requires, matching the vendor portal's required fields. */
 const missingForPublish = (pkg: {
+  participants?: string; minChildAge?: number | null; maxChildAge?: number | null;
+  title?: string | null;
+  description?: string | null;
+  locationId?: string | null;
+  durationDays?: number | null;
+  difficulty?: string | null;
+  itineraryDays?: unknown[];
   galleryImages: string[];
   inclusions: string[];
   exclusions: string[];
   packingList: string[];
   fitnessAndExperienceRequirement: string | null;
 }): string[] => [
+  ...(pkg.participants === "ADULTS_AND_CHILDREN" && (pkg.minChildAge == null || pkg.maxChildAge == null) ? ["child age range"] : []),
+  ...(!pkg.title?.trim() ? ["title"] : []),
+  ...(!pkg.description?.trim() ? ["description"] : []),
+  ...(!pkg.locationId ? ["location"] : []),
+  ...(!pkg.durationDays ? ["duration"] : []),
+  ...(!pkg.difficulty ? ["difficulty"] : []),
+  ...(!pkg.itineraryDays?.length ? ["itinerary"] : []),
   ...(pkg.galleryImages.length < MIN_GALLERY_IMAGES ? [`at least ${MIN_GALLERY_IMAGES} gallery photos`] : []),
   ...(pkg.inclusions.length === 0 && pkg.exclusions.length === 0 ? ["inclusions or exclusions"] : []),
   ...(pkg.packingList.length === 0 ? ["packing list"] : []),
@@ -119,7 +138,7 @@ const resolveItineraryImages = async (
 
 /**
  * GET /api/package/{id}: a draft (or published package) as its editors see
- * it, so the vendor portal can resume the wizard (package-create-checklist.md Â§1).
+ * it, so the vendor portal can resume the wizard (package-create-checklist.md §1).
  */
 export const getPackageForOwnerService = async (
   userId: string,
@@ -133,14 +152,15 @@ export const getPackageForOwnerService = async (
 
   await assertCanEditPackage(userId, pkg, "You are not authorized to access this package");
 
-  const { defaultPricePaise, _count, masterTrek, route, ...rest } = pkg;
+  const { defaultPricePaise, defaultAdultPricePaise, defaultChildPricePaise, _count, masterTrek, route, ...rest } = pkg;
 
   return {
     ...rest,
-    // Always the trek's difficulty (Â§2).
+    // Always the trek's difficulty (§2).
     difficulty: masterTrek.difficulty,
     masterTrek,
     route,
+    defaultAdultPrice: toRupees(defaultAdultPricePaise ?? null), defaultChildPrice: toRupees(defaultChildPricePaise ?? null),
     defaultPrice: toRupees(defaultPricePaise),
     scheduleCount: _count.schedules,
     missingForPublish: missingForPublish(pkg),
@@ -177,7 +197,7 @@ export const createPackageService = async (
   // INDIVIDUAL PACKAGE
   if (!data.teamId) {
     // Staff build packages on any trek, owned by themselves
-    // (trek-access-checklist.md Â§2).
+    // (trek-access-checklist.md §2).
     if (isAdmin) {
       return createPackage(userId, data, masterTrek);
     }
@@ -195,8 +215,8 @@ export const createPackageService = async (
       );
     }
 
-    // Access follows the approved role, not certificates added later (Â§1, Â§4).
-    const maxDifficulty = trekMaxDifficulty(vendorProfile.vendorType);
+    // Access follows the approved role, not certificates added later (§1, §4).
+    const maxDifficulty = teamMaxDifficulty(vendorRoles(vendorProfile))?.maxDifficulty;
 
     if (!maxDifficulty) {
       throw new CustomError(TREK_ROLES_ONLY, 403);
@@ -237,9 +257,9 @@ export const createPackageService = async (
 
   if (!isAdmin) {
     // A team reaches its best trek-role member's level; experience-role
-    // members don't count (trek-access-checklist.md Â§1).
+    // members don't count (trek-access-checklist.md §1).
     const level = teamMaxDifficulty(
-      selectedMembership.team.members.map((member) => member.user.vendorProfile?.vendorType),
+      selectedMembership.team.members.flatMap((member) => vendorRoles(member.user.vendorProfile)),
     );
 
     if (!level) {
@@ -387,7 +407,7 @@ export const createPackageItineraryService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
-  // The route is an optional template (package-create-checklist.md Â§5): the
+  // The route is an optional template (package-create-checklist.md §5): the
   // days are the vendor's own and are never compared with it.
   const route = input.routeId
     ? await findRouteForMasterTrek(input.routeId, existingPackage.masterTrekId)
@@ -411,7 +431,7 @@ export const createPackageItineraryService = async (
   }
 
   // Prefill ascent/descent from the route template; keep anything the vendor
-  // already set (package-ascent-descent-stats-checklist.md Â§4.2).
+  // already set (package-ascent-descent-stats-checklist.md §4.2).
   const stats: Record<string, number | string> = {};
   for (const key of ["ascentDistanceKm", "ascentTime", "descentDistanceKm", "descentTime"] as const) {
     if (!route) break;
@@ -624,12 +644,28 @@ export const updatePackageInclusionsService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to update this package");
 
-  const { defaultPricePaise, ...updated } = await updatePackageInclusions(
+  const policy = input.participants ?? existingPackage.participants;
+  if (policy !== "ADULTS_AND_CHILDREN") {
+    input = { ...input, minChildAge: null, maxChildAge: null };
+  } else {
+    const min = input.minChildAge === undefined ? existingPackage.minChildAge : input.minChildAge;
+    const max = input.maxChildAge === undefined ? existingPackage.maxChildAge : input.maxChildAge;
+    if (min != null && max != null && min > max) throw new CustomError("Minimum child age exceeds maximum", 400);
+    if (existingPackage.status === "PUBLISHED" && (min == null || max == null)) throw new CustomError("Set both child ages on a published package", 400);
+  }
+  if (input.defaultPrice != null && (input.defaultAdultPrice != null || input.defaultChildPrice != null)) throw new CustomError("Choose one default pricing mode", 400);
+  if (input.defaultPrice != null) input = { ...input, defaultAdultPrice: null, defaultChildPrice: null };
+  if (input.defaultAdultPrice != null || input.defaultChildPrice != null) input = { ...input, defaultPrice: null };
+  const adult = input.defaultAdultPrice === undefined ? existingPackage.defaultAdultPricePaise : input.defaultAdultPrice;
+  const child = input.defaultChildPrice === undefined ? existingPackage.defaultChildPricePaise : input.defaultChildPrice;
+  if ((adult == null) !== (child == null)) throw new CustomError("Set or clear both adult and child prices", 400);
+  if (policy === "ADULTS_ONLY" && child != null) throw new CustomError("Adults-only packages cannot set a child price", 400);
+  const { defaultPricePaise, defaultAdultPricePaise, defaultChildPricePaise, ...updated } = await updatePackageInclusions(
     packageId,
     input,
   );
 
-  return { ...updated, defaultPrice: toRupees(defaultPricePaise) };
+  return { ...updated, defaultAdultPrice: toRupees(defaultAdultPricePaise), defaultChildPrice: toRupees(defaultChildPricePaise), defaultPrice: toRupees(defaultPricePaise) };
 };
 
 export const createPackageScheduleService = async (
@@ -644,9 +680,15 @@ export const createPackageScheduleService = async (
   }
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
+  if (existingPackage.status === "CANCELLED") throw new CustomError("This package is closed", 409);
+  if (existingPackage.teamId) await assertPackageTakingBookings(packageId);
 
+  if (input.price == null && input.adultPrice == null && input.childPrice == null && existingPackage.defaultAdultPricePaise != null && existingPackage.defaultChildPricePaise != null) {
+    input = { ...input, adultPrice: toRupees(existingPackage.defaultAdultPricePaise), childPrice: toRupees(existingPackage.defaultChildPricePaise) };
+  }
+  if (input.childPrice != null && existingPackage.participants === "ADULTS_ONLY") throw new CustomError("Adults-only packages cannot set a child price", 400);
   // Missing price and seats come from the package's defaults
-  // (package-create-checklist.md Â§3).
+  // (package-create-checklist.md §3).
   if (
     input.price === undefined &&
     input.adultPrice === undefined &&
@@ -780,41 +822,10 @@ export const getPackageSchedulesService = async (
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
 
-  const schedules =
-    await findPackageSchedules(packageId, query);
-
-  const now = new Date();
-
- return schedules.map((schedule) => {
-  let displayStatus: PackageScheduleDisplayStatus;
-
-  if (schedule.status === "CANCELLED") {
-    displayStatus = "CANCELLED";
-
-  } else if (schedule.status === "DRAFT") {
-    displayStatus = "NEW";
-
-  } else if (schedule.endDate < now) {
-    displayStatus = "COMPLETED";
-
-  } else if (
-    schedule.bookingEndDate &&
-    schedule.bookingEndDate < now
-  ) {
-    displayStatus = "CLOSED";
-
-  } else if (schedule.availableSeats <= 0) {
-    displayStatus = "SOLD_OUT";
-
-  } else {
-    displayStatus = "AVAILABLE";
-  }
-
-  return {
+  return (await findPackageSchedules(packageId, query)).map((schedule) => ({
     ...schedule,
-    displayStatus,
-  };
-});
+    displayStatus: scheduleDisplayStatus(schedule),
+  }));
 };
 
 export const updatePackageScheduleService = async (
@@ -847,159 +858,11 @@ export const updatePackageScheduleService = async (
       404,
     );
   }
-  const price =
-  input.price !== undefined
-    ? input.price
-    : existingSchedule.price;
-
-const adultPrice =
-  input.adultPrice !== undefined
-    ? input.adultPrice
-    : existingSchedule.adultPrice;
-
-const childPrice =
-  input.childPrice !== undefined
-    ? input.childPrice
-    : existingSchedule.childPrice;
-
-
-    const hasSinglePrice = price !== null;
-const hasAdultPrice = adultPrice !== null;
-const hasChildPrice = childPrice !== null;
-
-if (hasSinglePrice && (hasAdultPrice || hasChildPrice)) {
-  throw new CustomError(
-    "Use either single price or adult/child prices, not both",
-    400,
-  );
-}
-
-if (!hasSinglePrice && (!hasAdultPrice || !hasChildPrice)) {
-  throw new CustomError(
-    "Provide either a single price or both adult and child prices",
-    400,
-  );
-}
-
-  const startDate =
-    input.startDate ?? existingSchedule.startDate;
-
-  const endDate =
-    input.endDate ?? existingSchedule.endDate;
-
-  if (endDate <= startDate) {
-    throw new CustomError(
-      "End date must be after start date",
-      400,
-    );
+  if (existingSchedule.startDate <= new Date() || ["CANCELLED", "COMPLETED"].includes(existingSchedule.status)) {
+    throw new CustomError("Started, completed or cancelled departures cannot be changed", 409);
   }
-
-  const minParticipants =
-    input.minParticipants ??
-    existingSchedule.minParticipants;
-
-  const maxParticipants =
-    input.maxParticipants ??
-    existingSchedule.maxParticipants;
-
-  if (minParticipants > maxParticipants) {
-    throw new CustomError(
-      "Minimum participants cannot exceed maximum participants",
-      400,
-    );
-  }
-
-  const bookedSeats =
-    existingSchedule.maxParticipants -
-    existingSchedule.availableSeats;
-
-  if (maxParticipants < bookedSeats) {
-    throw new CustomError(
-      "Capacity cannot be lower than existing booked seats",
-      400,
-    );
-  }
-
-  const bookingStartDate =
-    input.bookingStartDate ??
-    existingSchedule.bookingStartDate;
-
-  const bookingEndDate =
-    input.bookingEndDate ??
-    existingSchedule.bookingEndDate;
-
-  if (
-    bookingStartDate &&
-    bookingEndDate &&
-    bookingEndDate <= bookingStartDate
-  ) {
-    throw new CustomError(
-      "Booking end date must be after booking start date",
-      400,
-    );
-  }
-
-  const allowPartialPayment =
-    input.allowPartialPayment ??
-    existingSchedule.allowPartialPayment;
-
-  const depositType =
-    input.depositType !== undefined
-      ? input.depositType
-      : existingSchedule.depositType;
-
-  const depositValue =
-    input.depositValue !== undefined
-      ? input.depositValue
-      : existingSchedule.depositValue;
-
-  const balanceDueDaysBeforeStart =
-    input.balanceDueDaysBeforeStart !== undefined
-      ? input.balanceDueDaysBeforeStart
-      : existingSchedule.balanceDueDaysBeforeStart;
-
-  if (allowPartialPayment) {
-    if (
-      !depositType ||
-      depositValue === null ||
-      depositValue === undefined ||
-      balanceDueDaysBeforeStart === null ||
-      balanceDueDaysBeforeStart === undefined
-    ) {
-      throw new CustomError(
-        "Deposit type, deposit value, and balance due days are required when partial payment is enabled",
-        400,
-      );
-    }
-
-    if (
-      depositType === "PERCENTAGE" &&
-      depositValue >= 100
-    ) {
-      throw new CustomError(
-        "Percentage deposit must be less than 100",
-        400,
-      );
-    }
-
-    if (
-      bookingStartDate &&
-      new Date(
-        startDate.getTime() -
-          balanceDueDaysBeforeStart *
-            24 *
-            60 *
-            60 *
-            1000,
-      ) < bookingStartDate
-    ) {
-      throw new CustomError(
-        "Balance due date cannot be before booking start date",
-        400,
-      );
-    }
-  }
-
+  if (input.maxParticipants !== undefined && input.maxParticipants < existingSchedule.maxParticipants - existingSchedule.availableSeats) throw new CustomError("Capacity cannot be lower than existing booked seats", 400);
+  if (existingPackage.participants === "ADULTS_ONLY" && input.childPrice != null && input.childPrice !== existingSchedule.childPrice) throw new CustomError("Adults-only packages cannot set a child price", 400);
   return updatePackageSchedule(
     scheduleId,
     input,
@@ -1167,6 +1030,7 @@ export const openPackageScheduleService = async (
   }
 
   await assertCanEditPackage(userId, existingPackage, "You are not authorized to manage this package");
+  if (existingPackage.teamId) await assertPackageTakingBookings(packageId);
 
   const existingSchedule =
     await findPackageScheduleById(scheduleId);
@@ -1250,37 +1114,6 @@ export const publishPackageService = async (
     );
   }
 
-  if (!existingPackage.title) {
-    throw new CustomError(
-      "Package title is required before publishing",
-      400,
-    );
-  }
-
-  if (!existingPackage.locationId) {
-    throw new CustomError(
-      "Package location is required before publishing",
-      400,
-    );
-  }
-
-  if (
-    !existingPackage.durationDays ||
-    !existingPackage.difficulty
-  ) {
-    throw new CustomError(
-      "Package basics must be completed before publishing",
-      400,
-    );
-  }
-
-  if (existingPackage.itineraryDays.length === 0) {
-    throw new CustomError(
-      "Package itinerary is required before publishing",
-      400,
-    );
-  }
-
   // A team package needs the team to still reach the trek's level
   // (team-accounts-checklist.md §1); members may have left since the draft.
   if (existingPackage.teamId && (await findUserRole(userId)) !== "ADMIN") {
@@ -1299,7 +1132,7 @@ export const publishPackageService = async (
 
   // No departure is needed: a published package without one can be found
   // and enquired about, and becomes bookable once a departure opens
-  // (package-create-checklist.md Â§7).
+  // (package-create-checklist.md §7).
   const missing = missingForPublish(existingPackage);
 
   if (missing.length > 0) {
@@ -1354,6 +1187,15 @@ export const deactivatePackageService = async (
 };
 
 
+/** Scoutripper's own 1 to 5 rating, set by staff (all-packages-listing-checklist.md §3). */
+export const setEcoRatingService = async (packageId: string, ecoRating: number | null) => {
+  if (!(await findPackageById(packageId))) {
+    throw new CustomError("Package not found", 404);
+  }
+
+  return updatePackageEcoRating(packageId, ecoRating);
+};
+
 export const getMyActivitiesService = async (
   userId: string,
   query: GetMyActivitiesQuery,
@@ -1370,8 +1212,12 @@ export const getMyActivitiesService = async (
     await findVendorPackages(userId, query);
 
   const now = new Date();
+  const eligibilities = await bookingEligibilityFor(packages.map((pkg) => ({
+    id: pkg.id, teamId: pkg.teamId, difficulty: pkg.masterTrek?.difficulty ?? pkg.difficulty,
+  })));
 
   const items = packages.map((pkg) => {
+    const eligibility = eligibilities.get(pkg.id)!;
     const nextSchedule =
       pkg.schedules.find(
         (schedule) =>
@@ -1382,6 +1228,13 @@ export const getMyActivitiesService = async (
       id: pkg.id,
       title: pkg.title,
       status: pkg.status,
+      ...eligibility,
+      state: pkg.status === "DRAFT" ? "DRAFT" as const : pkg.status === "CANCELLED" ? "CLOSED" as const : pkg.status === "PUBLISHED" && eligibility.takingBookings && pkg.schedules.some(s => s.startDate > now && s.availableSeats > 0 && (!s.bookingStartDate || s.bookingStartDate <= now) && (!s.bookingEndDate || s.bookingEndDate >= now)) ? "ACTIVE" as const : "INACTIVE" as const,
+      coverImageUrl: pkg.galleryImages?.[0] ?? pkg.masterTrek?.coverImageUrl ?? null,
+      location: pkg.location,
+      distanceKm: pkg.distanceKm,
+      difficulty: pkg.difficulty,
+      maxAltitude: pkg.masterTrek?.maxAltitude ?? null,
       durationDays: pkg.durationDays,
       durationHours: pkg.durationHours ?? null,
       itineraryType: pkg.itineraryType,
@@ -1395,6 +1248,7 @@ export const getMyActivitiesService = async (
             currency: nextSchedule.currency,
             startDate: nextSchedule.startDate,
             endDate: nextSchedule.endDate,
+            maxParticipants: nextSchedule.maxParticipants,
             availableSeats:
               nextSchedule.availableSeats,
           }
@@ -1421,6 +1275,10 @@ export const getMyActivitiesService = async (
 
 
 
+const eligibilityKey = (pkg: { id: string; teamId: string | null; masterTrek: { difficulty: Difficulty | null } }) => ({
+  id: pkg.id, teamId: pkg.teamId, difficulty: pkg.masterTrek.difficulty,
+});
+
 export const searchPublicPackagesService = async (
   query: SearchPackagesQuery,
 ): Promise<SearchPackagesResponse> => {
@@ -1429,66 +1287,11 @@ export const searchPublicPackagesService = async (
   const { packages, total } =
     await searchPublicPackages(query, now);
 
-    const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
-
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
-
-  if (schedule.adultPrice !== null) {
-    return schedule.adultPrice;
-  }
-
-  if (schedule.childPrice !== null) {
-    return schedule.childPrice;
-  }
-
-  return null;
-};
-
-    const getStartingPriceAndCurrency = (
-  schedules: Array<{
-    price: number | null;
-    adultPrice: number | null;
-    childPrice: number | null;
-    currency: string;
-  }>,
-): { startingPrice: number | null; currency: string | null } => {
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const schedule of schedules) {
-    const displayPrice = getScheduleDisplayPrice(schedule);
-    if (displayPrice === null) continue;
-
-    if (startingPrice === null || displayPrice < startingPrice) {
-      startingPrice = displayPrice;
-      currency = schedule.currency;
-    }
-  }
-
-  return { startingPrice, currency };
-};
-
+  const eligibilities = await bookingEligibilityFor(packages.map(eligibilityKey));
 
   const items: PublicPackageSearchItem[] = packages.map(
     (pkg) => {
-      const { startingPrice, currency } = getStartingPriceAndCurrency(
-        pkg.schedules,
-      );
+      const { startingPrice, currency } = startingFare(pkg.schedules);
 
       let rating: number | null = null;
       if (pkg.reviews.length > 0) {
@@ -1523,6 +1326,7 @@ export const searchPublicPackagesService = async (
         startingPrice,
         originalPrice: null,
         currency,
+        ...eligibilities.get(pkg.id)!,
       };
     },
   );
@@ -1544,8 +1348,23 @@ export const searchPublicPackagesService = async (
 
 
 
+/** The departures of the first `months` months, counted from the first one, and the month to ask for next. */
+const firstMonths = <T extends { startDate: Date }>(schedules: T[], months?: number) => {
+  const first = schedules[0]?.startDate;
+  if (!months || !first) return { schedules, nextFrom: null };
+
+  const end = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + months, 1));
+  const next = schedules.find(({ startDate }) => startDate >= end);
+
+  return {
+    schedules: schedules.filter(({ startDate }) => startDate < end),
+    nextFrom: next ? `${next.startDate.toISOString().slice(0, 7)}-01` : null,
+  };
+};
+
 export const getPublicPackageDetailService = async (
   packageId: string,
+  months?: number,
 ): Promise<PublicPackageDetail> => {
   const pkg = await findPublicPackageDetail(packageId);
 
@@ -1553,9 +1372,11 @@ export const getPublicPackageDetailService = async (
     throw new CustomError("Package not found", 404);
   }
 
-  const guideProfile = await getGuideProfileService(pkg.createdBy.id);
-
-  const { byPackage } = await getBookingCounts();
+  const [guideProfile, { byPackage }, locationContext, eligibility] = await Promise.all([
+    getGuideProfileService(pkg.createdBy.id), getBookingCounts(),
+    getLocationContextService(pkg.location?.id ?? pkg.masterTrek?.locationId ?? null),
+    teamBookingEligibility(pkg.teamId, pkg.masterTrek?.difficulty),
+  ]);
   const packageReviews = (pkg as { reviews?: { rating: number }[] }).reviews ?? [];
   const packageRating = packageReviews.length
     ? Math.round((packageReviews.reduce((sum, r) => sum + r.rating, 0) / packageReviews.length) * 10) / 10
@@ -1563,8 +1384,10 @@ export const getPublicPackageDetailService = async (
   const tags = resolvePackageTags(
     tagFactsFor(
       {
+        participants: pkg.participants,
         route: pkg.route ?? null,
         durationDays: pkg.durationDays ?? null,
+        durationHours: pkg.durationHours ?? null,
         publishedAt: pkg.publishedAt ?? null,
         tags: pkg.tags as unknown as StoredTag[],
       },
@@ -1578,60 +1401,16 @@ export const getPublicPackageDetailService = async (
     ),
   );
 
-  const locationContext = await getLocationContextService(
-    pkg.location?.id ?? pkg.masterTrek?.locationId ?? null,
-  );
 
 
-   const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
 
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
-
-  return null;
-};
-
-    const getStartingPrice = (
-  schedules: Array<{
-    price: number | null;
-    adultPrice: number | null;
-    childPrice: number | null;
-  }>,
-): number | null => {
-  const prices = schedules
-    .map(getScheduleDisplayPrice)
-    .filter(
-      (price): price is number =>
-        price !== null,
-    );
-
-  return prices.length > 0
-    ? Math.min(...prices)
-    : null;
-};
-
-
-  const startingPrice = getStartingPrice(
-    pkg.schedules,
-  );
-  const firstSchedule = pkg.schedules[0] ?? null;
-
+  // Priced over every open departure, also when only some months are returned.
+  const { startingPrice, currency } = startingFare(pkg.schedules);
+  const { schedules, nextFrom } = firstMonths(pkg.schedules, months);
 
   return {
+    ...eligibility,
+    participants: pkg.participants, minChildAge: pkg.minChildAge, maxChildAge: pkg.maxChildAge,
     id: pkg.id,
 
     title: pkg.title,
@@ -1651,6 +1430,7 @@ export const getPublicPackageDetailService = async (
     durationHours: pkg.durationHours ?? null,
     itineraryType: pkg.itineraryType,
     distanceKm: pkg.distanceKm,
+    ecoRating: pkg.ecoRating ?? null,
 
     // For team packages the guide is the member who created the package.
     trekLeader: {
@@ -1706,9 +1486,10 @@ export const getPublicPackageDetailService = async (
     ...locationContext,
 
     startingPrice,
-    currency: firstSchedule?.currency ?? null,
+    currency,
 
-    schedules: pkg.schedules,
+    schedules,
+    nextFrom,
   };
 };
 
@@ -1734,54 +1515,10 @@ export const getPackagesByLocationService = async (
       query,
     );
 
-    const getScheduleDisplayPrice = (schedule: {
-  price: number | null;
-  adultPrice: number | null;
-  childPrice: number | null;
-}): number | null => {
-  if (schedule.price !== null) {
-    return schedule.price;
-  }
-
-  if (
-    schedule.adultPrice !== null &&
-    schedule.childPrice !== null
-  ) {
-    return Math.min(
-      schedule.adultPrice,
-      schedule.childPrice,
-    );
-  }
-
-  return null;
-};
-
-    const getStartingPrice = (
-  schedules: Array<{
-    price: number | null;
-    adultPrice: number | null;
-    childPrice: number | null;
-  }>,
-): number | null => {
-  const prices = schedules
-    .map(getScheduleDisplayPrice)
-    .filter(
-      (price): price is number =>
-        price !== null,
-    );
-
-  return prices.length > 0
-    ? Math.min(...prices)
-    : null;
-};
-
-
+  const eligibilities = await bookingEligibilityFor(packages.map(eligibilityKey));
 
   const items = packages.map((pkg) => {
-    const startingPrice = getStartingPrice(
-      pkg.schedules,
-    );
-    const firstSchedule = pkg.schedules[0] ?? null;
+    const { startingPrice, currency } = startingFare(pkg.schedules);
 
     return {
       id: pkg.id,
@@ -1813,7 +1550,8 @@ export const getPackagesByLocationService = async (
       startingPrice,
       originalPrice: null,
 
-      currency: firstSchedule?.currency ?? null,
+      currency,
+      ...eligibilities.get(pkg.id)!,
     };
   });
 
@@ -1835,6 +1573,7 @@ export const getPackagesByLocationService = async (
 
 export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuery) => {
   const schedules = await findUpcomingDepartures(query);
+  const eligibilities = await bookingEligibilityFor(schedules.map(({ package: pkg }) => eligibilityKey(pkg)));
   const rows = schedules.map((schedule) => {
     const pkg = schedule.package;
     const trek = pkg.masterTrek;
@@ -1864,6 +1603,8 @@ export const getUpcomingDeparturesService = async (query: UpcomingDeparturesQuer
       currency: schedule.currency,
       availableSeats: schedule.availableSeats,
       maxParticipants: schedule.maxParticipants,
+      almostFull: schedule.availableSeats <= LIMITED_SEATS_THRESHOLD,
+      ...eligibilities.get(pkg.id)!,
       trekLeader: {
         id: guide.id,
         name: guide.name,
@@ -1909,17 +1650,17 @@ export const getPackageCreationContextsService = async (
       );
     }
 
-    // Experience roles get no individual trek context (trek-access-checklist.md Â§1).
-    const maxDifficulty = trekMaxDifficulty(vendor.vendorProfile.vendorType);
+    // Experience roles get no individual trek context (trek-access-checklist.md §1).
+    const level = teamMaxDifficulty(vendorRoles(vendor.vendorProfile));
 
-    if (maxDifficulty) {
+    if (level) {
       contexts.push({
         type: "INDIVIDUAL",
         teamId: null,
         name: vendor.name,
         logoUrl: vendor.avatarUrl,
-        vendorType: vendor.vendorProfile.vendorType,
-        maxDifficulty,
+        vendorType: level.vendorType,
+        maxDifficulty: level.maxDifficulty,
       });
     }
   }
@@ -1932,7 +1673,7 @@ export const getPackageCreationContextsService = async (
   for (const membership of memberships) {
     // Only trek-role members count; a team without one gets no trek context.
     const level = teamMaxDifficulty(
-      membership.team.members.map((member) => member.user.vendorProfile?.vendorType),
+      membership.team.members.flatMap((member) => vendorRoles(member.user.vendorProfile)),
     );
 
     if (!level) {

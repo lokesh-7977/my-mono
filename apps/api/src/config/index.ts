@@ -40,6 +40,7 @@ const envSchema = z.object({
      * or deleted. Empty = the bucket root. Overrides a folder given in R2_BUCKET.
      */
     R2_ROOT: z.string().optional(),
+    R2_PRIVATE_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/).optional(),
 
     R2_PUBLIC_URL: z
         .url("R2_PUBLIC_URL must be a valid URL")

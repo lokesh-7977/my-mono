@@ -151,7 +151,8 @@ PaymentRoutes.openapi(
 
     tags: ["Payment"],
 
-    summary: "Verify Razorpay payment",
+    summary: "Verify checkout signature and read webhook-confirmed payment status",
+    description: "Does not settle payments. Returns the current stored payment and booking status; paidAt is null until a captured webhook has been processed.",
 
     security: [
       {

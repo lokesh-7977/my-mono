@@ -4,7 +4,6 @@ import type { TrekStatus } from "@mono/database";
 import type { MasterTrekListItemResponse, MasterTrekVendorListItemResponse, MasterTrekVendorResponse } from "../types/index.js";
 
 export const findMasterTrekById = async (trekId: string) => {
-    console.log("trekId :",trekId );
   return prisma.masterTrek.findUnique({
     where: {
       id: trekId,
@@ -384,7 +383,7 @@ export const getMasterTrekBySlugUser = async (
           visibility: "PUBLIC",
           status: "PUBLISHED",
         },
-        include: {
+        select: {
           schedules: {
             where: {
               status: "OPEN",
@@ -395,6 +394,7 @@ export const getMasterTrekBySlugUser = async (
                 gte: now,
               },
             },
+            select: { price: true, adultPrice: true, childPrice: true, currency: true },
             orderBy: {
               startDate: "asc",
             },

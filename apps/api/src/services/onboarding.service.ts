@@ -1,3 +1,4 @@
+import type { DocumentType } from "@mono/database";
 import { logger } from "../utils/logger.js";
 import * as OnboardingRepository from "../repositories/onboarding.repository.js";
 import type {
@@ -434,11 +435,16 @@ export const deleteUserExperienceService = async (
 const requireEditableDocuments = (userId: string) => requireEditableOnboarding(userId, "Documents");
 
 /** Validated input -> stored fields: the document URL is resolved, issueYear becomes issuedAt. */
-const toCertificationData = async (
+export const toCertificationData = async (
   userId: string,
   data: UpdateUserCertificationInput,
-  alreadyStored: string[] = [],
+  stored?: { certificateUrl: string; documentType: DocumentType | null },
 ): Promise<UserCertificationData> => {
+  // Aadhaar and PAN numbers are never stored (onboarding-profile-checklist.md §3).
+  if (data.certificateNumber && (data.documentType ?? stored?.documentType) === "IDENTITY_PROOF") {
+    throw new CustomError("Don't send the number of an identity document. Staff check it on the uploaded file", 400);
+  }
+
   const { certificateUrl, certificateMediaId, issuedAt, issueYear, expiresAt, ...rest } = data;
   const document = await resolveImageField(
     userId,
@@ -447,7 +453,7 @@ const toCertificationData = async (
       mediaIds: certificateMediaId === undefined ? undefined : [certificateMediaId],
     },
     "CERTIFICATE",
-    alreadyStored,
+    stored ? [stored.certificateUrl] : [],
   );
 
   return {
@@ -504,7 +510,7 @@ export const updateUserCertificationService = async (
 ): Promise<UserCertificationResponse> => {
   await requireEditableDocuments(userId);
   const certification = await requireOwnCertification(userId, certificationId);
-  const fields = await toCertificationData(userId, data, [certification.certificateUrl]);
+  const fields = await toCertificationData(userId, data, certification);
 
   return withIssueYear(await OnboardingRepository.updateUserCertification(certificationId, fields));
 };

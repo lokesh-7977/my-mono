@@ -1,5 +1,7 @@
 import {
     DeleteObjectCommand,
+    GetObjectCommand,
+    CopyObjectCommand,
     HeadObjectCommand,
     PutObjectCommand,
     S3Client,
@@ -24,6 +26,11 @@ const assertInsideRoot = (key: string): void => {
     }
 };
 
+const privateBucket = () => {
+    if (!config.R2_PRIVATE_BUCKET || config.R2_PRIVATE_BUCKET === config.R2_BUCKET) throw new Error("Configure a separate private R2_PRIVATE_BUCKET for certificates");
+    return config.R2_PRIVATE_BUCKET;
+};
+
 const r2 = new S3Client({
     region: "auto",
     // Newer AWS SDKs add a CRC32 checksum to every request by default. On a
@@ -43,12 +50,13 @@ export const presignPut = async (
     key: string,
     contentType: string,
     contentLength: number,
+    privateFile = false,
 ): Promise<string> => {
     assertInsideRoot(key);
     return getSignedUrl(
         r2,
         new PutObjectCommand({
-            Bucket: config.R2_BUCKET,
+            Bucket: privateFile ? privateBucket() : config.R2_BUCKET,
             Key: key,
             ContentType: contentType,
             ContentLength: contentLength,
@@ -64,11 +72,12 @@ export const presignPut = async (
 
 export const headObject = async (
     key: string,
+    privateFile = false,
 ): Promise<{ size: number; contentType?: string } | null> => {
     assertInsideRoot(key);
     try {
         const result = await r2.send(
-            new HeadObjectCommand({ Bucket: config.R2_BUCKET, Key: key }),
+            new HeadObjectCommand({ Bucket: privateFile ? privateBucket() : config.R2_BUCKET, Key: key }),
         );
 
         return {
@@ -88,12 +97,21 @@ export const headObject = async (
     }
 };
 
-export const deleteObject = async (key: string): Promise<void> => {
+export const deleteObject = async (key: string, privateFile = false): Promise<void> => {
     assertInsideRoot(key);
     await r2.send(
-        new DeleteObjectCommand({ Bucket: config.R2_BUCKET, Key: key }),
+        new DeleteObjectCommand({ Bucket: privateFile ? privateBucket() : config.R2_BUCKET, Key: key }),
     );
 };
 
 export const publicUrl = (key: string): string =>
     `${config.R2_PUBLIC_URL}/${key}`;
+
+export const presignPrivateGet = async (key: string): Promise<string> => {
+    assertInsideRoot(key);
+    return getSignedUrl(r2, new GetObjectCommand({ Bucket: privateBucket(), Key: key }), { expiresIn: Math.min(config.R2_PRESIGN_EXPIRY_SECONDS, 300) });
+};
+export const copyToPrivate = async (oldKey: string, newKey: string) => {
+    assertInsideRoot(oldKey); assertInsideRoot(newKey);
+    await r2.send(new CopyObjectCommand({ Bucket: privateBucket(), Key: newKey, CopySource: `${config.R2_BUCKET}/${oldKey.split("/").map(encodeURIComponent).join("/")}` }));
+};

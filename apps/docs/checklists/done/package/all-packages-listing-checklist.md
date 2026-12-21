@@ -1,6 +1,6 @@
 # All packages page (filters, search, pagination) — backend checklist
 
-**Status:** Implemented (2026-12-11) except Eco Rating, moved to [`../../package/all-packages-listing-checklist.md`](../../package/all-packages-listing-checklist.md). Decisions in "Resolution".
+**Status:** Implemented (2026-12-11; Eco Rating and child-friendly treks on 2026-12-19).
 
 **Audience:** Backend team.
 
@@ -76,3 +76,14 @@ Implemented in `c0335dc` (`feat(api): add public package listing and wishlist`).
 `GET /api/package/public` and `GET /api/package/master-trek/{masterTrekId}` share filters and cards. The public endpoint returns cards in `data` with `nextCursor`, `hasNextPage`, and `total` on the envelope. `GET /api/package/filters` supplies filter options. Use `sort=departure_asc` for the homepage link. `/api/package/search` retains its legacy envelope and card fields.
 
 Search includes active tag names and slugs for specialty, and location names throughout the ancestor chain. Location filtering includes descendants of the selected node. Packages without upcoming departures appear with a null price unless a date or price filter is set. Package detail URLs still use the package ID, which is also returned as the card's `slug`. Eco Rating requires a product definition.
+
+## Eco Rating (shipped 2026-12-19)
+
+- [x] `Package.ecoRating`: a whole number 1 to 5 that **staff** set with `PATCH /api/admin/packages/{id}/eco-rating { ecoRating }` (`null` removes it). Returned on cards and the public package page.
+- [x] `minEcoRating` filter on both listings; `ecoRatedCount` on `GET /api/package/filters`, so the page can hide the filter while nothing is rated.
+
+## Child-friendly treks (shipped 2026-12-19)
+
+- [x] `childFriendly=true` and `childAge=1..18` on both listings, filtered in the database query; `childFriendlyCount` on `GET /api/package/filters`. `childAge` implies `childFriendly`; `ALL_AGES` matches every age.
+- [x] Derived tag `child-friendly`, never for `ADULTS_ONLY`. **Its place: right after Scoutripper's own tags**, before difficulty, route and duration, so it shows on cards that fit only a few.
+- [x] A child price of 0 (children free) no longer makes a card say "from ₹0": the starting price is then the adult price.

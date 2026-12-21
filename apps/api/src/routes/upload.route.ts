@@ -1,3 +1,5 @@
+import { prisma } from "../utils/prisma.js";
+
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { authMiddleware } from "../middlewares/auth.middleware.js";
 import ApiResponse from "../utils/api-response.js";
@@ -126,3 +128,17 @@ uploadRoutes.openapi(
   }),
   deleteMediaController as any,
 );
+
+uploadRoutes.openapi(createRoute({
+  method: "get", path: "/certifications/{id}/download", tags: ["Upload"], summary: "Get an owner/staff-only certificate download link (5 minutes)",
+  middleware: [authMiddleware], security,
+  request: { params: z.object({ id: z.string().min(1) }) },
+  responses: { 200: { ...json(SuccessSchema), description: "Private download" }, ...errors("Document not found") },
+}), (async (c: import("hono").Context) => {
+  const doc = await prisma.userCertification.findUnique({ where: { id: c.req.param("id")! } });
+  if (!doc || (doc.userId !== c.get("userId") && c.get("role") !== "ADMIN")) return ApiResponse.error("Document not found", 404).send(c);
+  if (!doc.certificateUrl.startsWith("private://")) return ApiResponse.error("Document awaits private-storage migration", 409).send(c);
+  const { presignPrivateGet } = await import("../lib/r2.service.js");
+  c.header("Cache-Control", "private, no-store");
+  return ApiResponse.success("Download link", { url: await presignPrivateGet(doc.certificateUrl.slice(10)), expiresIn: 300 }).send(c);
+}) as any);

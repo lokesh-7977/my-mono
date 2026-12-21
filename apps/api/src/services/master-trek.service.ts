@@ -1,3 +1,4 @@
+import { startingFare } from "../utils/starting-price.js";
 import { getLocationContextService } from "./location.service.js";
 import type { LocationContext } from "../types/location.js";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../repositories/master-trek.repository.js";
 
 import type { CreateMasterTrekRequest, GetAllMasterTreksResponse, GetAllMasterTreksUserResponse, GetAllMasterTreksVendorResponse, MasterTrekByIdResponse, MasterTrekUserListItemResponse, MasterTrekUserResponse, MasterTrekVendorResponse, UpdateMasterTrekRequest } from "../types/index.js";
+import { logger } from "../utils/logger.js";
 import { CustomError } from "../utils/custom-error.js";
 import { resolveTrekMedia } from "./staff-media.service.js";
 import type { MasterTrek, TrekStatus } from "@mono/database";
@@ -246,13 +248,11 @@ export const createMasterTrek = async (
 
     return trek;
   } catch (error) {
-    console.error(
-    "ACTUAL CREATE MASTER TREK ERROR:",
-    error,
-  );
     if (error instanceof CustomError) {
       throw error;
     }
+
+    logger.error({ error }, "Failed to create master trek");
 
     throw new CustomError(
       "Failed to create trek",
@@ -471,13 +471,11 @@ export const updateMasterTrekService = async (
     return updatedTrek;
 
   } catch (error) {
-    console.error(
-    "ACTUAL UPDATE MASTER TREK ERROR:",
-    error,
-  );
     if (error instanceof CustomError) {
       throw error;
     }
+
+    logger.error({ error }, "Failed to update master trek");
 
     throw new CustomError(
       "Failed to update trek",
@@ -630,30 +628,7 @@ export const getAllMasterTreksUserService = async (
       : null;
 
   const formattedTreks: MasterTrekUserListItemResponse[] = data.map((trek) => {
-    let startingPrice: number | null = null;
-    let currency: string | null = null;
-
-    for (const pkg of trek.packages) {
-      for (const schedule of pkg.schedules) {
-        const displayPrice =
-          schedule.price !== null
-            ? schedule.price
-            : schedule.adultPrice !== null &&
-                schedule.childPrice !== null
-              ? Math.min(
-                  schedule.adultPrice,
-                  schedule.childPrice,
-                )
-              : null;
-
-        if (displayPrice !== null) {
-          if (startingPrice === null || displayPrice < startingPrice) {
-            startingPrice = displayPrice;
-            currency = schedule.currency;
-          }
-        }
-      }
-    }
+    const { startingPrice, currency } = startingFare(trek.packages.flatMap((pkg) => pkg.schedules));
 
     return {
       ...trek,
@@ -672,7 +647,7 @@ export const getAllMasterTreksUserService = async (
 
 export const getMasterTrekBySlugUserService = async (
   slug: string,
-): Promise<MasterTrekUserResponse & LocationContext> => {
+): Promise<Omit<MasterTrekUserResponse, "packages"> & LocationContext> => {
   const trek = await getMasterTrekBySlugUser(slug);
 
   if (!trek || trek.status !== "ACTIVE") {
@@ -682,35 +657,13 @@ export const getMasterTrekBySlugUserService = async (
     );
   }
 
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const pkg of trek.packages) {
-    for (const schedule of pkg.schedules) {
-      const displayPrice =
-        schedule.price !== null
-          ? schedule.price
-          : schedule.adultPrice !== null &&
-              schedule.childPrice !== null
-            ? Math.min(
-                schedule.adultPrice,
-                schedule.childPrice,
-              )
-            : null;
-
-      if (displayPrice !== null) {
-        if (startingPrice === null || displayPrice < startingPrice) {
-          startingPrice = displayPrice;
-          currency = schedule.currency;
-        }
-      }
-    }
-  }
+  const { startingPrice, currency } = startingFare(trek.packages.flatMap((pkg) => pkg.schedules));
 
   const locationContext = await getLocationContextService(trek.locationId);
 
+  const { packages, ...detail } = trek;
   return {
-    ...trek,
+    ...detail,
     startingPrice,
     currency,
     ...locationContext,
@@ -729,30 +682,7 @@ export const getMasterTrekByIdUserService = async (
     );
   }
 
-  let startingPrice: number | null = null;
-  let currency: string | null = null;
-
-  for (const pkg of trek.packages) {
-    for (const schedule of pkg.schedules) {
-      const displayPrice =
-        schedule.price !== null
-          ? schedule.price
-          : schedule.adultPrice !== null &&
-              schedule.childPrice !== null
-            ? Math.min(
-                schedule.adultPrice,
-                schedule.childPrice,
-              )
-            : null;
-
-      if (displayPrice !== null) {
-        if (startingPrice === null || displayPrice < startingPrice) {
-          startingPrice = displayPrice;
-          currency = schedule.currency;
-        }
-      }
-    }
-  }
+  const { startingPrice, currency } = startingFare(trek.packages.flatMap((pkg) => pkg.schedules));
 
   const locationContext = await getLocationContextService(trek.locationId);
 

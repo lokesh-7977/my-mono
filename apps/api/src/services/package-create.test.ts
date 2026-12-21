@@ -14,7 +14,7 @@ const { UpdatePackageBasicsSchema } = await import("../validators/package.valida
 
 const draft = (extra: Record<string, unknown> = {}) => ({
   id: "p1", createdByUserId: "v1", teamId: null, masterTrekId: "t1", routeId: null, status: "DRAFT",
-  itineraryType: "MULTI_DAY", title: "Hampta Pass", locationId: "STATE:HP", durationDays: 4, difficulty: "MODERATE", publishedAt: null,
+  itineraryType: "MULTI_DAY", title: "Hampta Pass", description: "A guided crossing", locationId: "STATE:HP", durationDays: 4, difficulty: "MODERATE", publishedAt: null,
   galleryImages: ["a", "b", "c", "d", "e"], inclusions: ["Meals"], exclusions: [], packingList: ["Boots"],
   fitnessAndExperienceRequirement: "Jog 5 km", itineraryDays: [{ id: "d1" }], schedules: [],
   defaultPricePaise: null, defaultGroupSize: null,

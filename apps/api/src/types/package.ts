@@ -1,4 +1,4 @@
-import type { DepositType, Difficulty, ItineraryType, PackageStatus, ScheduleStatus, ScheduleType } from "@mono/database";
+import type { DepositType, Difficulty, ItineraryType, PackageStatus, ScheduleStatus, ScheduleType, VendorType } from "@mono/database";
 import type { BulkCancelPackageSchedulesSchema, CancelPackageScheduleSchema, CreatePackageItinerarySchema, CreatePackageScheduleSchema, GetMyActivitiesQuerySchema, LocationPackagesQuerySchema, PackageItineraryDaySchema, SearchPackagesQuerySchema, UpcomingDeparturesQuerySchema, UpdatePackageBasicsSchema, UpdatePackageInclusionsSchema, UpdatePackageItineraryDaySchema, UpdatePackageScheduleSchema, UpdatePackageScheduleTypeSchema } from "../validators/package.validator.js";
 import z from "zod";
 
@@ -206,6 +206,8 @@ export type UpdatePackageInclusionsResponse = {
   fitnessAndExperienceRequirement: string | null;
 
   /** Rupees per trekker; prefills new departures. */
+  defaultAdultPrice: number | null;
+  defaultChildPrice: number | null;
   defaultPrice: number | null;
   /** Prefills new departures' maxParticipants. */
   defaultGroupSize: number | null;
@@ -256,6 +258,8 @@ export type PackageOwnerResponse = {
   exclusions: string[];
   packingList: string[];
   fitnessAndExperienceRequirement: string | null;
+  defaultAdultPrice: number | null;
+  defaultChildPrice: number | null;
   defaultPrice: number | null;
   defaultGroupSize: number | null;
   itineraryDays: {
@@ -356,6 +360,19 @@ currency: string;
   publishedAt: Date | null;
   cancelledAt: Date | null;
   cancellationReason: string | null;
+  /** Set while the team has no guide qualified for this trek: cancelled and refunded at this time. */
+  recoveryDeadline: Date | null;
+
+  unpaidBookings: number;
+  revenue: number;
+  /** The vendor's latest request to cancel this departure, or null. */
+  cancellationRequest: {
+    id: string;
+    status: "PENDING" | "APPROVED" | "REJECTED";
+    reason: string;
+    reviewNote: string | null;
+    createdAt: Date;
+  } | null;
 
   createdAt: Date;
   updatedAt: Date;
@@ -575,6 +592,7 @@ export type PublicPackageItineraryDay = {
 
 
 export type PublicPackageDetail = {
+  participants: string; minChildAge: number | null; maxChildAge: number | null;
   id: string;
 
   title: string | null;
@@ -593,6 +611,8 @@ export type PublicPackageDetail = {
   durationHours: number | null;
   itineraryType: ItineraryType;
   distanceKm: number | null;
+  /** Scoutripper's own rating, 1 to 5; null until staff rate the package. */
+  ecoRating: number | null;
 
   trekLeader: {
     id: string;
@@ -650,7 +670,14 @@ export type PublicPackageDetail = {
   startingPrice: number | null;
   currency: string | null;
 
+  /** Every open departure, or those of the asked `months`. */
   schedules: PublicPackageSchedule[];
+  /** The month to ask GET /public/{id}/departures for next; null when all are here. */
+  nextFrom: string | null;
+
+  /** False while the team has no member qualified for this trek. */
+  takingBookings: boolean;
+  bookingBlockReason: string | null;
 };
 
 export type LocationPackagesQuery = z.infer<
@@ -702,6 +729,8 @@ export type PackageCreationContext =
 export type GuideProfile = {
   /** Verified certificate titles and awarded platform badges. */
   badges: string[];
+  /** The onboarding role and an added trek role; empty until the vendor profile is approved. */
+  roles: VendorType[];
   /** Shown only when the vendor profile is approved. */
   experienceYears: number | null;
   /** Vendor-written overview; shown only when the vendor profile is approved. */

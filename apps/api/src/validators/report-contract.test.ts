@@ -62,8 +62,8 @@ const CONTRACT: Array<[string, unknown, ReadonlyArray<readonly [string, boolean]
   [
     "#36 team update",
     UpdateTeamSchema,
-    opt("name", "description", "contactEmail", "contactPhone", "websiteUrl", "locationId"),
-    ["logoUrl", "city", "state", "country"],
+    opt("name", "description", "contactEmail", "contactPhone", "websiteUrl", "locationId", "logoMediaId", "logoUrl"),
+    ["city", "state", "country"],
   ],
   [
     "#39 team bookings query",

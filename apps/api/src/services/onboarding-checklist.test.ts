@@ -16,6 +16,8 @@ vi.mock("../repositories/onboarding.repository.js", () => ({
   updateVendorType: vi.fn(async (_id: string, vendorType: string) => ({ id: "vp1", vendorType })),
   findUserCertifications: vi.fn(async () => []),
   findUserCertificationById: vi.fn(),
+  createUserCertification: vi.fn(async (_id: string, data: Record<string, unknown>) => ({ id: "d1", ...data })),
+  updateUserCertification: vi.fn(async (_id: string, data: Record<string, unknown>) => ({ id: "d1", ...data })),
   deleteUserCertification: vi.fn(),
   findUserExperienceById: vi.fn(),
   deleteUserExperience: vi.fn(),
@@ -154,6 +156,31 @@ describe("vendor role", () => {
     vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValueOnce(null);
     await expect(Service.updateVendorRoleService("u1", { vendorType: "MOUNTAINEER" }))
       .rejects.toMatchObject({ statusCode: 404 });
+  });
+});
+
+describe("document numbers", () => {
+  const upload = { title: "Aadhaar Card", issuingOrganization: "UIDAI", certificateMediaId: "m1", issueYear: 2020 };
+
+  beforeEach(() => {
+    vi.mocked(Repo.findVendorProfileByUserId).mockResolvedValue(profile("DRAFT"));
+  });
+
+  it("never stores an Aadhaar or PAN number", async () => {
+    await expect(Service.createUserCertificationService("u1", { ...upload, documentType: "IDENTITY_PROOF", certificateNumber: "1234 5678 9012" } as never))
+      .rejects.toMatchObject({ statusCode: 400 });
+    expect(Repo.createUserCertification).not.toHaveBeenCalled();
+  });
+
+  it("refuses the number on a later edit that only sends the number", async () => {
+    vi.mocked(Repo.findUserCertificationById).mockResolvedValue({ id: "d1", userId: "u1", documentType: "IDENTITY_PROOF", certificateUrl: "private://x" } as never);
+    await expect(Service.updateUserCertificationService("u1", "d1", { certificateNumber: "1234 5678 9012" } as never)).rejects.toMatchObject({ statusCode: 400 });
+    expect(Repo.updateUserCertification).not.toHaveBeenCalled();
+  });
+
+  it("keeps the number of a professional certificate", async () => {
+    await Service.createUserCertificationService("u1", { ...upload, title: "BMC", documentType: "PROFESSIONAL_CERTIFICATION", certificateNumber: "NIM-1" } as never);
+    expect(vi.mocked(Repo.createUserCertification).mock.calls[0]![1]).toMatchObject({ certificateNumber: "NIM-1" });
   });
 });
 

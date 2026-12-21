@@ -30,6 +30,8 @@ export type TeamVendorSearchResult = {
   state: string | null;
 
   vendorType: string | null;
+  /** Trek role added by an approved upgrade, next to vendorType. */
+  trekRole: string | null;
   experienceYears: number | null;
 };
 
@@ -217,6 +219,8 @@ export type TeamPublicProfileResponse = {
     title: string | null;
     description: string | null;
     galleryImages: string[];
+    takingBookings: boolean;
+    bookingBlockReason: string | null;
   }[];
 
   createdAt: Date;
@@ -333,6 +337,7 @@ export type TeamBookingsRepositoryData = {
 
     adultCount: number;
     childCount: number;
+    childAges: number[];
     participantCount: number;
 
     totalAmount: number;
@@ -364,6 +369,11 @@ export type MyTeam = {
   /** The team's trek level: its best approved trek-role member's; null when none. */
   maxDifficulty: Difficulty | null;
   highestVendorType: VendorType | null;
+};
+
+/** A membership that ended, with the published packages the team can no longer take bookings for. */
+export type TeamMembershipEnded = TeamMembershipChange & {
+  affectedPackages: { id: string; title: string | null }[];
 };
 
 /** A membership after leaving, removal or an ownership change. */
