@@ -1,6 +1,6 @@
 # Onboarding profile — backend checklist
 
-**Status:** Implemented (2026-12-10; second round 2026-12-11, below). The only open item (`certificateNumber`, a client decision) is in [`../../onboarding/onboarding-profile-checklist.md`](../../onboarding/onboarding-profile-checklist.md).
+**Status:** Implemented (2026-12-10; second round 2026-12-11, below). `certificateNumber`, the identity documents and language names shipped on 2026-12-19 (last section). Only the clean-up of files already shared is left, in [`../../onboarding/onboarding-profile-checklist.md`](../../onboarding/onboarding-profile-checklist.md).
 
 **Audience:** Backend team.
 
@@ -126,3 +126,27 @@ Moved here from the open checklist once implemented.
 Needs `prisma db push` (adds `VendorProfile.regionIds`), then `pnpm --filter api backfill:vendor-regions` (add `--dry-run` first) to fill `regionIds` from the stored state names; names with no matching state are reported and stay only in `regionsWorkedIn`.
 
 **Frontend:** the Experience step sends `regionIds` (`state.id`) and prefills from `regions`; uploads send the media id returned by `POST /api/upload` instead of the URL; the admin routes trekkers from `session.user.onboardingStatus` and drops the extra `GET /vendor-profile` in `server-session.ts`.
+
+## Shipped by 2026-12-19 (moved from the open checklist on 2026-12-21)
+
+### 3. Documents
+
+- [x] **`certificateNumber`: kept optional and not collected** (2026-12-19, the first option; the client may still change it). The API now refuses (400) a number on an `IDENTITY_PROOF`, so no Aadhaar or PAN number is stored.
+
+  The question was: For identity documents this is the Aadhaar or PAN number, which is sensitive personal data (Aadhaar especially is regulated). It is optional today and the form doesn't collect it. Options:
+  - keep it optional and don't collect it (simplest; staff verify from the uploaded file);
+  - collect it only for some types, store Aadhaar masked (last 4 digits) and encrypted at rest, never return the full value.
+
+### 4. Identity documents are public (urgent)
+
+- [x] **Stop returning them.** Public responses include only `PROFESSIONAL_CERTIFICATION`, `SAFETY_TRAINING` and `PROFESSIONAL_LICENSE`. Never `IDENTITY_PROOF`; `INSURANCE`, `OTHER` and documents without a `documentType` stay private too. All three places:
+  - `GET /api/vendor/{vendorId}/public-profile` (`vendor.repository.ts`);
+  - `GET /api/team/{teamId}/public-profile`, for each member (`team.repository.ts`);
+  - the guide's badges on `GET /api/package/public/{id}` (`guide-profile.repository.ts`): they show "Aadhaar Card" as a badge.
+- [x] **Drop `certificateUrl`, `certificateNumber` and `verificationStatus` from public responses**, for every document. The website uses only the title, issuer and dates.
+- [x] **Make the files private.** `CERTIFICATE` uploads are served from the public image domain. Keep them in a private bucket, and give the owner and staff short-lived signed links.
+- [x] Add a test that an approved `IDENTITY_PROOF` never appears in a public response (`identity-document-privacy.test.ts`, 2026-12-19: all three places, and the file link and number).
+
+### 5. Language names on public profiles
+
+- [x] `GET /api/vendor/{vendorId}/public-profile` returns `languages` as `[{ code, name }]`, like the onboarding profile does, instead of bare codes (`["hi", "en"]`). The website loads the whole language list to show the names. Check the team's public profile too.

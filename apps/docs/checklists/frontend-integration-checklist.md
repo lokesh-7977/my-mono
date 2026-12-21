@@ -54,8 +54,8 @@ Endpoints: `GET /api/package/public/{id}` (#61), `POST /api/package/{id}/enquiri
 ## 4. Homepage — `/`
 
 - [x] Featured Treks from `/api/master-trek/public/featured`.
-- [x] Popular Treks from `/api/master-trek/public/popular` (hidden while empty).
-- [x] "Popular Upcoming Departures" uses `GET /api/package/upcoming-departures` (`components/home/upcoming-departures.tsx`), rows shown as returned, streamed with a shimmer. The mock list is deleted. Cards are not clickable and lack trek name, distance, altitude and rating until backend adds them: see [`package/upcoming-departures-checklist.md`](./done/package/upcoming-departures-checklist.md).
+- [x] Popular Treks is off the homepage (2026-12-18): it isn't in the design, and took the place of Curated Experiences.
+- [x] "Popular Upcoming Departures" uses `GET /api/package/upcoming-departures` (`components/home/upcoming-departures.tsx`), rows shown as returned, streamed with a shimmer. The mock list is deleted. Cards open their package pages and show the trek name, distance, height and rating (2026-12-18); see [`package/upcoming-departures-checklist.md`](./done/package/upcoming-departures-checklist.md).
 - [ ] "Curated Experiences" (`components/home/curated-experiences.tsx`) still uses `MOCK_FEATURED_TREKS` from `lib/featured-treks-mock.ts`. Decide its source (featured treks, or an experiences endpoint) and delete the mock.
 - **Blocked:** Popular Treks is empty until there are 3+ confirmed/completed bookings per trek in the last 90 days.
 
@@ -138,7 +138,7 @@ The backend's part is in [`package/public-pages-speed-checklist.md`](./package/p
 - [ ] Shimmer for each route, in the page's own layout so nothing jumps when the content arrives: package page (gallery, title, price box) first, then master trek, its packages list, host, location, team, homepage.
 - [x] Package page: Featured Treks is in `<Suspense fallback={<FeaturedTreksSkeleton />}>`, as on the master trek page (2026-12-17).
 - [x] Ask once per page (2026-12-17): the trek, package, location and host pages requested the same data twice, for the metadata and the page. `getTrekBySlug`, `getPackageById`, `getLocationPageBySlug` and the host page's `loadHost` are wrapped in React's `cache()`, which shares the answer within one request only.
-- [ ] Trek page: ask for the trek and its packages at the same time; the API takes a slug now ([`package/public-pages-speed-checklist.md`](./package/public-pages-speed-checklist.md) §3).
+- [ ] Trek page: ask for the trek and its packages at the same time; the API takes a slug now ([`public-pages-speed-checklist.md`](./done/package/public-pages-speed-checklist.md) §3).
 - [ ] **Keep "not found" correct for search engines.** Once a shimmer is sent the status is already 200, so a missing trek, package or host no longer answers 404. Next adds a `noindex` tag, which keeps it out of search results, but some crawlers report a "soft 404". Choose per route: check that it exists before anything streams (the proxy can do this), or accept the tag. Test with a wrong address.
 - [ ] Remember public data (treks, packages, hosts, locations, featured treks, languages) for 5 minutes, shared between visitors. Never anything that depends on who is logged in.
 - [x] The login check no longer holds back the page (2026-12-17). `app/layout.tsx` starts it without waiting; only the navbar's account button and the enquiry form wait, each in its own `<Suspense>`. Logged-in visitors see a round placeholder, then their avatar, never "Login". Pages show the gain once they have a shimmer (first item above). Read who is logged in with `useSession()`.
