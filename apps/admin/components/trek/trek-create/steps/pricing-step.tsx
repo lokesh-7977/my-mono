@@ -5,7 +5,7 @@ import { usePackageDraft, usePublishPackage, useUpdatePackageInclusions } from "
 import FormFooter from "@/components/shared/form-footer";
 import { sameJson } from "@/lib/same-json";
 import PricingForm from "../pricing-form";
-import { pricingFromDraft, storesParticipants, toPricingInput, type PricingValues } from "../pricing.schema";
+import { pricingFromDraft, toPricingInput, type PricingValues } from "../pricing.schema";
 import type { SubmitIntent } from "../use-draft-form";
 import type { DraftStepProps } from "./step-props";
 
@@ -20,18 +20,17 @@ export default function PricingStep({ formId, draftId, onNext, onBack }: DraftSt
     const save = useUpdatePackageInclusions(draftId);
     const publish = usePublishPackage(draftId);
     const isDraft = draft.data?.status === "DRAFT";
-    const stored = storesParticipants(draft.data);
     const saved = pricingFromDraft(draft.data);
 
     const submit = async (values: PricingValues, intent: SubmitIntent) => {
-        const input = toPricingInput(values, stored);
+        const input = toPricingInput(values);
         save.reset();
         publish.reset();
         if (intent === "draft") {
             return save.mutate(input, { onSuccess: () => toast.success("Draft saved"), onError: (error) => toast.error(error.message) });
         }
         try {
-            if (!sameJson(input, toPricingInput(saved, stored))) await save.mutateAsync(input);
+            if (!sameJson(input, toPricingInput(saved))) await save.mutateAsync(input);
             if (isDraft) await publish.mutateAsync();
             onNext();
         } catch {
@@ -46,7 +45,7 @@ export default function PricingStep({ formId, draftId, onNext, onBack }: DraftSt
                 <p className="text-muted-foreground">Choose who can join, and the price and group size your departures start from.</p>
             </div>
             <div className="rounded-2xl border border-border/60 bg-white p-8 shadow-sm">
-                <PricingForm formId={formId} defaultValues={saved} childrenNotSaved={!stored} onSubmit={submit} />
+                <PricingForm formId={formId} defaultValues={saved} onSubmit={submit} />
                 <FormFooter
                     formId={formId}
                     onBack={onBack}

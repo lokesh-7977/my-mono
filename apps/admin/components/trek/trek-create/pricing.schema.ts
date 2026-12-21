@@ -62,12 +62,6 @@ export const pricingSchema = pricingDraftSchema.superRefine((values, ctx) => {
   if (!values.maxChildAge) ctx.addIssue({ code: "custom", path: ["maxChildAge"], message: "Enter the oldest age that counts as a child" });
 });
 
-/**
- * Whether the API stores who can join, the child ages and child prices. It doesn't yet
- * (package-create-checklist.md §13). Once it returns them, the form saves them and its notice goes away.
- */
-export const storesParticipants = (draft: PackageDraft | undefined) => draft?.participants !== undefined;
-
 const asText = (value: number | null | undefined) => (value != null ? String(value) : "");
 
 export function pricingFromDraft(draft: PackageDraft | undefined): PricingValues {
@@ -87,13 +81,11 @@ const numberOrNull = (value: string) => (value.trim() ? Number(value) : null);
 
 /**
  * Form values → PATCH /inclusions, which also takes these fields. As on a departure, a package has one
- * price, or an adult and a child price. `stored`: see storesParticipants; without it only the price
- * (the adults' one) and the group size are sent.
+ * price, or an adult and a child price.
  */
-export function toPricingInput(values: PricingValues, stored: boolean): UpdatePackageInclusionsInput {
+export function toPricingInput(values: PricingValues): UpdatePackageInclusionsInput {
   const price = numberOrNull(values.price);
   const defaultGroupSize = numberOrNull(values.groupSize);
-  if (!stored) return { defaultPrice: price, defaultGroupSize };
 
   const withAges = values.participants === "ADULTS_AND_CHILDREN";
   const mode = priceModeOf(values);

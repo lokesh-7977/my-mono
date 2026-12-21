@@ -36,14 +36,12 @@ interface PricingFormProps {
     /** id of the <form>, so the footer button can submit it. */
     formId: string;
     defaultValues: PricingValues;
-    /** The API can't store who can join and child prices yet: say so once the vendor uses them. */
-    childrenNotSaved: boolean;
     /** Called with valid values only; a draft may leave choices half filled. */
     onSubmit: (values: PricingValues, intent: SubmitIntent) => void;
 }
 
 /** Who can join, and the prices and group size each departure starts from. */
-export default function PricingForm({ formId, defaultValues, childrenNotSaved, onSubmit }: PricingFormProps) {
+export default function PricingForm({ formId, defaultValues, onSubmit }: PricingFormProps) {
     const { control, formProps } = useDraftForm<PricingValues>({
         resolver: zodResolver(pricingSchema),
         draftResolver: zodResolver(pricingDraftSchema),
@@ -60,12 +58,6 @@ export default function PricingForm({ formId, defaultValues, childrenNotSaved, o
                 <FormField control={control} name="participants">
                     {(field) => <FormRadioGroup label="Who can join this trek?" options={PARTICIPANTS} {...field} />}
                 </FormField>
-                {childrenNotSaved && withChildren && (
-                    <p role="status" className="rounded-lg border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-800">
-                        This choice, the child ages and child prices can&apos;t be saved yet: they need a server update. Only the {mode === "SAME" ? "price" : "adult price"} and
-                        the group size are saved for now, and trekkers can book adults only.
-                    </p>
-                )}
             </Section>
 
             {participants === "ADULTS_AND_CHILDREN" && (
