@@ -18,6 +18,7 @@ import { toLocationCrumbs, toNearbyPlaces } from "@/lib/location-content";
 import { PackageProvider } from "@/components/trek/package-details/package-provider";
 import { NearbyPlaces } from "@/components/shared/nearby-places";
 import { FeaturedTreks, FeaturedTreksSkeleton } from "@/components/trek/trek-details/featured-treks";
+import { adultStartingPrice } from "@/lib/adult-price";
 import { childPolicyOf } from "@/lib/child-policy";
 import { isQualification } from "@/lib/qualifications";
 
@@ -54,6 +55,8 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
     }
 
     const title = pkg.title ?? pkg.trekInfo.name;
+    // What an adult pays: the API's startingPrice also counts child prices (public-pages checklist).
+    const fromPrice = adultStartingPrice(pkg.schedules);
     const galleryImages = Array.from(new Set(pkg.galleryImages.filter(Boolean)));
 
     // Tags are resolved and capped by the API (platform, computed, vendor, derived);
@@ -123,8 +126,8 @@ export default async function TrekPackagePage({ params }: TrekPackagePageProps) 
                             <StickySidebar >
                                 <BookingWidget
                                     packageId={pkg.id}
-                                    startingPrice={pkg.startingPrice}
-                                    currency={pkg.currency}
+                                    startingPrice={fromPrice?.price ?? null}
+                                    currency={fromPrice?.currency ?? pkg.currency}
                                     schedules={pkg.schedules}
                                     childPolicy={childPolicyOf(pkg)}
                                 />
