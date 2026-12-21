@@ -1,6 +1,6 @@
 import { apiRequest, apiRequestPage, type ApiPage } from "../service/api-handler";
 import { packageEndpoints } from "./package.endpoints";
-import type { Departure, DepartureUpdate, ItineraryDay, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, NewDeparture, PackageCreationContext, PackageBookingsPage, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { Departure, DepartureUpdate, PackageItinerary, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, NewDeparture, PackageCreationContext, PackageBookingsPage, PackageDraft, PackageRoute, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 
 /** Approved vendors only (403 otherwise). */
 export async function getPackageCreationContexts(accessToken: string): Promise<PackageCreationContext[]> {
@@ -40,23 +40,18 @@ export async function getRouteTemplate(id: string, routeId: string, accessToken:
   return apiRequest<RouteTemplate>({ url: packageEndpoints.routeTemplate(id, routeId).endpoint, headers: auth(accessToken) });
 }
 
-/** Create the package's itinerary (once; 409 after). Without a routeId it is the vendor's own, from scratch. */
-export async function createPackageItinerary(id: string, input: { routeId?: string; itineraryType: ItineraryType; days: ItineraryDayInput[] }, accessToken: string) {
-  return apiRequest<{ packageId: string; routeId: string | null; itineraryType: ItineraryType; days: Array<ItineraryDay & { id: string }> }>({
-    url: packageEndpoints.itinerary(id).endpoint, method: "POST", data: input, headers: auth(accessToken),
+/** The whole itinerary, as PUT /itinerary takes it. A day with an id keeps it; days left out are removed. Without a routeId it is the vendor's own. */
+export interface ItinerarySave {
+  routeId: string | null;
+  itineraryType: ItineraryType;
+  days: Array<ItineraryDayInput & { id?: string }>;
+}
+
+/** Replace the itinerary in one transaction: all or nothing. Works on drafts and published packages. Returns what was saved. */
+export async function replaceItinerary(id: string, { routeId, ...input }: ItinerarySave, accessToken: string): Promise<PackageItinerary> {
+  return apiRequest<PackageItinerary>({
+    url: packageEndpoints.itinerary(id).endpoint, method: "PUT", data: { ...input, ...(routeId && { routeId }) }, headers: auth(accessToken),
   });
-}
-
-export async function addPackageItineraryDay(id: string, input: ItineraryDayInput, accessToken: string) {
-  return apiRequest<ItineraryDay & { id: string }>({ url: packageEndpoints.addItineraryDay(id).endpoint, method: "POST", data: input, headers: auth(accessToken) });
-}
-
-export async function updatePackageItineraryDay(id: string, dayId: string, input: Partial<ItineraryDayInput>, accessToken: string) {
-  return apiRequest<ItineraryDay & { id: string }>({ url: packageEndpoints.itineraryDay(id, dayId).endpoint, method: "PATCH", data: input, headers: auth(accessToken) });
-}
-
-export async function deletePackageItineraryDay(id: string, dayId: string, accessToken: string): Promise<void> {
-  await apiRequest<unknown>({ url: packageEndpoints.itineraryDay(id, dayId).endpoint, method: "DELETE", headers: auth(accessToken) });
 }
 
 /** Save the Inclusions step (owner only). Returns the saved lists. */

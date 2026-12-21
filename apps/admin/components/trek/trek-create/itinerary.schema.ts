@@ -1,6 +1,5 @@
-import type { ItineraryDay, ItineraryDayInput, ItineraryType, PackageItinerary } from "@/api/package/package.types";
-import type { ItinerarySave } from "@/api/package/package.services";
-import { sameJson } from "@/lib/same-json";
+import type { ItineraryDay, ItineraryDayInput, ItineraryType } from "@/api/package/package.types";
+import type { ItinerarySave } from "@/api/package/package.api";
 
 const FEET_PER_METRE = 3.28084;
 export const DESCRIPTION_MAX = 650;
@@ -116,47 +115,17 @@ export function dayInput(item: ItineraryItem, dayNumber: number): ItineraryDayIn
 }
 
 /**
- * New stop times in an order that keeps the stops in time order after every request: later times from
- * the last stop back, then earlier times from the first stop on.
+ * The editor's items → the whole itinerary, as PUT /itinerary replaces it in one transaction. Saved
+ * days keep their id; days left out are removed. Day numbers follow the order in the editor.
  */
-function planRetime(changes: Array<{ id: string; from: string; time: string }>) {
-    const later = changes.filter((change) => change.time > change.from).reverse();
-    const earlier = changes.filter((change) => change.time < change.from);
-    return [...later, ...earlier].map(({ id, time }) => ({ id, time }));
-}
-
-/**
- * The editor's items → what to send. With nothing saved yet: create the itinerary, from the route or
- * (no route) from scratch. Afterwards the type is fixed: remove saved days the vendor deleted, update days whose content or position changed,
- * add new ones. Day numbers follow the order in the editor.
- */
-export function planItinerarySave(items: ItineraryItem[], saved: PackageItinerary, routeId: string | null, type: TrekType): ItinerarySave {
-    const days = items.map((item, index) => ({ item, input: dayInput(item, index + 1) }));
-    const withTime = ({ item, input }: (typeof days)[number]): ItineraryDayInput => (type === "single" ? { ...input, time: item.time } : input);
-    if (!saved.days.length) {
-        return { kind: "create", routeId, itineraryType: itineraryTypeFrom(type), days: days.map(withTime) };
-    }
-    const kept = new Set(items.map((item) => item.serverId).filter(Boolean));
-    const plan = {
-        kind: "update" as const,
-        remove: saved.days.filter((day) => !kept.has(day.id)).map((day) => day.id),
-        update: [] as Array<{ id: string; input: Partial<ItineraryDayInput> }>,
-        add: [] as ItineraryDayInput[],
-        retime: [] as Array<{ id: string; time: string }>,
+export function itinerarySave(items: ItineraryItem[], routeId: string | null, type: TrekType): ItinerarySave {
+    return {
+        routeId,
+        itineraryType: itineraryTypeFrom(type),
+        days: items.map((item, index) => ({
+            ...(item.serverId && { id: item.serverId }),
+            ...dayInput(item, index + 1),
+            ...(type === "single" && { time: item.time }),
+        })),
     };
-    const timeChanges: Array<{ id: string; from: string; time: string }> = [];
-    for (const { item, input } of days) {
-        if (!item.serverId) {
-            plan.add.push(withTime({ item, input }));
-            continue;
-        }
-        const original = saved.days.find((day) => day.id === item.serverId);
-        if (!original || !sameJson(dayInput(itemFromDay(original), original.dayNumber), input)) plan.update.push({ id: item.serverId, input });
-        if (type === "single" && item.time !== (original?.time ?? "")) timeChanges.push({ id: item.serverId, from: original?.time ?? "", time: item.time });
-    }
-    plan.retime = planRetime(timeChanges);
-    return plan;
 }
-
-export const hasItineraryChanges = (plan: ItinerarySave) =>
-    plan.kind === "create" || plan.remove.length + plan.update.length + plan.add.length + plan.retime.length > 0;

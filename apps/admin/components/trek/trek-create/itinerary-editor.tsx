@@ -15,7 +15,7 @@ interface ItineraryEditorProps {
     draftId: string;
     /** The trek's routes, to start from. */
     routes: PackageRoute[];
-    /** The saved itinerary, when there is one: the editor starts from it, and the route and type can't change. */
+    /** The saved itinerary, when there is one: the editor starts from it. The route and type can still change. */
     saved: { items: ItineraryItem[]; routeId: string | null; trekType: TrekType } | null;
     /** e.g. the package name. */
     title: string;
@@ -33,25 +33,26 @@ const defaultRoute = (routes: PackageRoute[]) => routes[0] ?? null;
 const NEW_ROUTE = "__new__";
 
 /**
- * Full-screen itinerary editor: a list of days on the left, the selected day on the right. Until the
- * itinerary is saved, a route dropdown in the header loads that route's template days, so the vendor
- * can compare routes in place. It edits a working copy; nothing is sent until Save.
+ * Full-screen itinerary editor: a list of days on the left, the selected day on the right. A route
+ * dropdown in the header loads that route's template days, so the vendor can compare routes in place,
+ * also after saving. It edits a working copy; nothing is sent until Save, which replaces the whole itinerary.
  */
 export default function ItineraryEditor({ draftId, routes, saved, title, saving, error, onSave, onBack }: ItineraryEditorProps) {
     const [routeId, setRouteId] = useState<string | null>(saved ? saved.routeId : defaultRoute(routes)?.id ?? null);
-    const template = useRouteTemplate(draftId, saved ? null : routeId);
-    const [items, setItems] = useState<ItineraryItem[]>(() => saved?.items ?? (routeId ? [] : [newItineraryItem()]));
-    /** The route whose template the items came from, and whether the vendor has edited them since. */
     const [loadedRouteId, setLoadedRouteId] = useState<string | null>(saved ? routeId : null);
+    // Only a route the vendor picks is loaded: a saved itinerary opens with its own days.
+    const template = useRouteTemplate(draftId, routeId !== loadedRouteId ? routeId : null);
+    const [items, setItems] = useState<ItineraryItem[]>(() => saved?.items ?? (routeId ? [] : [newItineraryItem()]));
+    /** Whether the vendor has edited the items since they were loaded (loadedRouteId: the route they came from). */
     const [edited, setEdited] = useState(false);
     const [activeItemId, setActiveItemId] = useState("");
-    // A route sets the type it comes with; the vendor can change it until the itinerary is saved.
+    // A route sets the type it comes with; the vendor can change it.
     const [trekType, setTrekType] = useState<TrekType>(saved?.trekType ?? "multi");
     const [checked, setChecked] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
 
     // A newly picked route's days arrive: they become the working copy (adjusting state while rendering).
-    if (!saved && template.data && template.data.routeId === routeId && loadedRouteId !== routeId) {
+    if (template.data && template.data.routeId === routeId && loadedRouteId !== routeId) {
         const fromTemplate = template.data.days.map(itemFromDay);
         setItems(fromTemplate.length ? fromTemplate : [newItineraryItem()]);
         setTrekType(trekTypeFrom(template.data.itineraryType));
@@ -101,7 +102,7 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
             : outOfOrder
                 ? `${itemLabel(trekType, items.indexOf(outOfOrder))} can't be earlier than the stop before it.`
                 : null;
-    const loadingTemplate = !saved && routeId !== null && loadedRouteId !== routeId;
+    const loadingTemplate = routeId !== null && loadedRouteId !== routeId;
 
     const save = () => {
         setChecked(true);
@@ -125,10 +126,10 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
                         <p role={error ? "alert" : undefined} className="mr-2 max-w-80 truncate text-sm text-danger-red" title={error ?? problem ?? ""}>{error ?? problem}</p>
                     )}
                     {routes.length > 0 && (
-                        <div className="mr-2 flex items-center gap-2 text-sm font-medium text-slate-600" title={saved ? "The route is set once the itinerary is saved; edit the days instead." : undefined}>
+                        <div className="mr-2 flex items-center gap-2 text-sm font-medium text-slate-600">
                             Route
                             {/* A toolbar control, not a form field: the Select primitives, without FormSelect's label and error row. */}
-                            <Select value={routeId ?? NEW_ROUTE} onValueChange={changeRoute} disabled={saved !== null || saving}>
+                            <Select value={routeId ?? NEW_ROUTE} onValueChange={changeRoute} disabled={saving}>
                                 <SelectTrigger className="h-9! min-w-56 rounded-xl border border-border/60 bg-white px-4 text-sm font-semibold text-foreground outline-none focus:border-primary! focus:ring-1! focus:ring-primary! disabled:opacity-100 disabled:text-foreground/60">
                                     <SelectValue placeholder="Pick a route" />
                                 </SelectTrigger>
@@ -170,7 +171,7 @@ export default function ItineraryEditor({ draftId, routes, saved, title, saving,
                         onItemAdd={addItem}
                         trekType={trekType}
                         onTrekTypeChange={setTrekType}
-                        typeLocked={saved !== null || saving}
+                        typeLocked={saving}
                     />
                     <div className="flex-1 bg-slate-50 pb-4 pt-2">
                         <ItineraryItemEditor item={activeItem} itemIndex={activeIndex} trekType={trekType} showMissing={checked} timeOutOfOrder={checked && activeItem !== undefined && activeItem === outOfOrder} onUpdate={updateItem} onRemove={removeItem} />

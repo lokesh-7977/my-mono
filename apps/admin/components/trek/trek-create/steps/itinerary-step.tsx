@@ -7,13 +7,14 @@ import { usePackageDraft, usePackageRoutes, useSaveItinerary } from "@/api/packa
 import FormFooter from "@/components/shared/form-footer";
 import ItineraryEditor from "../itinerary-editor";
 import ItinerarySummary from "../itinerary-summary";
-import { hasItineraryChanges, itemFromDay, planItinerarySave, trekTypeFrom, type ItineraryItem, type TrekType } from "../itinerary.schema";
+import { sameJson } from "@/lib/same-json";
+import { itemFromDay, itinerarySave, trekTypeFrom, type ItineraryItem, type TrekType } from "../itinerary.schema";
 import type { DraftStepProps } from "./step-props";
 
 /**
  * Itinerary: with nothing saved yet, the editor opens on the trek's default route (a dropdown in it
- * switches routes or starts from scratch); saving creates the itinerary. Afterwards the step shows the days, and Edit changes
- * single days. Only changes are sent.
+ * switches routes or starts from scratch). Afterwards the step shows the days, and Edit reopens the
+ * editor, where the route and type can change too. Each save sends the whole itinerary, if it changed.
  */
 export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProps) {
     const draft = usePackageDraft(draftId);
@@ -30,10 +31,10 @@ export default function ItineraryStep({ draftId, onNext, onBack }: DraftStepProp
     const [stepError, setStepError] = useState<string | null>(null);
 
     const saveItems = async (items: ItineraryItem[], routeId: string | null, trekType: TrekType) => {
-        const saved = { routeId: savedRouteId, itineraryType: draft.data?.itineraryType ?? "MULTI_DAY", days: savedDays };
-        const plan = planItinerarySave(items, saved, routeId, trekType);
+        const itinerary = itinerarySave(items, routeId, trekType);
+        const unchanged = savedDays.length > 0 && sameJson(itinerary, itinerarySave(savedItems, savedRouteId, savedType));
         try {
-            if (hasItineraryChanges(plan)) await save.mutateAsync(plan);
+            if (!unchanged) await save.mutateAsync(itinerary);
             setEditorOpen(false);
             setStepError(null);
         } catch {
