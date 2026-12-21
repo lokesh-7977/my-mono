@@ -27,7 +27,7 @@ import {
   type CalendarErrors,
 } from "./package.api";
 import { ApiError } from "../service/api-handler";
-import type { ActivityState, Departure, DepartureUpdate, ItineraryDayInput, ItineraryType, MyActivitiesPage, MyActivitiesQuery, MyActivity, NewDeparture, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
+import type { ActivityState, Departure, DepartureUpdate, ItineraryDayInput, ItineraryType, MyActivitiesQuery, MyActivity, NewDeparture, PackageDraft, PackageItinerary, RouteTemplate, UpdatePackageBasicsInput, UpdatePackageInclusionsInput } from "./package.types";
 import { packageEndpoints } from "./package.endpoints";
 
 /** Who the vendor can create packages as, and the hardest trek each may offer. Changes rarely: cached for 5 minutes. */
@@ -41,55 +41,25 @@ export function usePackageCreationContexts({ enabled = true } = {}) {
   });
 }
 
+/** A package's state from its own page's data (the list sends `state`). */
 export function activityState({ status, nextSchedule }: { status: MyActivity["status"]; nextSchedule: unknown }): ActivityState {
   if (status === "DRAFT") return "DRAFT";
+  if (status === "CANCELLED") return "CLOSED";
   return status === "PUBLISHED" && nextSchedule ? "ACTIVE" : "INACTIVE";
 }
 
-/**
- * One page of active or inactive packages. The API filters by stored status only, which can't tell
- * them apart, so this reads every non-draft package and pages here (my-activities-checklist.md §2).
- */
-async function getActivitiesByState(state: ActivityState, { search, page, limit }: MyActivitiesQuery, token: string): Promise<MyActivitiesPage> {
-  const readAll = async (status: "PUBLISHED" | "INACTIVE") => {
-    const found: MyActivity[] = [];
-    for (let next = 1, more = true; more; next++) {
-      const result = await getMyActivities({ search, status, page: next, limit: 20 }, token);
-      found.push(...result.items);
-      more = result.pagination.hasNextPage;
-    }
-    return found;
-  };
-  const lists = await Promise.all([readAll("PUBLISHED"), state === "INACTIVE" ? readAll("INACTIVE") : []]);
-  // Ids are time-ordered, so this is newest first, like the API's own order.
-  const matching = lists.flat().filter((activity) => activityState(activity) === state).sort((a, b) => (a.id < b.id ? 1 : -1));
-  const total = matching.length;
-  return {
-    items: matching.slice((page - 1) * limit, page * limit),
-    pagination: { page, limit, total, totalPages: Math.ceil(total / limit), hasNextPage: page * limit < total },
-  };
-}
-
 /** The vendor's packages. Refetched on every visit, so a package just saved or published shows up to date. */
-export function useMyActivities({ state, ...query }: Omit<MyActivitiesQuery, "status"> & { state?: ActivityState }) {
+export function useMyActivities(query: MyActivitiesQuery) {
   const { getAccessToken } = useAuth();
   return useQuery({
-    queryKey: [packageEndpoints.myActivities.key, state, query],
-    queryFn: async () => {
-      const token = await getAccessToken();
-      if (state === "ACTIVE" || state === "INACTIVE") return getActivitiesByState(state, query, token);
-      return getMyActivities({ ...query, status: state }, token);
-    },
+    queryKey: [packageEndpoints.myActivities.key, query],
+    queryFn: async () => getMyActivities(query, await getAccessToken()),
     placeholderData: keepPreviousData,
     staleTime: 0,
   });
 }
 
-/**
- * One package for My Activities and its own page. For the cards: photo, place, distance and altitude. The list leaves these out, so each card
- * loads its package until it has them (my-activities-checklist.md §1). Kept apart from
- * usePackageDraft's copy, which the wizard edits and never refetches.
- */
+/** One package for its own page. Kept apart from usePackageDraft's copy, which the wizard edits and never refetches. */
 export function useActivityDetails(id: string) {
   const { getAccessToken } = useAuth();
   return useQuery({

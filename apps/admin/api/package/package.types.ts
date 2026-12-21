@@ -75,9 +75,9 @@ export interface PackageDraft {
 
 /** Filters of GET /api/package/my-activities: the vendor's own packages (not a team's), newest first. */
 export interface MyActivitiesQuery {
-  /** Matches the package name. */
+  /** Matches the package name or its place. */
   search?: string;
-  status?: PackageStatus;
+  state?: ActivityState;
   page: number;
   limit: number;
 }
@@ -86,18 +86,29 @@ export interface MyActivity {
   id: string;
   title: string | null;
   status: PackageStatus;
+  /** Worked out by the API, as the filter uses it. */
+  state: ActivityState;
+  /** False for a team package without a qualified guide; the reason says what is missing. */
+  takingBookings: boolean;
+  bookingBlockReason: string | null;
+  /** The first gallery photo, else the trek's cover. */
+  coverImageUrl: string | null;
+  location: { id: string; name: string } | null;
+  distanceKm: number | null;
+  /** Metres, the trek's. */
+  maxAltitude: number | null;
   durationDays: number | null;
   /** Single-day packages: shown instead of days. */
   durationHours: number | null;
-  /** The next open departure, if any. */
-  nextSchedule: { id: string; startDate: string; endDate: string; availableSeats: number } | null;
+  /** The next departure, if any. */
+  nextSchedule: { id: string; startDate: string; endDate: string; maxParticipants: number; availableSeats: number } | null;
 }
 
 /**
- * How a listed package stands for the vendor. ACTIVE: published with an upcoming open departure, so
- * trekkers can book. INACTIVE: published without one, or taken offline.
+ * How a listed package stands for the vendor. ACTIVE: trekkers can book it. INACTIVE: published
+ * without a bookable departure, or taken offline. CLOSED: closed for good.
  */
-export type ActivityState = "ACTIVE" | "INACTIVE" | "DRAFT";
+export type ActivityState = "ACTIVE" | "INACTIVE" | "DRAFT" | "CLOSED";
 
 export interface MyActivitiesPage {
   items: MyActivity[];

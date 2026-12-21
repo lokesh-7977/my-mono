@@ -11,7 +11,7 @@ import { activityState, useActivityDetails, useBookingInsights, useDepartures } 
 import { StatCard } from "@/components/dashboard/stat-card";
 import StepLoading from "@/components/shared/step-loading";
 import { departuresHref, editHref, wizardHref } from "@/components/trek/trek-create/trek-create-steps";
-import { activityFacts, activityImage } from "../activity-facts";
+import { activityFacts, activityImage, draftFacts } from "../activity-facts";
 import { ACTIVITY_STATUS } from "../activity-status";
 import { DeparturesTable } from "./departures-table";
 import { formatRupees, isUpcoming } from "./departure-utils";
@@ -80,7 +80,7 @@ export function ActivityInsights({ packageId }: { packageId: string }) {
             {image ? <Image src={image} alt="" fill sizes="480px" className="object-cover" /> : <Mountain className="size-10" />}
           </div>
           <div className="flex min-h-5 items-center justify-between gap-3">
-            <p className="text-xs text-foreground/60">{activityFacts(activity, activity)}</p>
+            <p className="text-xs text-foreground/60">{activityFacts(draftFacts(activity))}</p>
             {status && <Badge className={status.className}>{status.label}</Badge>}
           </div>
           {activity.location && <p className="mt-1.5 flex items-center gap-1 text-sm text-primary"><MapPin className="size-3.5" />{activity.location.name}</p>}
