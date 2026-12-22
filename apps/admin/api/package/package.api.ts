@@ -89,16 +89,24 @@ export async function updateDeparture(id: string, scheduleId: string, input: Dep
 export type CalendarErrors = Array<{ list: "create" | "update"; index: number; message: string }>;
 
 /**
+ * Payment terms every new departure gets: a 20% deposit reserves the seats, and the rest is due a day before the
+ * trek starts (the API's earliest: it takes at least 1 day). TEMPORARY: the same for every trek until vendors can
+ * set their own.
+ */
+const PAYMENT_TERMS = { allowPartialPayment: true, depositType: "PERCENTAGE", depositValue: 20, balanceDueDaysBeforeStart: 1 } as const;
+const withPaymentTerms = (departure: NewDeparture) => ({ ...departure, ...PAYMENT_TERMS });
+
+/**
  * Create and change departures in one transaction: if one is refused, nothing is saved, and the error's
  * details carry `errors` (CalendarErrors). New ones are open for booking. Returns every departure.
  */
 export async function saveDepartures(id: string, input: { create: NewDeparture[]; update: Array<DepartureUpdate & { id: string }> }, accessToken: string): Promise<Departure[]> {
-  return apiRequest<Departure[]>({ url: packageEndpoints.schedules(id).endpoint, method: "PUT", data: input, headers: auth(accessToken) });
+  return apiRequest<Departure[]>({ url: packageEndpoints.schedules(id).endpoint, method: "PUT", data: { ...input, create: input.create.map(withPaymentTerms) }, headers: auth(accessToken) });
 }
 
 /** Create a departure. It can't be booked until openDeparture. */
 export async function createDeparture(id: string, input: NewDeparture, accessToken: string): Promise<{ id: string }> {
-  return apiRequest<{ id: string }>({ url: packageEndpoints.schedules(id).endpoint, method: "POST", data: input, headers: auth(accessToken) });
+  return apiRequest<{ id: string }>({ url: packageEndpoints.schedules(id).endpoint, method: "POST", data: withPaymentTerms(input), headers: auth(accessToken) });
 }
 
 export async function openDeparture(id: string, scheduleId: string, accessToken: string): Promise<void> {
