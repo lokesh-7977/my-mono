@@ -9,7 +9,7 @@ import React, {
   useState,
 } from "react";
 
-import { googleLogin, logoutSession } from "@/api/auth/auth.api";
+import { getSession, googleLogin, logoutSession } from "@/api/auth/auth.api";
 import type { AuthSession } from "@/api/auth/auth.types";
 
 interface AuthContextValue {
@@ -34,6 +34,17 @@ interface AuthProviderProps {
   /** Session resolved server-side (see lib/auth/server-session.ts) and streamed
    * in, so the page doesn't wait for it and there is no client fetch. */
   initialSession: Promise<AuthSession | null>;
+}
+
+/** Whether a JWT runs out within the next minute (or can't be read). */
+function expiresSoon(token: string): boolean {
+  try {
+    const payload = token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload)) as { exp?: number };
+    return typeof exp !== "number" || exp * 1000 - Date.now() < 60_000;
+  } catch {
+    return true;
+  }
 }
 
 export function AuthProvider({
@@ -65,10 +76,18 @@ export function AuthProvider({
     afterLogin?.();
   }, []);
 
-  const currentSession = useCallback(
-    async () => (changedSession === undefined ? initialSession : changedSession),
-    [changedSession, initialSession],
-  );
+  /**
+   * The session, with an access token that is still good. Access tokens last minutes, so one given at page load
+   * runs out on a page left open; then a new one is fetched with the refresh cookie (without rotating it).
+   */
+  const currentSession = useCallback(async () => {
+    const session =
+      changedSession === undefined ? await initialSession : changedSession;
+    if (!session || !expiresSoon(session.accessToken)) return session;
+    const fresh = await getSession();
+    setChangedSession(fresh);
+    return fresh;
+  }, [changedSession, initialSession]);
 
   const logout = useCallback(async () => {
     const session =
