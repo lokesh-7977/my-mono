@@ -1,11 +1,15 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { format } from "date-fns";
-import { CalendarDays, CalendarX, Clock3, Edit2, UserRound, UsersRound } from "lucide-react";
+import { format, subDays } from "date-fns";
+import { CalendarDays, CalendarX, Clock3, Edit2, UserRound, UsersRound, Wallet } from "lucide-react";
 import type { CheckoutTrip } from "./checkout-types";
 
 const day = (iso: string) => format(new Date(iso), "d MMM, yyyy");
+/** Days before the trek starts that a cancellation still gets a full refund. TEMPORARY: fixed until vendors set their own policy. */
+const FULL_REFUND_DAYS = 6;
+/** The least share of the price that reserves the seats; the same on every trek. */
+const RESERVE_PERCENT = 20;
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
@@ -59,12 +63,16 @@ export function OrderSummary({ trip, onChangeTrekkers }: OrderSummaryProps) {
         )}
       </div>
 
-      {trip.cancellationPolicy && (
-        <p className="mt-3 flex items-start gap-2 border-t border-zinc-200 pt-3 text-xs text-foreground/50">
-          <CalendarX className="mt-px size-3.5 shrink-0" />
-          <span className="whitespace-pre-line">{trip.cancellationPolicy}</span>
+      <div className="mt-3 flex flex-col gap-1.5 border-t border-zinc-200 pt-3 text-xs text-foreground/50">
+        <p className="flex items-center gap-2">
+          <CalendarX className="size-3.5 shrink-0" />
+          <span>Cancel before <strong className="font-semibold text-foreground/70">{day(subDays(new Date(trip.startDate), FULL_REFUND_DAYS).toISOString())}</strong> for a full refund.</span>
         </p>
-      )}
+        <p className="flex items-center gap-2">
+          <Wallet className="size-3.5 shrink-0" />
+          <span>Pay <strong className="font-semibold text-foreground/70">{RESERVE_PERCENT}%</strong> to reserve your seats.{" "}<Link href="/terms" className="font-semibold text-primary underline-offset-2 hover:underline">Learn more</Link></span>
+        </p>
+      </div>
     </section>
   );
 }
