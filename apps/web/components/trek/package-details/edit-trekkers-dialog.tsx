@@ -28,9 +28,12 @@ const LabelWithHint = ({ label, hint }: { label: string; hint: string | null }) 
     </div>
 );
 
-/** Adults, children, and a guardian's confirmation once there is a child. Starts from what was saved each time the popup opens. */
+/**
+ * Adults, children, and a guardian's confirmation once there is a child. Starts from what was saved each time the
+ * popup opens. A trek for adults only shows no children at all, and drops any that came along.
+ */
 function TrekkersForm({ trekkers, max, policy, onSave }: TrekkersFormProps) {
-    const [draft, setDraft] = useState(trekkers);
+    const [draft, setDraft] = useState(policy.allowed ? trekkers : { ...trekkers, children: 0 });
     // Children already on the booking were confirmed when they were saved.
     const [confirmed, setConfirmed] = useState(trekkers.children > 0);
     const [showError, setShowError] = useState(false);
@@ -54,9 +57,11 @@ function TrekkersForm({ trekkers, max, policy, onSave }: TrekkersFormProps) {
                 <Counter label="Adults" min={1} max={max - draft.children} value={draft.adults} onChange={(adults) => setDraft({ ...draft, adults })}>
                     <LabelWithHint label="Adults" hint={policy.maxAge !== null ? `${policy.maxAge + 1} years and over` : null} />
                 </Counter>
-                <Counter label="Children" max={max - draft.adults} value={draft.children} onChange={setChildren}>
-                    <LabelWithHint label="Children" hint={childAgesText(policy)} />
-                </Counter>
+                {policy.allowed && (
+                    <Counter label="Children" max={max - draft.adults} value={draft.children} onChange={setChildren}>
+                        <LabelWithHint label="Children" hint={childAgesText(policy)} />
+                    </Counter>
+                )}
                 {total >= max && <p role="status" className="text-xs font-medium italic text-primary">{max} is the most any date can take.</p>}
 
                 {draft.children > 0 && (
