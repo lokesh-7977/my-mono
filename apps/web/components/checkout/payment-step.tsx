@@ -6,24 +6,24 @@ import { Button } from "@repo/ui/components/button";
 import { Checkbox } from "@repo/ui/components/checkbox";
 import { cn } from "@repo/ui/lib/utils";
 import { formatPrice } from "@/lib/format-price";
-import type { CheckoutPrices, PaymentChoice } from "./checkout-types";
+import type { CheckoutPaymentOptions, PaymentChoice } from "./checkout-types";
 import { StepActions } from "./step-actions";
 
 interface PaymentStepProps {
-  prices: CheckoutPrices;
+  options: CheckoutPaymentOptions;
+  currency: string;
   paying: boolean;
   onBack: () => void;
   onPay: (choice: PaymentChoice) => void;
 }
 
-/** Deposit or full, the terms, then Razorpay. */
-export function PaymentStep({ prices, paying, onBack, onPay }: PaymentStepProps) {
-  const [choice, setChoice] = useState<PaymentChoice | null>("DEPOSIT");
+/** Deposit (when the departure takes one) or full, the terms, then Razorpay. */
+export function PaymentStep({ options: { full, deposit }, currency, paying, onBack, onPay }: PaymentStepProps) {
+  const [choice, setChoice] = useState<PaymentChoice | null>(deposit ? "DEPOSIT" : "FULL");
   const [accepted, setAccepted] = useState(false);
-  const { currency, total, deposit } = prices;
   const options = [
-    { value: "DEPOSIT" as const, title: "Pay Deposit", note: "Non-refundable after booking. Balance payable before trek start.", amount: deposit },
-    { value: "FULL" as const, title: "Pay in full", note: "Pay once and relax. Your trek is fully confirmed.", amount: total },
+    ...(deposit ? [{ value: "DEPOSIT" as const, title: "Pay Deposit", note: "Non-refundable after booking. Balance payable before trek start.", amount: deposit.amount }] : []),
+    { value: "FULL" as const, title: "Pay in full", note: "Pay once and relax. Your trek is fully confirmed.", amount: full },
   ];
 
   return (
@@ -41,10 +41,10 @@ export function PaymentStep({ prices, paying, onBack, onPay }: PaymentStepProps)
           </label>
         ))}
       </div>
-      {choice === "DEPOSIT" && (
+      {choice === "DEPOSIT" && deposit && (
         <div className="mt-3 flex items-center justify-between rounded-xl bg-zinc-100 px-4 py-3.5 text-sm text-foreground">
           <span>Remaining balance (pay before trek start):</span>
-          <span className="text-base font-bold">{formatPrice(total - deposit, currency)}</span>
+          <span className="text-base font-bold">{formatPrice(deposit.remaining, currency)}</span>
         </div>
       )}
 

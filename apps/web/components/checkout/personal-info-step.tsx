@@ -15,10 +15,13 @@ interface PersonalInfoStepProps {
   /** What was entered before, or the account's name and email. */
   initial: Partial<ContactInfo>;
   onNext: (contact: ContactInfo) => void;
+  /** While the details are being saved. */
+  saving: boolean;
+  error: string | null;
 }
 
 /** Who is booking: the API needs every field but the message before taking a payment. */
-export function PersonalInfoStep({ initial, onNext }: PersonalInfoStepProps) {
+export function PersonalInfoStep({ initial, onNext, saving, error }: PersonalInfoStepProps) {
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -52,9 +55,9 @@ export function PersonalInfoStep({ initial, onNext }: PersonalInfoStepProps) {
         <FloatingField label="Pin" name="pinCode" required maxLength={20} inputMode="numeric" autoComplete="postal-code" defaultValue={initial.pinCode} />
         <FloatingField label="Message" name="message" rows={4} maxLength={1000} defaultValue={initial.message} className="sm:col-span-2" />
       </div>
-      <StepActions>
-        <Button type="submit" className="h-11 rounded-lg px-6 font-bold">
-          Proceed To Payment <ArrowRight />
+      <StepActions error={error}>
+        <Button type="submit" disabled={saving} className="h-11 rounded-lg px-6 font-bold">
+          {saving ? "Saving…" : <>Proceed To Payment <ArrowRight /></>}
         </Button>
       </StepActions>
     </form>

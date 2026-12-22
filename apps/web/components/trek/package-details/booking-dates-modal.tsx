@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import {
     Dialog,
     DialogContent,
@@ -17,6 +18,8 @@ import { Counter } from "@/components/shared/counter";
 import { formatPrice, formatShortPrice } from "@/lib/format-price";
 import type { PackageSchedule } from "@/api/package/package.types";
 import type { ChildPolicy } from "@/lib/child-policy";
+import { useAuth } from "@/lib/auth/auth-context";
+import { checkoutHref } from "@/lib/checkout-href";
 import { EditTrekkersDialog, type Trekkers } from "./edit-trekkers-dialog";
 import { PriceBreakdown, type PriceLine } from "./price-breakdown";
 import { SCHEDULE_POPUP_WIDTH, ScheduleCalendarDialog, type CalendarSchedule } from "./schedule-calendar-dialog";
@@ -125,12 +128,22 @@ function groupByMonth(items: ScheduleOption[]): ScheduleGroup[] {
 }
 
 interface BookingDatesModalProps {
+    packageId: string;
     schedules: PackageSchedule[];
     childPolicy: ChildPolicy;
 }
 
-export function BookingDatesModal({ schedules, childPolicy }: BookingDatesModalProps) {
+export function BookingDatesModal({ packageId, schedules, childPolicy }: BookingDatesModalProps) {
     const [isOpen, setIsOpen] = useState(false);
+    const router = useRouter();
+    const { currentSession, openLoginModal } = useAuth();
+    /** Checkout, with the date and trekkers chosen; nothing is booked until the trekker proceeds to payment there. */
+    const openCheckout = (scheduleId: string) => router.push(checkoutHref({ packageId, scheduleId, ...trekkers }));
+    /** Checkout needs an account: log in first (the popup stays, with the date and trekkers chosen), then carry on. */
+    const next = async (scheduleId: string) => {
+        if (await currentSession()) openCheckout(scheduleId);
+        else openLoginModal(() => openCheckout(scheduleId));
+    };
     const [trekkers, setTrekkers] = useState<Trekkers>({ adults: 1, children: 0 });
     const [isEditingTrekkers, setIsEditingTrekkers] = useState(false);
     const trekkerCount = trekkers.adults + trekkers.children;
@@ -347,7 +360,7 @@ export function BookingDatesModal({ schedules, childPolicy }: BookingDatesModalP
                             {picked ? `${picked.status} on ${picked.date}. Pick another date.` : "Pick a date"}
                         </p>
                     )}
-                    <Button disabled={!selected} className="h-10 shrink-0 px-6 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 flex items-center gap-1.5 shadow-sm shadow-primary/20">
+                    <Button disabled={!selected} onClick={() => selected && void next(selected.id)} className="h-10 shrink-0 px-6 rounded-lg bg-primary text-white font-bold hover:bg-primary/90 flex items-center gap-1.5 shadow-sm shadow-primary/20">
                         Next
                         <ArrowRight className="size-4" strokeWidth={2.5} />
                     </Button>

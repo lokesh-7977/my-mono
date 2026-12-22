@@ -18,10 +18,10 @@ export interface CheckoutTrip {
   /** ISO dates. */
   startDate: string;
   endDate: string;
-  /** Free cancellation until then (ISO), or null when there is none. */
-  cancelBefore: string | null;
-  /** Share of the total paid to reserve, e.g. 20. */
-  depositPercent: number;
+  /** Fixed once booked: changing them means a new booking. */
+  trekkers: { adults: number; children: number };
+  /** The vendor's own words, or null. */
+  cancellationPolicy: string | null;
 }
 
 export interface CheckoutPrices {
@@ -31,8 +31,13 @@ export interface CheckoutPrices {
   discount: number;
   bookingFee: number;
   total: number;
-  /** Paid now to reserve; the rest is due before the trek. */
-  deposit: number;
+}
+
+/** What can be paid now (GET /api/booking/{id}/payment-options), known once the contact details are saved. */
+export interface CheckoutPaymentOptions {
+  full: number;
+  /** null when the departure doesn't take a deposit. dueBy: ISO. */
+  deposit: { amount: number; remaining: number; dueBy: string } | null;
 }
 
 /** The trekker's details, as the booking stores them. */

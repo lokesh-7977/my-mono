@@ -42,7 +42,7 @@ export default function BookingWidget({ packageId, startingPrice, currency, sche
                 </div>
 
                 <div className="flex flex-col gap-2 mt-2">
-                    {schedules.length > 0 && <BookingDatesModal schedules={schedules} childPolicy={childPolicy} />}
+                    {schedules.length > 0 && <BookingDatesModal packageId={packageId} schedules={schedules} childPolicy={childPolicy} />}
                     {/* The form prefills the visitor's name, so it waits for the login check; the button looks the same meanwhile. */}
                     <Suspense fallback={<Button variant="secondary" className="w-full h-13.5 rounded-xl text-base font-bold">Send Enquiry</Button>}>
                         <EnquiryModal packageId={packageId} />

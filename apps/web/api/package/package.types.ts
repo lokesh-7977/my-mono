@@ -73,6 +73,8 @@ export interface PackageDetail {
   nearbyLocations: NearbyLocation[];
   difficulty: TrekDifficulty | null;
   durationDays: number | null;
+  /** Single-day packages: shown instead of days. */
+  durationHours: number | null;
   distanceKm: number | null;
   /** Vendor-entered stat cards (km and free-text time); null when not entered. */
   ascentDistanceKm: number | null;

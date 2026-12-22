@@ -1,12 +1,8 @@
-"use client";
-
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
-import { CalendarDays, CalendarX, Clock3, Edit2, UserRound, UsersRound, Wallet } from "lucide-react";
-import { EditTrekkersDialog, type Trekkers } from "@/components/trek/package-details/edit-trekkers-dialog";
-import type { ChildPolicy } from "@/lib/child-policy";
+import { CalendarDays, CalendarX, Clock3, Edit2, UserRound, UsersRound } from "lucide-react";
 import type { CheckoutTrip } from "./checkout-types";
 
 const day = (iso: string) => format(new Date(iso), "d MMM, yyyy");
@@ -24,18 +20,13 @@ function Row({ icon, label, children }: { icon: ReactNode; label: string; childr
 
 interface OrderSummaryProps {
   trip: CheckoutTrip;
-  trekkers: Trekkers;
-  /** Changing who is going; null once it can't change (after paying). */
-  onTrekkersChange: ((trekkers: Trekkers) => void) | null;
-  /** The most one departure can take, for the trekkers popup. */
-  maxTrekkers: number;
-  childPolicy: ChildPolicy;
+  /** Opens the trekkers popup; null once the trekker has gone to pay. */
+  onChangeTrekkers: (() => void) | null;
 }
 
 /** The trek being booked, its dates and who is going. */
-export function OrderSummary({ trip, trekkers, onTrekkersChange, maxTrekkers, childPolicy }: OrderSummaryProps) {
-  const [editing, setEditing] = useState(false);
-  const { host } = trip;
+export function OrderSummary({ trip, onChangeTrekkers }: OrderSummaryProps) {
+  const { host, trekkers } = trip;
   const who = [plural(trekkers.adults, "Adult", "Adults"), trekkers.children > 0 && plural(trekkers.children, "Child", "Children")].filter(Boolean).join(", ");
 
   return (
@@ -59,30 +50,20 @@ export function OrderSummary({ trip, trekkers, onTrekkersChange, maxTrekkers, ch
         </Row>
       </div>
 
-      <div className="my-3 flex items-center justify-between gap-3 border-y border-zinc-200 py-3">
+      <div className="mt-3 flex items-center justify-between gap-3 border-t border-zinc-200 pt-3">
         <Row icon={<UsersRound className="size-4" />} label="Trekkers">{who}</Row>
-        {onTrekkersChange && (
-          <button type="button" onClick={() => setEditing(true)} className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-foreground/60 transition-colors hover:bg-zinc-200 hover:text-foreground">
+        {onChangeTrekkers && (
+          <button type="button" onClick={onChangeTrekkers} className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-zinc-100 px-3 py-1.5 text-xs font-semibold text-foreground/60 transition-colors hover:bg-zinc-200 hover:text-foreground">
             Change <Edit2 className="size-3" />
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-1.5 text-xs text-foreground/50">
-        {trip.cancelBefore && (
-          <p className="flex items-center gap-2">
-            <CalendarX className="size-3.5 shrink-0" />
-            <span>Cancel before <strong className="font-semibold text-foreground/70">{format(new Date(trip.cancelBefore), "h:mm a 'on' d MMM, yyyy")}</strong> for a full refund.</span>
-          </p>
-        )}
-        <p className="flex items-center gap-2">
-          <Wallet className="size-3.5 shrink-0" />
-          <span>Pay <strong className="font-semibold text-foreground/70">{trip.depositPercent}%</strong> to reserve your seats.</span>
+      {trip.cancellationPolicy && (
+        <p className="mt-3 flex items-start gap-2 border-t border-zinc-200 pt-3 text-xs text-foreground/50">
+          <CalendarX className="mt-px size-3.5 shrink-0" />
+          <span className="whitespace-pre-line">{trip.cancellationPolicy}</span>
         </p>
-      </div>
-
-      {onTrekkersChange && (
-        <EditTrekkersDialog open={editing} onOpenChange={setEditing} trekkers={trekkers} max={maxTrekkers} policy={childPolicy} onSave={onTrekkersChange} />
       )}
     </section>
   );
