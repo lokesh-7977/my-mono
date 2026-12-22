@@ -150,8 +150,8 @@ export function Checkout({ choice, trip, departure, childPolicy }: CheckoutProps
               <CheckoutStepper current={step} />
               {step === "PERSONAL_INFO" && (
                 <PersonalInfoStep
-                  // What was entered before, else the account's name and email.
-                  initial={contact ?? fromAccount(user)}
+                  // What was entered before, else the account's name; the email is always the account's (it can't be changed).
+                  initial={{ ...(contact ?? fromAccount(user)), email: user.email }}
                   onNext={(entered) => void book(entered, trekkers)}
                   saving={booking}
                   error={bookError}
