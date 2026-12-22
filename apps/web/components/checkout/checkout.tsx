@@ -4,13 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import type { AuthUser } from "@/api/auth/auth.types";
-import { createBooking, getBookingPaymentOptions, updateBookingContactInfo } from "@/api/booking/booking.api";
+import { createBooking, getBookingPaymentOptions, getBookingSummary, updateBookingContactInfo } from "@/api/booking/booking.api";
+import type { BookingPaymentSummary } from "@/api/booking/booking.types";
+import { createPaymentOrder, verifyPayment } from "@/api/payment/payment.api";
 import type { PackageSchedule } from "@/api/package/package.types";
 import { Skeleton } from "@/components/shared/skeleton";
 import { EditTrekkersDialog, type Trekkers } from "@/components/trek/package-details/edit-trekkers-dialog";
 import { useAuth } from "@/lib/auth/auth-context";
 import type { ChildPolicy } from "@/lib/child-policy";
 import { checkoutHref, type CheckoutChoice } from "@/lib/checkout-href";
+import { openRazorpay } from "@/lib/razorpay-checkout";
 import { checkoutPrices } from "./checkout-from-package";
 import { CheckoutStepper } from "./checkout-stepper";
 import type { CheckoutPaymentOptions, CheckoutReceipt, CheckoutStep, CheckoutTrip, ContactInfo, PaymentChoice } from "./checkout-types";
@@ -29,6 +32,11 @@ const fromAccount = ({ name, email }: AuthUser): Partial<ContactInfo> => {
 };
 
 const errorText = (error: unknown) => (error instanceof Error && error.message ? error.message : "Something went wrong. Please try again.");
+
+/** How long to wait for Razorpay's webhook to confirm the booking after a verified payment, and how often to look. */
+const CONFIRM_WAIT_MS = 30_000;
+const CONFIRM_EVERY_MS = 2_000;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** A booking made at Proceed To Payment, and how it can be paid. */
 interface Order {
@@ -60,12 +68,14 @@ export function Checkout({ choice, trip, departure, childPolicy }: CheckoutProps
   const [order, setOrder] = useState<Order | null>(null);
   const [booking, setBooking] = useState(false);
   const [bookError, setBookError] = useState<string | null>(null);
-  const [paying, setPaying] = useState(false);
+  /** While paying: Razorpay is open, or the payment went through and the booking is being confirmed. */
+  const [paying, setPaying] = useState<"OPENING" | "CONFIRMING" | null>(null);
+  const [payError, setPayError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<CheckoutReceipt | null>(null);
   const prices = checkoutPrices(departure, trekkers);
   const fullTrip: CheckoutTrip = { ...trip, trekkers };
   // Who is going can change until the trekker goes to pay.
-  const locked = paying || receipt !== null;
+  const locked = paying !== null || receipt !== null;
 
   const show = (next: CheckoutStep) => {
     setStep(next);
@@ -116,17 +126,62 @@ export function Checkout({ choice, trip, departure, childPolicy }: CheckoutProps
     if (order && contact) void book(contact, group);
   };
 
-  const pay = (choice: PaymentChoice) => {
-    if (!order) return;
-    setPaying(true);
-    // TODO(payments): Razorpay's checkout (create-order → checkout → verify), then wait for the webhook to confirm.
-    // TEMPORARY: a sample receipt with this booking's amounts.
-    setTimeout(() => {
+  /** The booking's payment once Razorpay's webhook has settled it; null if it hasn't within the wait. */
+  const waitForConfirmation = async (bookingId: string, token: string): Promise<BookingPaymentSummary | null> => {
+    const until = Date.now() + CONFIRM_WAIT_MS;
+    while (Date.now() < until) {
+      const summary = await getBookingSummary(bookingId, token).catch(() => null);
+      if (summary && summary.paymentSummary.paymentStatus !== "UNPAID") return summary.paymentSummary;
+      await sleep(CONFIRM_EVERY_MS);
+    }
+    return null;
+  };
+
+  /** Razorpay's checkout for the chosen amount; once paid, waits for the booking to be confirmed and shows the receipt. */
+  const pay = async (choice: PaymentChoice) => {
+    if (!order || !contact) return;
+    setPaying("OPENING");
+    setPayError(null);
+    try {
+      const session = await currentSession();
+      if (!session) throw new Error("Please log in again.");
+      const token = session.accessToken;
+      const razorpayOrder = await createPaymentOrder({ bookingId: order.bookingId, amountType: choice === "DEPOSIT" ? "PARTIAL" : "FULL" }, token);
+      const outcome = await openRazorpay({
+        key: razorpayOrder.razorpayKeyId,
+        order_id: razorpayOrder.razorpayOrderId,
+        currency: razorpayOrder.currency,
+        name: "Scoutripper",
+        description: trip.packageTitle,
+        prefill: { name: `${contact.firstName} ${contact.lastName}`.trim(), email: contact.email, contact: contact.phone },
+      });
+      if (outcome.status === "CLOSED") return setPaying(null);
+      if (outcome.status === "FAILED") throw new Error(`${outcome.message} No money was taken; you can try again.`);
+
+      setPaying("CONFIRMING");
+      const { razorpay_payment_id, razorpay_order_id, razorpay_signature } = outcome.response;
+      await verifyPayment({ paymentId: razorpayOrder.paymentId, razorpayPaymentId: razorpay_payment_id, razorpayOrderId: razorpay_order_id, razorpaySignature: razorpay_signature }, token);
+      const confirmed = await waitForConfirmation(order.bookingId, token);
+      // Verified means Razorpay took the money. If the webhook is slow, show what was paid; the email follows once it confirms.
       const deposit = choice === "DEPOSIT" ? order.options.deposit : null;
-      setReceipt({ orderNumber: order.bookingId.slice(-6).toUpperCase(), paidAt: new Date().toISOString(), paymentMethod: "Card", paid: deposit ? deposit.amount : order.options.full, balance: deposit ? { amount: deposit.remaining, dueBy: deposit.dueBy } : null });
-      setPaying(false);
+      const balance = confirmed
+        ? confirmed.remainingAmount > 0 && confirmed.balanceDueDate
+          ? { amount: confirmed.remainingAmount, dueBy: confirmed.balanceDueDate }
+          : null
+        : deposit && { amount: deposit.remaining, dueBy: deposit.dueBy };
+      setReceipt({
+        orderNumber: order.bookingId.slice(-6).toUpperCase(),
+        paidAt: confirmed?.paidAt ?? new Date().toISOString(),
+        paymentMethod: "Razorpay",
+        paid: confirmed?.amountPaid ?? razorpayOrder.amount,
+        balance,
+      });
+      setPaying(null);
       show("RECEIPT");
-    }, 800);
+    } catch (error) {
+      setPayError(errorText(error));
+      setPaying(null);
+    }
   };
 
   return (
@@ -159,7 +214,7 @@ export function Checkout({ choice, trip, departure, childPolicy }: CheckoutProps
               )}
               {step === "PAYMENT" &&
                 (order ? (
-                  <PaymentStep options={order.options} currency={departure.currency} paying={paying} onBack={() => show("PERSONAL_INFO")} onPay={pay} />
+                  <PaymentStep options={order.options} currency={departure.currency} paying={paying} error={payError} onBack={() => show("PERSONAL_INFO")} onPay={(chosen) => void pay(chosen)} />
                 ) : (
                   // Booking again for a changed group.
                   <Skeleton className="h-80 w-full rounded-xl" />

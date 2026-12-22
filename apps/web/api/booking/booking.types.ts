@@ -34,3 +34,21 @@ export interface BookingPaymentOptions {
     deposit: { available: boolean; amount: number | null; remainingAmount: number | null; balanceDueDate: string | null };
   };
 }
+
+/** The payment part of GET /api/booking/{id}/summary. Amounts in rupees; dates ISO. */
+export interface BookingPaymentSummary {
+  paymentStatus: "UNPAID" | "PARTIALLY_PAID" | "PAID";
+  paymentType: "FULL" | "DEPOSIT" | "BALANCE" | null;
+  amountPaid: number;
+  remainingAmount: number;
+  balanceDueDate: string | null;
+  paymentGateway: string | null;
+  paidAt: string | null;
+}
+
+/** GET /api/booking/{id}/summary, only the parts the website reads. */
+export interface BookingSummary {
+  bookingId: string;
+  bookingStatus: string;
+  paymentSummary: BookingPaymentSummary;
+}

@@ -12,13 +12,16 @@ import { StepActions } from "./step-actions";
 interface PaymentStepProps {
   options: CheckoutPaymentOptions;
   currency: string;
-  paying: boolean;
+  /** Razorpay is open, or the payment is being confirmed; null when not paying. */
+  paying: "OPENING" | "CONFIRMING" | null;
+  /** Why the last attempt to pay failed. */
+  error?: string | null;
   onBack: () => void;
   onPay: (choice: PaymentChoice) => void;
 }
 
 /** Deposit (when the departure takes one) or full, the terms, then Razorpay. */
-export function PaymentStep({ options: { full, deposit }, currency, paying, onBack, onPay }: PaymentStepProps) {
+export function PaymentStep({ options: { full, deposit }, currency, paying, error, onBack, onPay }: PaymentStepProps) {
   const [choice, setChoice] = useState<PaymentChoice | null>(deposit ? "DEPOSIT" : "FULL");
   const [accepted, setAccepted] = useState(false);
   const options = [
@@ -53,10 +56,10 @@ export function PaymentStep({ options: { full, deposit }, currency, paying, onBa
         <span>I have read and accept the <span className="font-semibold text-foreground">terms and conditions</span></span>
       </label>
 
-      <StepActions onBack={onBack}>
+      <StepActions onBack={paying ? undefined : onBack} error={error}>
         {/* Razorpay's own look: black, with its logo; faded until a choice is made and the terms accepted. */}
-        <Button type="button" disabled={!choice || !accepted || paying} onClick={() => choice && onPay(choice)} className="h-11 gap-2 rounded-lg bg-black px-6 text-sm font-medium italic text-white hover:bg-black/85 disabled:opacity-35">
-          {paying ? "Opening Razorpay…" : <>Pay securely with <Image src="/razorpay-dark.png" alt="Razorpay" width={102} height={22} className="h-5.5 w-auto" /></>}
+        <Button type="button" disabled={!choice || !accepted || paying !== null} onClick={() => choice && onPay(choice)} className="h-11 gap-2 rounded-lg bg-black px-6 text-sm font-medium italic text-white hover:bg-black/85 disabled:opacity-35">
+          {paying === "OPENING" ? "Opening Razorpay…" : paying === "CONFIRMING" ? "Confirming your payment…" : <>Pay securely with <Image src="/razorpay-dark.png" alt="Razorpay" width={102} height={22} className="h-5.5 w-auto" /></>}
         </Button>
       </StepActions>
     </div>
