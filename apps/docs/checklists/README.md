@@ -10,6 +10,7 @@ Backend handover checklists for the public pages, plus the frontend integration 
   - [`package/package-create-checklist.md`](./package/package-create-checklist.md) — run the report of old packages with child prices (§13).
   - [`master-trek/master-trek-routes-checklist.md`](./master-trek/master-trek-routes-checklist.md) — staff fill the route days' start, end, distance, duration and altitude.
   - [`package/public-departures-checklist.md`](./package/public-departures-checklist.md) — make six months the default once the website asks for them.
+  - [`booking/checkout-contact-details-checklist.md`](./booking/checkout-contact-details-checklist.md) — save checkout contact details to the account and return them from `/auth/me`.
 - [`done/`](./done/) — implemented checklists, kept for their decisions ("Resolution" sections): [`location/`](./done/location/), [`master-trek/`](./done/master-trek/), [`admin/`](./done/admin/), [`onboarding/`](./done/onboarding/), [`package/`](./done/package/), [`team/`](./done/team/).
 
 When backend ships a checklist, set its **Status** to Implemented, add a "Resolution" section, and move it to the matching folder under `done/`. When most of it ships, split it: the implemented part (with its Resolution) goes under `done/`, and only the open items stay here.
