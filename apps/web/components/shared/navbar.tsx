@@ -28,7 +28,7 @@ function AccountButton() {
 
   return (
     <button
-      onClick={openLoginModal}
+      onClick={() => openLoginModal()}
       className="border border-primary text-primary rounded-lg px-6 py-2.5 text-sm font-semibold hover:bg-primary hover:text-white transition-colors duration-200"
     >
       Login

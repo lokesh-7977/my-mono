@@ -5,6 +5,7 @@ import React, {
   use,
   useCallback,
   useContext,
+  useRef,
   useState,
 } from "react";
 
@@ -17,10 +18,13 @@ interface AuthContextValue {
   /** Set once the visitor logs in or out on this page; undefined until then. */
   changedSession: AuthSession | null | undefined;
   isLoginModalOpen: boolean;
-  openLoginModal: () => void;
+  /** Opens the login popup. `afterLogin` runs once the visitor has logged in (not if they close it). */
+  openLoginModal: (afterLogin?: () => void) => void;
   closeLoginModal: () => void;
   loginWithGoogle: (idToken: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Who is logged in, without suspending: for event handlers, e.g. a button that needs a login. */
+  currentSession: () => Promise<AuthSession | null>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -41,13 +45,30 @@ export function AuthProvider({
   >(undefined);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
 
-  const openLoginModal = useCallback(() => setIsLoginModalOpen(true), []);
-  const closeLoginModal = useCallback(() => setIsLoginModalOpen(false), []);
+  /** What to do once the visitor logs in from the popup; dropped when it closes without a login. */
+  const afterLoginRef = useRef<(() => void) | null>(null);
+
+  const openLoginModal = useCallback((afterLogin?: () => void) => {
+    afterLoginRef.current = afterLogin ?? null;
+    setIsLoginModalOpen(true);
+  }, []);
+  const closeLoginModal = useCallback(() => {
+    afterLoginRef.current = null;
+    setIsLoginModalOpen(false);
+  }, []);
 
   const loginWithGoogle = useCallback(async (idToken: string) => {
     setChangedSession(await googleLogin(idToken));
     setIsLoginModalOpen(false);
+    const afterLogin = afterLoginRef.current;
+    afterLoginRef.current = null;
+    afterLogin?.();
   }, []);
+
+  const currentSession = useCallback(
+    async () => (changedSession === undefined ? initialSession : changedSession),
+    [changedSession, initialSession],
+  );
 
   const logout = useCallback(async () => {
     const session =
@@ -68,6 +89,7 @@ export function AuthProvider({
         closeLoginModal,
         loginWithGoogle,
         logout,
+        currentSession,
       }}
     >
       {children}
