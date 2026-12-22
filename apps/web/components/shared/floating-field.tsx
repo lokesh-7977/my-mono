@@ -26,10 +26,12 @@ interface FloatingLabelProps {
     children: ReactNode;
     /** line, area: sits in the middle until focused or filled. up: always floated (a dropdown always has a value). */
     rest?: keyof typeof AT_REST;
+    /** Adds a star, in the label's own colour. Screen readers hear "required" from the control itself. */
+    required?: boolean;
 }
 
 /** The label: inside the field at rest, shrunk to the top once focused or filled. Put it after its control (FLOATING_CONTROL, placeholder=" "). */
-export function FloatingLabel({ htmlFor, children, rest = "line" }: FloatingLabelProps) {
+export function FloatingLabel({ htmlFor, children, rest = "line", required }: FloatingLabelProps) {
     return (
         <label
             htmlFor={htmlFor}
@@ -39,13 +41,26 @@ export function FloatingLabel({ htmlFor, children, rest = "line" }: FloatingLabe
             )}
         >
             {children}
+            {required && <span aria-hidden>*</span>}
         </label>
     );
 }
 
-/** A short note under a field. */
-export const FieldHint = ({ children }: { children?: ReactNode }) =>
-    children ? <p className="mt-1 text-caption italic text-foreground/50">{children}</p> : null;
+/** The field's frame: red while it has an error, else primary on focus. */
+export const fieldFrame = (error: string | undefined) =>
+    cn("relative rounded-md border transition-colors", error ? "border-red-500 focus-within:border-red-500" : "border-zinc-200 focus-within:border-primary");
+
+/** Under a field: its error, else its hint. `id` lets the control point at it (aria-describedby). */
+export function FieldNote({ id, hint, error }: { id: string; hint?: ReactNode; error?: string }) {
+    if (error) return <p id={id} className="mt-1 text-caption font-medium text-red-600">{error}</p>;
+    return hint ? <p id={id} className="mt-1 text-caption italic text-foreground/50">{hint}</p> : null;
+}
+
+/** What a control carries for screen readers when its field has an error or a hint. */
+export const describedBy = (noteId: string, { hint, error }: { hint?: ReactNode; error?: string }) => ({
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error || hint ? noteId : undefined,
+});
 
 // --- The field ----------------------------------------------------------------------
 
@@ -67,35 +82,43 @@ interface FloatingFieldProps {
     rows?: number;
     /** A dropdown of these choices instead of a text box (@repo/ui Select; typing a letter jumps to it). */
     options?: readonly string[];
+    /** A dropdown's text until something is chosen, e.g. "Select your state". */
+    placeholder?: string;
     /** A short note under the field. */
     hint?: string;
+    /** Shown under the field, in place of the hint, with a red border. */
+    error?: string;
+    /** Shown but not editable (still submitted with the form), on a grey field. Text boxes only. */
+    readOnly?: boolean;
     className?: string;
 }
 
 /** A form field whose label sits inside it until it is focused or has a value, then shrinks to the top. A dropdown always has a value, so its label stays up. */
-export function FloatingField({ label, name, type = "text", required, autoComplete, defaultValue, min, max, maxLength, pattern, inputMode, rows, options, hint, className }: FloatingFieldProps) {
+export function FloatingField({ label, name, type = "text", required, autoComplete, defaultValue, min, max, maxLength, pattern, inputMode, rows, options, placeholder, hint, error, readOnly, className }: FloatingFieldProps) {
     const id = useId();
+    const noteId = `${id}-note`;
+    const a11y = describedBy(noteId, { hint, error });
 
     return (
         <div className={className}>
-            <div className="relative rounded-md border border-zinc-200 transition-colors focus-within:border-primary">
+            <div className={cn(fieldFrame(error), readOnly && "bg-zinc-50 focus-within:border-zinc-200")}>
                 {options ? (
                     <Select name={name} required={required} autoComplete={autoComplete} defaultValue={defaultValue}>
-                        <SelectTrigger id={id} className={cn(FLOATING_CONTROL, "flex! h-auto! w-full cursor-pointer items-center justify-between gap-2 text-left rounded-md border-0 pr-3 text-base! focus-visible:ring-0 [&>svg]:size-4.5! [&>svg]:text-foreground/60")}>
-                            <SelectValue />
+                        <SelectTrigger id={id} {...a11y} className={cn(FLOATING_CONTROL, "flex! h-auto! w-full cursor-pointer items-center justify-between gap-2 text-left rounded-md border-0 pr-3 text-base! focus-visible:ring-0 data-placeholder:font-medium data-placeholder:text-foreground/40 [&>svg]:size-4.5! [&>svg]:text-foreground/60")}>
+                            <SelectValue placeholder={placeholder} />
                         </SelectTrigger>
                         <SelectContent position="popper" sideOffset={4} className="max-h-72 w-(--radix-select-trigger-width)">
                             {options.map((option) => <SelectItem key={option} value={option} className="cursor-pointer py-2 text-sm">{option}</SelectItem>)}
                         </SelectContent>
                     </Select>
                 ) : rows ? (
-                    <textarea id={id} name={name} rows={rows} required={required} autoComplete={autoComplete} maxLength={maxLength} defaultValue={defaultValue} placeholder=" " className={cn(FLOATING_CONTROL, "resize-none")} />
+                    <textarea id={id} {...a11y} name={name} rows={rows} required={required} autoComplete={autoComplete} maxLength={maxLength} defaultValue={defaultValue} placeholder=" " className={cn(FLOATING_CONTROL, "resize-none")} />
                 ) : (
-                    <input id={id} name={name} type={type} required={required} autoComplete={autoComplete} defaultValue={defaultValue} min={min} max={max} maxLength={maxLength} pattern={pattern} inputMode={inputMode} placeholder=" " className={FLOATING_CONTROL} />
+                    <input id={id} {...a11y} name={name} type={type} required={required} autoComplete={autoComplete} defaultValue={defaultValue} min={min} max={max} maxLength={maxLength} pattern={pattern} inputMode={inputMode} readOnly={readOnly} placeholder=" " className={cn(FLOATING_CONTROL, readOnly && "cursor-default caret-transparent text-foreground/60")} />
                 )}
-                <FloatingLabel htmlFor={id} rest={options ? "up" : rows ? "area" : "line"}>{label}</FloatingLabel>
+                <FloatingLabel htmlFor={id} rest={options ? "up" : rows ? "area" : "line"} required={required}>{label}</FloatingLabel>
             </div>
-            <FieldHint>{hint}</FieldHint>
+            <FieldNote id={noteId} hint={hint} error={error} />
         </div>
     );
 }

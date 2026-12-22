@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { cn } from "@repo/ui/lib/utils";
 import { CountryCodePicker, usePhoneNumber } from "@repo/ui/components/phone-number";
-import { FieldHint, FLOATING_CONTROL, FloatingLabel } from "./floating-field";
+import { describedBy, FieldNote, fieldFrame, FLOATING_CONTROL, FloatingLabel } from "./floating-field";
 
 interface FloatingPhoneFieldProps {
   label: string;
@@ -14,29 +14,30 @@ interface FloatingPhoneFieldProps {
   defaultValue?: string;
   /** A short note under the field. */
   hint?: string;
+  /** Shown under the field, in place of the hint, with a red border. */
+  error?: string;
   className?: string;
 }
+
+/** Whether the number in a form is complete for its country (see the hidden input below). */
+export const isPhoneComplete = (form: HTMLFormElement, name: string) =>
+  form.querySelector<HTMLInputElement>(`input[type="hidden"][name="${name}"]`)?.dataset.complete === "true";
 
 /**
  * FloatingField for a phone number: the country's flag and code sit at the left behind a thin divider,
  * and the label floats over the number. The number itself (grouping, pasting "+<code>…", E.164) is
- * shared with the portal's PhoneInput (@repo/ui/components/phone-number). The browser refuses an
- * incomplete number when the form is submitted.
+ * shared with the portal's PhoneInput (@repo/ui/components/phone-number). The form checks it with
+ * isPhoneComplete and passes back an error.
  */
-export function FloatingPhoneField({ label, name, required, defaultValue, hint, className }: FloatingPhoneFieldProps) {
+export function FloatingPhoneField({ label, name, required, defaultValue, hint, error, className }: FloatingPhoneFieldProps) {
   const id = useId();
+  const noteId = `${id}-note`;
   const phone = usePhoneNumber({ value: defaultValue });
   const [open, setOpen] = useState(false);
-  const { ref } = phone.inputProps;
-
-  // The browser's own check, so the form shows this message like any other.
-  useEffect(() => {
-    ref.current?.setCustomValidity(phone.inputProps.value && !phone.valid ? "Enter a complete phone number for this country." : "");
-  }, [ref, phone.inputProps.value, phone.valid]);
 
   return (
     <div className={className}>
-      <div className={cn("relative flex rounded-md border border-zinc-200 transition-colors focus-within:border-primary", open && "border-primary")}>
+      <div className={cn(fieldFrame(error), "flex", open && !error && "border-primary")}>
         <CountryCodePicker
           country={phone.country}
           onPick={phone.setCountry}
@@ -44,13 +45,14 @@ export function FloatingPhoneField({ label, name, required, defaultValue, hint, 
           className="rounded-l-md border-r border-zinc-200 pl-3 pr-2.5 font-semibold hover:bg-zinc-50 focus-visible:bg-zinc-50"
         />
         <div className="relative min-w-0 flex-1">
-          <input {...phone.inputProps} id={id} required={required} placeholder=" " className={FLOATING_CONTROL} />
-          <FloatingLabel htmlFor={id}>{label}</FloatingLabel>
+          {/* data-field: which form field this is, for a form clearing its error while typing. */}
+          <input {...phone.inputProps} {...describedBy(noteId, { hint, error })} id={id} data-field={name} required={required} placeholder=" " className={FLOATING_CONTROL} />
+          <FloatingLabel htmlFor={id} required={required}>{label}</FloatingLabel>
         </div>
         {/* What the form submits: the full number with its country code. */}
-        <input type="hidden" name={name} value={phone.e164} />
+        <input type="hidden" name={name} value={phone.e164} data-complete={phone.valid} />
       </div>
-      <FieldHint>{hint}</FieldHint>
+      <FieldNote id={noteId} hint={hint} error={error} />
     </div>
   );
 }
