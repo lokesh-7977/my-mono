@@ -36,3 +36,13 @@ MONGO_INITDB_ROOT_PASSWORD=%s
 5. Set repository variable `OCI_ARCH=arm64` for an Ampere VM. The default is AMD64. In the GitHub environment `production`, set variables `OCI_HOST`, `OCI_USER`, `API_HOSTNAME` and secrets `OCI_SSH_KEY`, `OCI_KNOWN_HOSTS`. The latter is the OpenSSH known_hosts line for OCI_HOST, verified against the VM's host key through an independent channel.
 
 Each successful rollout records its Compose configuration and image digest under `~/scout-backend/current`. The release script restores the previous release if startup or the VM-local HTTPS probe fails. The final CI probe checks the public hostname. The root probe confirms API process and proxy availability. Database migrations and seed jobs are separate operational steps.
+
+## Public website and API on one server
+
+From the repository root on the server, use the existing Mongo replica set, API environment file and TLS setup described above. Set WEB_ORIGIN in the API environment to the HTTPS website origin. Point that hostname at the server and provision its certificate. Export NEXT_PUBLIC_GOOGLE_CLIENT_ID before building. The map key and WhatsApp number use the optional NEXT_PUBLIC_GOOGLE_MAP and NEXT_PUBLIC_WHATSAPP_NUMBER build arguments.
+
+```sh
+API_IMAGE=scout-api:local docker compose -f deploy/oracle/compose.yaml -f deploy/oracle/compose.web.yaml up -d --build --wait
+```
+
+Nginx serves the website and forwards /api requests on the same origin. Server-rendered pages reach the API over the private Docker network. Use the combined Compose command for subsequent releases on this host. The existing API-only release workflow applies the base Compose file, so disable that deployment on a host managed with the combined command.
