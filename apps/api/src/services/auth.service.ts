@@ -285,6 +285,12 @@ export const getCurrentUser = async (userId: string) => {
         email: user.email,
         role: user.role,
         avatarUrl: user.avatarUrl,
+        phone: user.phone ?? null,
+        address: user.address ?? null,
+        city: user.city ?? null,
+        state: user.state ?? null,
+        country: user.country ?? null,
+        pinCode: user.pinCode ?? null,
         onboardingStatus: await AuthRepository.findOnboardingStatus(user.id),
     };
 };

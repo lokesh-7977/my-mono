@@ -189,22 +189,20 @@ export const updateBookingContactInfo = async (
   bookingId: string,
   input: UpdateBookingContactInfoInput,
 ) => {
+  const { phone, address, city, state, country, pinCode } = input;
+  const accountContact = { phone, address, city, state, country, pinCode };
   return prisma.packageBooking.update({
     where: {
       id: bookingId,
+      status: "PENDING",
     },
 
     data: {
       firstName: input.firstName,
       lastName: input.lastName,
       email: input.email,
-      phone: input.phone,
-
-      address: input.address,
-      city: input.city,
-      state: input.state,
-      country: input.country,
-      pinCode: input.pinCode,
+      ...accountContact,
+      user: { update: accountContact },
 
       message: input.message ?? null,
     },

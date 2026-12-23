@@ -2,7 +2,7 @@ import { apiRequest, ApiError } from "../service/api-handler";
 import { authEndpoints } from "./auth.endpoints";
 import type {
   AuthSession,
-  AuthUser,
+  CurrentUser,
   GoogleLoginResponseData,
   SessionResponseData,
 } from "./auth.types";
@@ -58,8 +58,8 @@ export async function getSession(
   }
 }
 
-export async function getCurrentUser(accessToken: string): Promise<AuthUser> {
-  return apiRequest<AuthUser>({
+export async function getCurrentUser(accessToken: string): Promise<CurrentUser> {
+  return apiRequest<CurrentUser>({
     url: authEndpoints.me.endpoint,
     headers: { Authorization: `Bearer ${accessToken}` },
   });

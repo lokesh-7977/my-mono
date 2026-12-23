@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import type { AuthUser } from "@/api/auth/auth.types";
+import { getCurrentUser } from "@/api/auth/auth.api";
+import type { AuthUser, CurrentUser } from "@/api/auth/auth.types";
 import { createBooking, getBookingPaymentOptions, getBookingSummary, updateBookingContactInfo } from "@/api/booking/booking.api";
 import type { BookingPaymentSummary } from "@/api/booking/booking.types";
 import { createPaymentOrder, verifyPayment } from "@/api/payment/payment.api";
@@ -25,11 +26,37 @@ import { PriceSummary } from "./price-summary";
 import { ReceiptStep } from "./receipt-step";
 import { WhatsNext } from "./whats-next";
 
-/** The account's name, split into first and last, and email: a start for the form. */
-const fromAccount = ({ name, email }: AuthUser): Partial<ContactInfo> => {
+const fromAccount = ({ name, email }: AuthUser, profile: CurrentUser | null): Partial<ContactInfo> => {
   const [firstName = "", ...rest] = (name ?? "").trim().split(/\s+/);
-  return { firstName, lastName: rest.join(" "), email };
+  return {
+    firstName, lastName: rest.join(" "), email,
+    phone: profile?.phone ?? undefined,
+    address: profile?.address ?? undefined,
+    city: profile?.city ?? undefined,
+    state: profile?.state ?? undefined,
+    country: profile?.country ?? undefined,
+    pinCode: profile?.pinCode ?? undefined,
+  };
 };
+
+function AccountPersonalInfo({ user, ...props }: Omit<ComponentProps<typeof PersonalInfoStep>, "initial"> & { user: AuthUser }) {
+  const { currentSession } = useAuth();
+  const [profile, setProfile] = useState<CurrentUser | null>();
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      const session = await currentSession();
+      return session?.user.email === user.email ? getCurrentUser(session.accessToken) : null;
+    }
+    load().catch(() => null).then((result) => {
+      if (active) setProfile(result);
+    });
+    return () => { active = false; };
+  }, [currentSession, user.email]);
+
+  if (profile === undefined) return <Skeleton className="h-96 w-full rounded-xl" />;
+  return <PersonalInfoStep {...props} initial={fromAccount(user, profile)} />;
+}
 
 const errorText = (error: unknown) => (error instanceof Error && error.message ? error.message : "Something went wrong. Please try again.");
 
@@ -203,15 +230,11 @@ export function Checkout({ choice, trip, departure, childPolicy }: CheckoutProps
           {({ user }) => (
             <>
               <CheckoutStepper current={step} />
-              {step === "PERSONAL_INFO" && (
-                <PersonalInfoStep
-                  // What was entered before, else the account's name; the email is always the account's (it can't be changed).
-                  initial={{ ...(contact ?? fromAccount(user)), email: user.email }}
-                  onNext={(entered) => void book(entered, trekkers)}
-                  saving={booking}
-                  error={bookError}
-                />
-              )}
+              {step === "PERSONAL_INFO" && (contact?.email === user.email ? (
+                <PersonalInfoStep initial={contact} onNext={(entered) => void book(entered, trekkers)} saving={booking} error={bookError} />
+              ) : (
+                <AccountPersonalInfo key={user.email} user={user} onNext={(entered) => void book(entered, trekkers)} saving={booking} error={bookError} />
+              ))}
               {step === "PAYMENT" &&
                 (order ? (
                   <PaymentStep options={order.options} currency={departure.currency} paying={paying} error={payError} onBack={() => show("PERSONAL_INFO")} onPay={(chosen) => void pay(chosen)} />

@@ -51,6 +51,13 @@ beforeEach(() => {
   vi.mocked(Repo.findById).mockResolvedValue(user() as never);
 });
 
+it("returns saved checkout defaults and null for missing profile fields", async () => {
+  vi.mocked(Repo.findById).mockResolvedValue(user({ phone: "+919876543210", city: "Jaipur" }) as never);
+  await expect(getCurrentUser("u1")).resolves.toMatchObject({
+    phone: "+919876543210", city: "Jaipur", address: null, state: null, country: null, pinCode: null,
+  });
+});
+
 describe("token renewal uses the user's current role", () => {
   it("refresh signs both tokens with the stored role", async () => {
     const result = await refresh(await sessionFor());
