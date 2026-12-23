@@ -1,5 +1,6 @@
 "use client";
 
+import { jwtDecode } from "jwt-decode";
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { getSession, googleLogin, logoutSession, ApiError } from "@/api/auth/auth.api";
 import type { AuthSession, AuthUser } from "@/api/auth/auth.types";
@@ -26,7 +27,7 @@ const EXPIRY_MARGIN_MS = 60_000;
 /** The JWT's exp claim in ms, or 0 when it can't be read (treated as expired). */
 function tokenExpiry(token: string): number {
   try {
-    const payload = JSON.parse(atob(token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: number };
+    const payload = jwtDecode(token);
     return (payload.exp ?? 0) * 1000;
   } catch {
     return 0;

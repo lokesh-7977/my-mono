@@ -7,6 +7,7 @@
  *
  * Run after backfill:location-slugs. Safe to re-run.
  */
+import { parse as parseJson } from "secure-json-parse";
 import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { PrismaClient } from "@mono/database";
@@ -26,7 +27,7 @@ type LocationContent = {
 const prisma = new PrismaClient();
 
 const main = async () => {
-  const entries = JSON.parse(
+  const entries = parseJson(
     readFileSync(new URL("./data/location-content.json", import.meta.url), "utf-8"),
   ) as LocationContent[];
 

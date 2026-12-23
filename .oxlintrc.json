@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "nextjs"],
+  "categories": { "correctness": "warn" },
+  "rules": {
+    "no-restricted-properties": ["error", { "object": "JSON", "property": "parse", "message": "Use a response decoder or a dedicated JSON parser." }]
+  },
+  "ignorePatterns": ["**/.next/**", "**/dist/**", "**/coverage/**", "**/src/generated/**", "**/.turbo/**"]
+}

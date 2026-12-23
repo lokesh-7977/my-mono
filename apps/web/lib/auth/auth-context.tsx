@@ -1,5 +1,6 @@
 "use client";
 
+import { jwtDecode } from "jwt-decode";
 import React, {
   createContext,
   use,
@@ -39,8 +40,7 @@ interface AuthProviderProps {
 /** Whether a JWT runs out within the next minute (or can't be read). */
 function expiresSoon(token: string): boolean {
   try {
-    const payload = token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
-    const { exp } = JSON.parse(atob(payload)) as { exp?: number };
+    const { exp } = jwtDecode(token);
     return typeof exp !== "number" || exp * 1000 - Date.now() < 60_000;
   } catch {
     return true;

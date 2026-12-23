@@ -1,6 +1,7 @@
 /** Dry-run by default. Requires --apply and --delete-public to migrate and remove exposed copies.
  * The manifest makes cleanup resumable if a process stops after the DB commit.
  */
+import { parse as parseJson } from "secure-json-parse";
 import { readFile, writeFile } from "node:fs/promises";
 import { prisma } from "../utils/prisma.js";
 import { copyToPrivate, deleteObject, headObject, rootedKey } from "../lib/r2.service.js";
@@ -10,7 +11,7 @@ const removePublic = process.argv.includes("--delete-public");
 const manifestPath = process.argv.find(a => a.startsWith("--manifest="))?.slice(11) ?? "certificate-migration.json";
 type Entry = { mediaId: string; oldUrl: string; oldKey: string; newKey: string; complete?: boolean };
 let entries: Entry[] = [];
-try { entries = JSON.parse(await readFile(manifestPath, "utf8")); } catch (error: any) { if (error.code !== "ENOENT") throw error; }
+try { entries = parseJson(await readFile(manifestPath, "utf8")); } catch (error: any) { if (error.code !== "ENOENT") throw error; }
 for (const media of await prisma.media.findMany({ where: { purpose: "CERTIFICATE", url: { startsWith: config.R2_PUBLIC_URL + "/" } } })) {
   if (!entries.some(e => e.mediaId === media.id)) entries.push({ mediaId: media.id, oldUrl: media.url, oldKey: media.key, newKey: rootedKey(`private-certificates/${media.id}`) });
 }

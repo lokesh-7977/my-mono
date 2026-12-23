@@ -14,6 +14,7 @@
  * Uses raw MongoDB commands, so it works on documents of either shape.
  * Safe to re-run.
  */
+import { parse as parseJson } from "secure-json-parse";
 import "dotenv/config";
 import { readdirSync, readFileSync } from "node:fs";
 import { PrismaClient } from "@mono/database";
@@ -42,7 +43,7 @@ const main = async () => {
 
   // 1. Seeded treks from the raw source data.
   for (const file of readdirSync(RAW_DIR).filter((name) => name.endsWith(".json"))) {
-    const raw = JSON.parse(readFileSync(new URL(file, RAW_DIR), "utf-8")) as {
+    const raw = parseJson(readFileSync(new URL(file, RAW_DIR), "utf-8")) as {
       slug?: string;
       title?: string;
       how_to_reach?: unknown;

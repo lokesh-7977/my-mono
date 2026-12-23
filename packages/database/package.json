@@ -11,14 +11,16 @@
     "check-types": "tsc --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:push": "prisma db push"
+    "db:push": "prisma db push",
+    "lint": "oxlint -c ../../.oxlintrc.json ."
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@prisma/client": "^6.19.3",
-    "csv-parse": "^7.0.2"
+    "csv-parse": "^7.0.2",
+    "secure-json-parse": "4.1.1"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",

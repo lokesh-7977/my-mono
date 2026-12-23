@@ -7,6 +7,7 @@
  *
  * Staff fill the file between export and import. null and left out fields are not changed.
  */
+import { parse as parseJson } from "secure-json-parse";
 import "dotenv/config";
 import { readFile, writeFile } from "node:fs/promises";
 import { z } from "zod";
@@ -39,7 +40,7 @@ try {
   const importPath = option("import");
 
   if (importPath) {
-    const entries = FileSchema.parse(JSON.parse(await readFile(importPath, "utf8")));
+    const entries = FileSchema.parse(parseJson(await readFile(importPath, "utf8")));
     const byId = new Map(days.map((day) => [day.id, day]));
     const unknown = entries.filter(({ id }) => !byId.has(id)).map(({ id }) => id);
     if (unknown.length) throw new Error(`Days that don't exist: ${unknown.join(", ")}`);

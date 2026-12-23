@@ -28,6 +28,7 @@
  *
  * Users and vendor profiles are kept. Destructive: staging only.
  */
+import { parse as parseJson } from "secure-json-parse";
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -73,7 +74,7 @@ function parseCsv(file: string): Record<string, string>[] {
 
 const json = <T>(raw: string | undefined, fallback: T): T => {
   if (!raw || raw === "NULL") return fallback;
-  try { return JSON.parse(raw) as T; } catch { return fallback; }
+  try { return parseJson(raw) as T; } catch { return fallback; }
 };
 
 /** Legacy JSON lists are sometimes objects keyed "0", "1", ... */

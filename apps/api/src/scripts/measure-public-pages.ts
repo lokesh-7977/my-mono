@@ -18,8 +18,8 @@ const read = async (path: string) => {
   return { ms: performance.now() - start, kb: Buffer.byteLength(text) / 1024, status: response.status, text };
 };
 const firstItem = async (path: string): Promise<Record<string, string> | undefined> => {
-  const { text } = await read(path);
-  const data = JSON.parse(text).data;
+  const response = await fetch(base + path);
+  const { data } = await response.json();
   return Array.isArray(data) ? data[0] : data?.items?.[0];
 };
 

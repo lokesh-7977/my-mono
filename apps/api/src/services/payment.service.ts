@@ -1,3 +1,4 @@
+import { parse as parseJson } from "secure-json-parse";
 import { assertTeamBookingEligibility } from "./team-booking-eligibility.service.js";
 import { assertNotUnderCancellation } from "../utils/departure-review.js";
 import { bestEffort } from "../utils/best-effort.js";
@@ -529,7 +530,7 @@ export const handleRazorpayWebhookService = async (
           status: z.string(),
         }) }).optional(),
       }),
-    }).parse(JSON.parse(rawBody));
+    }).parse(parseJson(rawBody));
   } catch {
     throw new CustomError(
       "Invalid webhook payload",

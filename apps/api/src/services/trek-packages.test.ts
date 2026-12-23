@@ -1,4 +1,5 @@
 /** apps/docs/checklists/done/master-trek/trek-packages-listing-checklist.md */
+import { parse as parseJson } from "secure-json-parse";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../utils/prisma.js", () => ({ prisma: {} }));
@@ -186,7 +187,7 @@ describe("public package cards", () => {
       items: [{ id: "b", isWishlisted: true }, { id: "a", isWishlisted: true }],
       hasNextPage: true,
     });
-    expect(JSON.parse(Buffer.from(page.nextCursor!, "base64url").toString("utf8"))).toEqual({
+    expect(parseJson(Buffer.from(page.nextCursor!, "base64url").toString("utf8"))).toEqual({
       id: "save-a",
       key: createdAt.toISOString(),
     });

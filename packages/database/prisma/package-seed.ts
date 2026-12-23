@@ -1,3 +1,4 @@
+import { parse as parseJson } from "secure-json-parse";
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -59,7 +60,7 @@ const clean = (value: string) =>
 function parseJsonList<T>(raw: string | undefined): T[] {
   if (!raw || raw === "NULL") return [];
   try {
-    const parsed = JSON.parse(raw);
+    const parsed = parseJson(raw);
     return Array.isArray(parsed) ? (parsed as T[]) : [];
   } catch {
     return [];

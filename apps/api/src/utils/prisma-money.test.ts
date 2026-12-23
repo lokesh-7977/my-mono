@@ -1,4 +1,5 @@
 /** Reads give rupees under the API's field names; stored paise stay internal. */
+import { parse as parseJson } from "secure-json-parse";
 import { expect, it } from "vitest";
 import { prisma } from "./prisma.js";
 
@@ -8,7 +9,7 @@ const returning = (rows: unknown) =>
     query: { $allModels: { $allOperations: async () => rows as never } },
   });
 
-const asJson = (value: unknown) => JSON.parse(JSON.stringify(value));
+const asJson = (value: unknown) => parseJson(JSON.stringify(value));
 
 const schedule = { id: "s", pricePaise: 1999, adultPricePaise: null, childPricePaise: null };
 const inRupees = { id: "s", price: 19.99, adultPrice: null, childPrice: null };

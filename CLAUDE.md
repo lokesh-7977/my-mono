@@ -11,7 +11,7 @@ pnpm + Turborepo monorepo (pnpm@9, Node >=18). The real product is a trek-bookin
 | `apps/api` | Hono REST API (`@hono/zod-openapi`), port 4000 |
 | `packages/database` (`@mono/database`) | Prisma 6 schema + generated client, **MongoDB** datasource |
 | `apps/web`, `apps/docs` | Next.js 16 / React 19 starters (ports 3000 / 3001) |
-| `packages/ui`, `eslint-config`, `typescript-config` | Shared starter packages (`@repo/*`) |
+| `packages/ui`, `typescript-config` | Shared starter packages (`@repo/*`) |
 
 ## Commands
 
@@ -21,7 +21,7 @@ From the repo root:
 pnpm install
 pnpm dev                          # turbo dev for all apps
 pnpm build                        # turbo build (respects ^build deps)
-pnpm lint                         # eslint --max-warnings 0 (web, docs, ui)
+pnpm lint                         # Oxlint across the workspace
 pnpm check-types
 pnpm format                       # prettier on ts/tsx/md
 pnpm exec turbo dev --filter=api  # run one workspace

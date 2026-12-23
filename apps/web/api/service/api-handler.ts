@@ -29,13 +29,13 @@ export class ApiError extends Error {
  * { success: false, error: { name: "ZodError", message: "<JSON array of issues>" } }
  * rather than a top-level message; surface the first issue's human message.
  */
-function errorMessage(body: unknown): string | null {
+async function errorMessage(body: unknown): Promise<string | null> {
   if (!body || typeof body !== "object") return null;
   const { message, error } = body as { message?: unknown; error?: { name?: unknown; message?: unknown } };
   if (typeof message === "string" && message) return message;
   if (error?.name === "ZodError" && typeof error.message === "string") {
     try {
-      const issues = JSON.parse(error.message) as { message?: string }[];
+      const issues = await new Response(error.message).json() as { message?: string }[];
       if (issues[0]?.message) return issues[0].message;
     } catch {
       // Not JSON: fall through to the generic message.
@@ -51,7 +51,7 @@ export async function apiRequest<T>(config: AxiosRequestConfig): Promise<T> {
   } catch (err) {
     if (err instanceof AxiosError) {
       throw new ApiError(
-        errorMessage(err.response?.data) ?? "Request failed",
+        (await errorMessage(err.response?.data)) ?? "Request failed",
         err.response?.status ?? 500,
       );
     }

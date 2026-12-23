@@ -1,3 +1,4 @@
+import { parse as parseJson } from "secure-json-parse";
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
@@ -72,11 +73,11 @@ async function main() {
       continue;
     }
 
-    const raw: RawTrekRow = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+    const raw: RawTrekRow = parseJson(fs.readFileSync(filePath, "utf-8"));
     rawRows.set(ourSlug, raw);
 
-    const featureImages: string[] = JSON.parse(raw.feature_images || "[]");
-    const galleryImages: string[] = JSON.parse(raw.gallery || "[]");
+    const featureImages: string[] = parseJson(raw.feature_images || "[]");
+    const galleryImages: string[] = parseJson(raw.gallery || "[]");
     const own = Array.from(
       new Set([raw.banner_image, ...featureImages, ...galleryImages].filter(Boolean)),
     );
@@ -118,7 +119,7 @@ async function main() {
     console.log(`${ourSlug}: set ${galleryUrls.length} gallery images`);
 
     // --- Itinerary: one "Standard Route" with real day-by-day data ---
-    const rawDays: RawItineraryDay[] = JSON.parse(raw.itinerary || "[]");
+    const rawDays: RawItineraryDay[] = parseJson(raw.itinerary || "[]");
 
     await prisma.trekRoute.deleteMany({ where: { masterTrekId: trek.id } });
 
@@ -150,7 +151,7 @@ async function main() {
     }
 
     // --- FAQs: cap at 8 most relevant (first 8 in source order) ---
-    const rawFaqs: RawFaq[] = JSON.parse(raw.faqs || "[]").slice(0, 8);
+    const rawFaqs: RawFaq[] = parseJson(raw.faqs || "[]").slice(0, 8);
 
     await prisma.masterTrekFaq.deleteMany({ where: { masterTrekId: trek.id } });
 

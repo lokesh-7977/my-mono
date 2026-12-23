@@ -1,3 +1,4 @@
+import { parse as parseJson } from "secure-json-parse";
 /**
  * MasterTrek.howToReach is a list of transport options
  * (how-to-reach-data-structure-checklist.md, option A). These helpers turn the
@@ -17,7 +18,7 @@ export const fromRawTrekData = (raw: unknown): TransportOption[] => {
 
   if (typeof raw === "string") {
     try {
-      entries = JSON.parse(raw);
+      entries = parseJson(raw);
     } catch {
       return [];
     }

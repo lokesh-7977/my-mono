@@ -1,3 +1,4 @@
+import { parse as parseJson } from "secure-json-parse";
 import { TableQuerySchema } from "../utils/table-page.js";
 import { z } from "@hono/zod-openapi";
 
@@ -8,7 +9,7 @@ export function pageQuery(key: z.ZodString) {
   return TableQuerySchema.extend({
     cursor: z.string().min(1).max(4096).transform((value, ctx) => {
       try {
-        return position.parse(JSON.parse(Buffer.from(value, "base64url").toString("utf8")));
+        return position.parse(parseJson(Buffer.from(value, "base64url").toString("utf8")));
       } catch {
         ctx.addIssue({ code: "custom", message: "Invalid pagination cursor" });
         return z.NEVER;
