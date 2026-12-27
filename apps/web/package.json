@@ -15,7 +15,7 @@
     "@react-oauth/google": "^0.13.5",
     "@repo/tailwind-config": "workspace:*",
     "@repo/ui": "workspace:*",
-    "axios": "^1.21.0",
+    "axios": "^1.22.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
